@@ -84,4 +84,7 @@
     <string name="console_logs">Log della console</string>
     <string name="created">Creato</string>
     <string name="disabled">Disabilitata</string>
+    <string name="local">Locale</string>
+    <string name="more_entries">Più scelte</string>
+    <string name="no_journals_this_month">Nessun diario questo mese.</string>
 </resources>
