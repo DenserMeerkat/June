@@ -166,6 +166,23 @@
     <string name="map_settings">Karten-Einstellungen</string>
     <string name="map_settings_desc">Stil &amp; API-Schlüssel</string>
     <string name="compress_photos">Fotos komprimieren</string>
+    <string name="bulk_photo_compression_start">Vorhandene Fotos komprimieren</string>
+    <string name="bulk_photo_compression_description">Verwendet die ausgewählte Fotoqualität und läuft im Hintergrund weiter, damit du die Einstellungen verlassen und weiterschreiben kannst.</string>
+    <string name="bulk_photo_compression_confirm_title">Vorhandene Fotos komprimieren?</string>
+    <string name="bulk_photo_compression_confirm_message">Fotos in deinen Tagebucheinträgen werden durch komprimierte Versionen ersetzt. Die Bildqualität kann sinken; dies kann nicht rückgängig gemacht werden.</string>
+    <string name="bulk_photo_compression_confirm_action">Komprimieren</string>
+    <string name="bulk_photo_compression_waiting">Warten auf den Start…</string>
+    <string name="bulk_photo_compression_running">Fotos werden komprimiert…</string>
+    <string name="bulk_photo_compression_progress">%1$d von %2$d Fotos verarbeitet</string>
+    <string name="bulk_photo_compression_counts">%1$d komprimiert • %2$d übersprungen • %3$d fehlgeschlagen</string>
+    <string name="bulk_photo_compression_finished">Fertig. %1$d komprimiert, %2$d übersprungen, %3$d fehlgeschlagen.</string>
+    <string name="bulk_photo_compression_no_photos">Keine vorhandenen Fotos müssen komprimiert werden.</string>
+    <string name="bulk_photo_compression_failed">Die Komprimierung wurde wegen eines Fehlers angehalten.</string>
+    <string name="bulk_photo_compression_cancelled">Komprimierung abgebrochen.</string>
+    <string name="bulk_photo_compression_cancel">Komprimierung abbrechen</string>
+    <string name="bulk_photo_compression_notification_channel">Fotokomprimierung</string>
+    <string name="bulk_photo_compression_notification_title">Tagebuchfotos werden komprimiert</string>
+    <string name="bulk_photo_compression_notification_progress">%1$d von %2$d Fotos</string>
     <string name="compress_videos">Videos komprimieren</string>
     <string name="compress_audio">Audiodateien komprimieren</string>
     <string name="importing_audio">Audio wird importiert…</string>
@@ -531,4 +548,9 @@
         <item quantity="one">%1$d Wort</item>
         <item quantity="other">%1$d Wörter</item>
     </plurals>
+    <string name="previous_year">Vorheriges Jahr</string>
+    <string name="next_year">Nächstes Jahr</string>
+    <string name="browse_all_tags">Alle Tags</string>
+    <string name="search_tags">Tags suchen</string>
+    <string name="clear_search">Suche löschen</string>
 </resources>

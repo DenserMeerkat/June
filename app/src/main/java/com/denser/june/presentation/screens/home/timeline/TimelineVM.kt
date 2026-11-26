@@ -26,6 +26,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
 import java.io.File
@@ -53,6 +54,8 @@ class TimelineVM(
             ?: YearMonth.now()
     )
     val currentMonth = _currentMonth.asStateFlow()
+    private val _calendarYear = MutableStateFlow(_currentMonth.value.year)
+    val calendarYear = _calendarYear.asStateFlow()
 
     private val _selectedTab = MutableStateFlow(TimelineTab.Journals)
     val selectedTab = _selectedTab.asStateFlow()
@@ -83,6 +86,17 @@ class TimelineVM(
     val journalsInMonth: StateFlow<List<Journal>> = _currentMonth.flatMapLatest { month ->
         val start = combineDateAndTime(month.atDay(1), null)
         val end = combineDateAndTime(month.atEndOfMonth(), LocalTime.of(23, 59, 59))
+        repo.getJournalsByDateRange(start, end)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyList()
+    )
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val journalsInYear: StateFlow<List<Journal>> = _calendarYear.flatMapLatest { year ->
+        val start = combineDateAndTime(LocalDate.of(year, 1, 1), null)
+        val end = combineDateAndTime(LocalDate.of(year, 12, 31), LocalTime.of(23, 59, 59))
         repo.getJournalsByDateRange(start, end)
     }.stateIn(
         scope = viewModelScope,
@@ -381,7 +395,12 @@ class TimelineVM(
 
     fun onMonthChange(newMonth: YearMonth) {
         _currentMonth.value = newMonth
+        _calendarYear.value = newMonth.year
         savedStateHandle["current_month"] = newMonth.toString()
+    }
+
+    fun onCalendarYearChange(year: Int) {
+        _calendarYear.value = year
     }
 
     fun onTabChange(tab: TimelineTab) {

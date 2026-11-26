@@ -66,6 +66,8 @@ sealed interface SettingsAction {
     data class OnForceLtrUiToggle(val enabled: Boolean) : SettingsAction
     data class OnCompressPhotosToggle(val enabled: Boolean) : SettingsAction
     data class OnPhotoQualityChange(val quality: Int) : SettingsAction
+    data object OnCompressExistingPhotos : SettingsAction
+    data object OnCancelExistingPhotoCompression : SettingsAction
     data class OnCompressVideosToggle(val enabled: Boolean) : SettingsAction
     data class OnVideoQualityChange(val quality: Int) : SettingsAction
     data class OnCompressAudioToggle(val enabled: Boolean) : SettingsAction

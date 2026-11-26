@@ -85,6 +85,14 @@ class TagsVM(
         _selectedFilters.value = emptySet()
     }
 
+    fun selectTag(tag: String) {
+        if (allUniqueTags.value?.contains(tag) != true) return
+
+        _selectedCategory.value = TagUtils.getCategoryForTag(tag)
+        _selectedPrimaryTag.value = tag
+        _selectedFilters.value = emptySet()
+    }
+
     fun renameCurrentTag(newNameInput: String) {
         val oldTag = _selectedPrimaryTag.value ?: return
         val trimmedInput = newNameInput.trim()

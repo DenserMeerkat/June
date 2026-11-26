@@ -202,6 +202,23 @@
     <string name="map_settings">地图选项</string>
     <string name="map_settings_desc">样式与 API 密钥</string>
     <string name="compress_photos">压缩照片</string>
+    <string name="bulk_photo_compression_start">压缩现有照片</string>
+    <string name="bulk_photo_compression_description">使用当前照片画质设置在后台压缩；你可以离开设置继续写日记。</string>
+    <string name="bulk_photo_compression_confirm_title">压缩现有照片？</string>
+    <string name="bulk_photo_compression_confirm_message">日记中的照片会被压缩后的版本替换，画质可能降低，且无法撤销。</string>
+    <string name="bulk_photo_compression_confirm_action">开始压缩</string>
+    <string name="bulk_photo_compression_waiting">等待开始…</string>
+    <string name="bulk_photo_compression_running">正在压缩照片…</string>
+    <string name="bulk_photo_compression_progress">已处理 %1$d / %2$d 张照片</string>
+    <string name="bulk_photo_compression_counts">已压缩 %1$d 张 · 已跳过 %2$d 张 · 失败 %3$d 张</string>
+    <string name="bulk_photo_compression_finished">完成：已压缩 %1$d 张，跳过 %2$d 张，失败 %3$d 张。</string>
+    <string name="bulk_photo_compression_no_photos">没有需要压缩的现有照片。</string>
+    <string name="bulk_photo_compression_failed">压缩因错误而停止。</string>
+    <string name="bulk_photo_compression_cancelled">已取消压缩。</string>
+    <string name="bulk_photo_compression_cancel">取消压缩</string>
+    <string name="bulk_photo_compression_notification_channel">照片压缩</string>
+    <string name="bulk_photo_compression_notification_title">正在压缩日记照片</string>
+    <string name="bulk_photo_compression_notification_progress">已处理 %1$d / %2$d 张照片</string>
     <string name="compress_videos">压缩视频</string>
     <string name="compress_audio">压缩音频</string>
     <string name="importing_audio">正在导入音频…</string>
@@ -434,6 +451,9 @@
     <string name="restore_all_title">恢复所有？</string>
 
     <!-- Tags & Categories -->
+    <string name="browse_all_tags">全部标签</string>
+    <string name="search_tags">搜索标签</string>
+    <string name="clear_search">清除搜索</string>
     <string name="about_to_delete">您即将删除：</string>
     <string name="delete_tag_title">删除标签？</string>
     <string name="delete_tag_warning">这将从所有条目中移除该标签。条目本身不会被删除。</string>
@@ -575,4 +595,6 @@
     <string name="move_down">下移</string>
     <string name="clear_filters">清除筛选</string>
     <string name="vault_no_lock_warning">未设置保管库锁定</string>
+    <string name="previous_year">上一年</string>
+    <string name="next_year">下一年</string>
 </resources>

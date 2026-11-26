@@ -208,6 +208,23 @@
     <string name="map_settings">Ajustes del mapa</string>
     <string name="map_settings_desc">Estilo y claves de API</string>
     <string name="compress_photos">Comprimir fotos</string>
+    <string name="bulk_photo_compression_start">Comprimir fotos existentes</string>
+    <string name="bulk_photo_compression_description">Usa la calidad de foto seleccionada y continúa en segundo plano para que puedas salir de Ajustes y seguir escribiendo.</string>
+    <string name="bulk_photo_compression_confirm_title">¿Comprimir las fotos existentes?</string>
+    <string name="bulk_photo_compression_confirm_message">Las fotos de tus diarios se reemplazarán por versiones comprimidas. La calidad puede reducirse y no se puede deshacer.</string>
+    <string name="bulk_photo_compression_confirm_action">Comprimir</string>
+    <string name="bulk_photo_compression_waiting">Esperando para comenzar…</string>
+    <string name="bulk_photo_compression_running">Comprimiendo fotos…</string>
+    <string name="bulk_photo_compression_progress">%1$d de %2$d fotos procesadas</string>
+    <string name="bulk_photo_compression_counts">Comprimidas: %1$d • omitidas: %2$d • fallidas: %3$d</string>
+    <string name="bulk_photo_compression_finished">Listo. %1$d comprimidas, %2$d omitidas y %3$d fallidas.</string>
+    <string name="bulk_photo_compression_no_photos">No hay fotos existentes que necesiten compresión.</string>
+    <string name="bulk_photo_compression_failed">La compresión se detuvo por un error.</string>
+    <string name="bulk_photo_compression_cancelled">Compresión cancelada.</string>
+    <string name="bulk_photo_compression_cancel">Cancelar compresión</string>
+    <string name="bulk_photo_compression_notification_channel">Compresión de fotos</string>
+    <string name="bulk_photo_compression_notification_title">Comprimiendo fotos del diario</string>
+    <string name="bulk_photo_compression_notification_progress">%1$d de %2$d fotos</string>
     <string name="compress_videos">Comprimir vídeos</string>
     <string name="compress_audio">Comprimir audios</string>
     <string name="importing_audio">Importando audio…</string>
@@ -581,4 +598,9 @@
     <string name="move_down">Mover abajo</string>
     <string name="clear_filters">Limpiar filtros</string>
     <string name="vault_no_lock_warning">No hay bloqueo de bóveda configurado</string>
+    <string name="previous_year">Año anterior</string>
+    <string name="next_year">Año siguiente</string>
+    <string name="browse_all_tags">Todas las etiquetas</string>
+    <string name="search_tags">Buscar etiquetas</string>
+    <string name="clear_search">Borrar búsqueda</string>
 </resources>

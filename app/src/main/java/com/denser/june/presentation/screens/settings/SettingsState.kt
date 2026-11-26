@@ -3,6 +3,7 @@ package com.denser.june.presentation.screens.settings
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import com.denser.june.core.domain.backup.BackupOperationStatus
+import com.denser.june.core.domain.BulkPhotoCompressionState
 import com.denser.june.core.domain.backup.PreBackupCounts
 import com.denser.june.core.domain.importers.ImportSummary
 import com.denser.june.core.domain.model.AppTheme
@@ -50,6 +51,7 @@ data class SettingsState(
     val isForceLtrUi: Boolean = true,
     val isCompressPhotosEnabled: Boolean = false,
     val photoCompressionQuality: Int = 80,
+    val bulkPhotoCompression: BulkPhotoCompressionState = BulkPhotoCompressionState(),
     val isCompressVideosEnabled: Boolean = false,
     val videoCompressionQuality: Int = 1080,
     val isCompressAudioEnabled: Boolean = false,

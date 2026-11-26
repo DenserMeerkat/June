@@ -220,6 +220,23 @@
     <string name="map_settings">Map settings</string>
     <string name="map_settings_desc">Style &amp; API keys</string>
     <string name="compress_photos">Compress photos</string>
+    <string name="bulk_photo_compression_start">Compress existing photos</string>
+    <string name="bulk_photo_compression_description">Uses the selected photo quality and keeps running in the background, so you can leave Settings and keep writing.</string>
+    <string name="bulk_photo_compression_confirm_title">Compress existing photos?</string>
+    <string name="bulk_photo_compression_confirm_message">Photos in your journal entries will be replaced with compressed versions. Compression may reduce image quality and can’t be undone.</string>
+    <string name="bulk_photo_compression_confirm_action">Compress</string>
+    <string name="bulk_photo_compression_waiting">Waiting to start…</string>
+    <string name="bulk_photo_compression_running">Compressing photos…</string>
+    <string name="bulk_photo_compression_progress">%1$d of %2$d photos</string>
+    <string name="bulk_photo_compression_counts">Compressed %1$d • skipped %2$d • failed %3$d</string>
+    <string name="bulk_photo_compression_finished">Finished. Compressed %1$d, skipped %2$d, failed %3$d.</string>
+    <string name="bulk_photo_compression_no_photos">No existing photos need compression.</string>
+    <string name="bulk_photo_compression_failed">Compression stopped because of an error.</string>
+    <string name="bulk_photo_compression_cancelled">Compression cancelled.</string>
+    <string name="bulk_photo_compression_cancel">Cancel compression</string>
+    <string name="bulk_photo_compression_notification_channel">Photo compression</string>
+    <string name="bulk_photo_compression_notification_title">Compressing journal photos</string>
+    <string name="bulk_photo_compression_notification_progress">%1$d of %2$d photos</string>
     <string name="compress_videos">Compress videos</string>
     <string name="compress_audio">Compress audios</string>
     <string name="importing_audio">Importing audio…</string>
@@ -455,6 +472,9 @@
     <string name="restore_all_title">Restore All?</string>
 
     <!-- Tags & Categories -->
+    <string name="browse_all_tags">All tags</string>
+    <string name="search_tags">Search tags</string>
+    <string name="clear_search">Clear search</string>
     <string name="about_to_delete">You are about to delete:</string>
     <string name="delete_tag_title">Delete Tag?</string>
     <string name="delete_tag_warning">This will remove the tag from all entries. The entries themselves won\'t be deleted.</string>
@@ -630,4 +650,6 @@
     <string name="move_down">Move down</string>
     <string name="clear_filters">Clear filters</string>
     <string name="vault_no_lock_warning">No Vault lock set</string>
+    <string name="previous_year">Previous year</string>
+    <string name="next_year">Next year</string>
 </resources>

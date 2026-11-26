@@ -166,6 +166,23 @@
     <string name="map_settings">Настройки карты</string>
     <string name="map_settings_desc">Провайдер карт, ключи API и стили</string>
     <string name="compress_photos">Сжимать фото</string>
+    <string name="bulk_photo_compression_start">Сжать существующие фото</string>
+    <string name="bulk_photo_compression_description">Используется выбранное качество фото. Сжатие продолжится в фоновом режиме, поэтому вы сможете закрыть настройки и писать дальше.</string>
+    <string name="bulk_photo_compression_confirm_title">Сжать существующие фото?</string>
+    <string name="bulk_photo_compression_confirm_message">Фотографии в записях дневника будут заменены сжатыми версиями. Качество может снизиться, отменить это нельзя.</string>
+    <string name="bulk_photo_compression_confirm_action">Сжать</string>
+    <string name="bulk_photo_compression_waiting">Ожидание запуска…</string>
+    <string name="bulk_photo_compression_running">Сжатие фотографий…</string>
+    <string name="bulk_photo_compression_progress">Обработано фотографий: %1$d из %2$d</string>
+    <string name="bulk_photo_compression_counts">Сжато: %1$d • пропущено: %2$d • ошибок: %3$d</string>
+    <string name="bulk_photo_compression_finished">Готово. Сжато: %1$d, пропущено: %2$d, ошибок: %3$d.</string>
+    <string name="bulk_photo_compression_no_photos">Нет фотографий, которые нужно сжать.</string>
+    <string name="bulk_photo_compression_failed">Сжатие остановлено из-за ошибки.</string>
+    <string name="bulk_photo_compression_cancelled">Сжатие отменено.</string>
+    <string name="bulk_photo_compression_cancel">Отменить сжатие</string>
+    <string name="bulk_photo_compression_notification_channel">Сжатие фотографий</string>
+    <string name="bulk_photo_compression_notification_title">Сжатие фотографий дневника</string>
+    <string name="bulk_photo_compression_notification_progress">Обработано фотографий: %1$d из %2$d</string>
     <string name="compress_videos">Сжимать видео</string>
     <string name="compress_audio">Сжимать аудио</string>
     <string name="importing_audio">Импорт аудио…</string>
@@ -543,4 +560,9 @@
         <item quantity="many">%1$d слов</item>
         <item quantity="other">%1$d слов</item>
     </plurals>
+    <string name="previous_year">Предыдущий год</string>
+    <string name="next_year">Следующий год</string>
+    <string name="browse_all_tags">Все теги</string>
+    <string name="search_tags">Поиск по тегам</string>
+    <string name="clear_search">Очистить поиск</string>
 </resources>

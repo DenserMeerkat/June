@@ -7,6 +7,8 @@ import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.denser.june.core.domain.backup.AutoBackupManager
+import com.denser.june.core.domain.BulkPhotoCompressionManager
+import com.denser.june.core.media.compress.model.CompressionPreset
 import com.denser.june.core.domain.backup.AutoBackupScheduler
 import com.denser.june.core.domain.model.enums.AutoBackupInterval
 import com.denser.june.core.domain.preferences.AutoBackupPreferences
@@ -59,12 +61,18 @@ class SettingsVM(
     private val autoBackupPrefs: AutoBackupPreferences,
     private val autoBackupScheduler: AutoBackupScheduler,
     private val autoBackupManager: AutoBackupManager,
+    private val bulkPhotoCompressionManager: BulkPhotoCompressionManager,
     private val context: Context
 ) : ViewModel() {
 
     private val _localState = MutableStateFlow(SettingsState())
 
     init {
+        viewModelScope.launch {
+            bulkPhotoCompressionManager.state.collect { compressionState ->
+                _localState.update { it.copy(bulkPhotoCompression = compressionState) }
+            }
+        }
         viewModelScope.launch {
             backupCoordinator.backupStatus.collect { status ->
                 _localState.update { it.copy(backupOperationStatus = status) }
@@ -356,6 +364,16 @@ class SettingsVM(
                 is SettingsAction.OnForceLtrUiToggle -> journalPrefs.setForceLtrUiEnabled(action.enabled)
                 is SettingsAction.OnCompressPhotosToggle -> journalPrefs.setCompressPhotosEnabled(action.enabled)
                 is SettingsAction.OnPhotoQualityChange -> journalPrefs.setPhotoCompressionQuality(action.quality)
+                SettingsAction.OnCompressExistingPhotos -> {
+                    val quality = journalPrefs.getPhotoCompressionQuality().first()
+                    val preset = when {
+                        quality <= 70 -> CompressionPreset.LOW
+                        quality <= 80 -> CompressionPreset.MEDIUM
+                        else -> CompressionPreset.HIGH
+                    }
+                    bulkPhotoCompressionManager.start(preset)
+                }
+                SettingsAction.OnCancelExistingPhotoCompression -> bulkPhotoCompressionManager.cancel()
                 is SettingsAction.OnCompressVideosToggle -> journalPrefs.setCompressVideosEnabled(action.enabled)
                 is SettingsAction.OnVideoQualityChange -> journalPrefs.setVideoCompressionQuality(action.quality)
                 is SettingsAction.OnCompressAudioToggle -> journalPrefs.setCompressAudioEnabled(action.enabled)

@@ -122,4 +122,26 @@
     <string name="update_check_failed">Güncelleme Kontrolü Başarısız Oldu</string>
     <string name="up_to_date">Güncel</string>
     <string name="switch_provider_desc">Aktif bulut hedefinizi %1$s yeni sağlayıcı durumuna karşı yerel kütüphanenizi yeniden kontrol edecektir.</string>
+    <string name="bulk_photo_compression_start">Mevcut fotoğrafları sıkıştır</string>
+    <string name="bulk_photo_compression_description">Seçilen fotoğraf kalitesini kullanır ve arka planda çalışmaya devam eder; böylece Ayarlar\'dan çıkıp yazmaya devam edebilirsiniz.</string>
+    <string name="bulk_photo_compression_confirm_title">Mevcut fotoğraflar sıkıştırılsın mı?</string>
+    <string name="bulk_photo_compression_confirm_message">Günlüklerinizdeki fotoğraflar sıkıştırılmış sürümleriyle değiştirilir. Görüntü kalitesi düşebilir ve bu işlem geri alınamaz.</string>
+    <string name="bulk_photo_compression_confirm_action">Sıkıştır</string>
+    <string name="bulk_photo_compression_waiting">Başlaması bekleniyor…</string>
+    <string name="bulk_photo_compression_running">Fotoğraflar sıkıştırılıyor…</string>
+    <string name="bulk_photo_compression_progress">%2$d fotoğraftan %1$d tanesi işlendi</string>
+    <string name="bulk_photo_compression_counts">Sıkıştırıldı %1$d • atlandı %2$d • başarısız %3$d</string>
+    <string name="bulk_photo_compression_finished">Tamamlandı. %1$d sıkıştırıldı, %2$d atlandı, %3$d başarısız oldu.</string>
+    <string name="bulk_photo_compression_no_photos">Sıkıştırılması gereken mevcut fotoğraf yok.</string>
+    <string name="bulk_photo_compression_failed">Bir hata nedeniyle sıkıştırma durdu.</string>
+    <string name="bulk_photo_compression_cancelled">Sıkıştırma iptal edildi.</string>
+    <string name="bulk_photo_compression_cancel">Sıkıştırmayı iptal et</string>
+    <string name="bulk_photo_compression_notification_channel">Fotoğraf sıkıştırma</string>
+    <string name="bulk_photo_compression_notification_title">Günlük fotoğrafları sıkıştırılıyor</string>
+    <string name="bulk_photo_compression_notification_progress">%2$d fotoğraftan %1$d tanesi</string>
+    <string name="previous_year">Önceki yıl</string>
+    <string name="next_year">Sonraki yıl</string>
+    <string name="browse_all_tags">Tüm etiketler</string>
+    <string name="search_tags">Etiket ara</string>
+    <string name="clear_search">Aramayı temizle</string>
 </resources>

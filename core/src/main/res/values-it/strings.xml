@@ -49,4 +49,26 @@
     <string name="privacy_and_security">Privacy e Sicurezza</string>
     <string name="clear_filters">Cancella filtri</string>
     <string name="vault_no_lock_warning">Nessun blocco della cassaforte impostato</string>
+    <string name="bulk_photo_compression_start">Comprimi foto esistenti</string>
+    <string name="bulk_photo_compression_description">Usa la qualità foto selezionata e continua in background: puoi uscire dalle impostazioni e continuare a scrivere.</string>
+    <string name="bulk_photo_compression_confirm_title">Comprimere le foto esistenti?</string>
+    <string name="bulk_photo_compression_confirm_message">Le foto nei diari saranno sostituite da versioni compresse. La qualità potrebbe ridursi e l’operazione non può essere annullata.</string>
+    <string name="bulk_photo_compression_confirm_action">Comprimi</string>
+    <string name="bulk_photo_compression_waiting">In attesa di iniziare…</string>
+    <string name="bulk_photo_compression_running">Compressione delle foto…</string>
+    <string name="bulk_photo_compression_progress">Elaborate %1$d foto su %2$d</string>
+    <string name="bulk_photo_compression_counts">Compresse %1$d • ignorate %2$d • non riuscite %3$d</string>
+    <string name="bulk_photo_compression_finished">Completato. %1$d compresse, %2$d ignorate, %3$d non riuscite.</string>
+    <string name="bulk_photo_compression_no_photos">Nessuna foto esistente da comprimere.</string>
+    <string name="bulk_photo_compression_failed">Compressione interrotta a causa di un errore.</string>
+    <string name="bulk_photo_compression_cancelled">Compressione annullata.</string>
+    <string name="bulk_photo_compression_cancel">Annulla compressione</string>
+    <string name="bulk_photo_compression_notification_channel">Compressione foto</string>
+    <string name="bulk_photo_compression_notification_title">Compressione delle foto del diario</string>
+    <string name="bulk_photo_compression_notification_progress">%1$d foto su %2$d</string>
+    <string name="previous_year">Anno precedente</string>
+    <string name="next_year">Anno successivo</string>
+    <string name="browse_all_tags">Tutti i tag</string>
+    <string name="search_tags">Cerca tag</string>
+    <string name="clear_search">Cancella ricerca</string>
 </resources>
