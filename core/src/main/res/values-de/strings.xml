@@ -531,6 +531,4 @@
         <item quantity="one">%1$d Wort</item>
         <item quantity="other">%1$d Wörter</item>
     </plurals>
-    <string name="previous_year">Vorheriges Jahr</string>
-    <string name="next_year">Nächstes Jahr</string>
 </resources>

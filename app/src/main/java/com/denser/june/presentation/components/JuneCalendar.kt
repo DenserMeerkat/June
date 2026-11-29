@@ -2,47 +2,34 @@ package com.denser.june.presentation.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.denser.june.core.R
 import java.time.DayOfWeek
 import java.time.YearMonth
 
-private val YearHeaderWidth = 76.dp
+private val YearHeaderWidth = 60.dp
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun InfiniteMonthStrip(
     currentMonth: YearMonth,
     modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
     horizontalArrangement: Arrangement.Horizontal = Arrangement.spacedBy(4.dp),
     yearContent: @Composable (String) -> Unit = { year -> YearHeader(year) },
     monthContent: @Composable (YearMonth, Boolean) -> Unit
 ) {
-    val listState = rememberLazyListState()
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
 
@@ -133,8 +120,7 @@ fun DaysOfWeekHeader(
 fun YearHeader(
     year: String,
     containerColor: Color = MaterialTheme.colorScheme.surface,
-    contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    onClick: (() -> Unit)? = null
+    contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant
 ) {
     Box(
         contentAlignment = Alignment.Center,
@@ -142,32 +128,12 @@ fun YearHeader(
             .height(36.dp)
             .width(YearHeaderWidth)
             .background(containerColor)
-            .then(
-                if (onClick != null) {
-                    Modifier.clickable(role = Role.Button, onClick = onClick)
-                } else {
-                    Modifier
-                }
-            )
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = year,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = contentColor
-            )
-            if (onClick != null) {
-                androidx.compose.material3.Icon(
-                    painter = painterResource(R.drawable.keyboard_arrow_down_24px),
-                    contentDescription = null,
-                    tint = contentColor,
-                    modifier = Modifier.width(14.dp).height(14.dp)
-                )
-            }
-        }
+        Text(
+            text = year,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = contentColor
+        )
     }
 }

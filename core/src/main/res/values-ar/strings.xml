@@ -555,6 +555,4 @@
         <item quantity="many">%1$d كلمة</item>
         <item quantity="other">%1$d كلمة</item>
     </plurals>
-    <string name="previous_year">السنة السابقة</string>
-    <string name="next_year">السنة التالية</string>
 </resources>

@@ -543,6 +543,4 @@
         <item quantity="many">%1$d слов</item>
         <item quantity="other">%1$d слов</item>
     </plurals>
-    <string name="previous_year">Предыдущий год</string>
-    <string name="next_year">Следующий год</string>
 </resources>
