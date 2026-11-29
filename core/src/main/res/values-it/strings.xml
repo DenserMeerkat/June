@@ -49,4 +49,7 @@
     <string name="privacy_and_security">Privacy e Sicurezza</string>
     <string name="clear_filters">Cancella filtri</string>
     <string name="vault_no_lock_warning">Nessun blocco della cassaforte impostato</string>
+    <string name="browse_all_tags">Tutti i tag</string>
+    <string name="search_tags">Cerca tag</string>
+    <string name="clear_search">Cancella ricerca</string>
 </resources>

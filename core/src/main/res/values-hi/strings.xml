@@ -6,4 +6,7 @@
     <string name="action_save">सहेजें</string>
     <string name="action_done">हो गया</string>
     <string name="action_delete">मिटाना</string>
+    <string name="browse_all_tags">सभी टैग</string>
+    <string name="search_tags">टैग खोजें</string>
+    <string name="clear_search">खोज साफ़ करें</string>
 </resources>

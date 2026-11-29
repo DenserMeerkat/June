@@ -39,6 +39,8 @@ import com.denser.june.presentation.components.JuneActionSheet
 import com.denser.june.presentation.screens.home.tags.components.FilterBottomSheet
 import com.denser.june.presentation.screens.home.tags.components.FilterFab
 import com.denser.june.presentation.screens.home.tags.components.RenameTagSheet
+import com.denser.june.presentation.screens.home.tags.components.TagBrowserButton
+import com.denser.june.presentation.screens.home.tags.components.TagBrowserSheet
 import com.denser.june.presentation.utils.TagUiUtils
 import com.denser.june.presentation.utils.UiUtils
 import kotlinx.coroutines.launch
@@ -74,6 +76,7 @@ fun TagsPage() {
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var showFilterSheet by remember { mutableStateOf(false) }
+    var showTagBrowserSheet by remember { mutableStateOf(false) }
 
     var selectedJournalForOptions by remember { mutableStateOf<Journal?>(null) }
     val scope = rememberCoroutineScope()
@@ -83,6 +86,12 @@ fun TagsPage() {
     val hasAvailableFilters = availableFilters.isNotEmpty() || selectedFilters.isNotEmpty()
     val activeFilterCount = selectedFilters.size
     val currentCategorySpec = TagUiUtils.getCategoryUiSpec(selectedCategory)
+    val tagRowState = rememberLazyListState()
+
+    LaunchedEffect(primaryTags, selectedPrimaryTag) {
+        val index = selectedPrimaryTag?.let { primaryTags?.indexOf(it) } ?: -1
+        if (index >= 0) tagRowState.animateScrollToItem(index)
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -124,12 +133,17 @@ fun TagsPage() {
                     isLoading = true
                 )
             } else if (primaryTags!!.isNotEmpty()) {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    LazyRow(
+                        state = tagRowState,
+                        contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
                     items(primaryTags!!, key = { it }) { fullTag ->
                         val isSelected = selectedPrimaryTag == fullTag
                         val count = tagCounts[fullTag] ?: 0
@@ -243,6 +257,14 @@ fun TagsPage() {
                             )
                         )
                     }
+                    }
+
+                    if (!allTags.isNullOrEmpty()) {
+                        TagBrowserButton(
+                            onClick = { showTagBrowserSheet = true },
+                            modifier = Modifier.padding(end = 16.dp)
+                        )
+                    }
                 }
 
                 LazyColumn(
@@ -285,12 +307,24 @@ fun TagsPage() {
                     }
                 }
             } else {
-                JunePlaceholderPage(
-                    modifier = Modifier.weight(1f),
-                    icon = currentCategorySpec.iconRes,
-                    title = stringResource(R.string.no_tag_category_yet, selectedCategory.label.lowercase()),
-                    subtitle = stringResource(R.string.tag_category_empty_desc, selectedCategory.singularLabel.lowercase())
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    if (!allTags.isNullOrEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            TagBrowserButton(onClick = { showTagBrowserSheet = true })
+                        }
+                    }
+                    JunePlaceholderPage(
+                        modifier = Modifier.weight(1f),
+                        icon = currentCategorySpec.iconRes,
+                        title = stringResource(R.string.no_tag_category_yet, selectedCategory.label.lowercase()),
+                        subtitle = stringResource(R.string.tag_category_empty_desc, selectedCategory.singularLabel.lowercase())
+                    )
+                }
             }
         }
 
@@ -316,6 +350,16 @@ fun TagsPage() {
                 onToggle = { viewModel.toggleFilter(it) },
                 onClearAll = { viewModel.clearFilters() },
                 onDismiss = { showFilterSheet = false }
+            )
+        }
+
+        if (showTagBrowserSheet) {
+            TagBrowserSheet(
+                allTags = allTags.orEmpty(),
+                tagCounts = tagCounts,
+                selectedTag = selectedPrimaryTag,
+                onSelectTag = viewModel::selectTag,
+                onDismiss = { showTagBrowserSheet = false }
             )
         }
 

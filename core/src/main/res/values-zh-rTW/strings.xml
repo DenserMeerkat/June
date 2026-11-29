@@ -434,6 +434,9 @@
     <string name="restore_all_title">全部還原？</string>
 
     <!-- Tags & Categories -->
+    <string name="browse_all_tags">所有標籤</string>
+    <string name="search_tags">搜尋標籤</string>
+    <string name="clear_search">清除搜尋</string>
     <string name="about_to_delete">你即將刪除：</string>
     <string name="delete_tag_title">刪除標籤？</string>
     <string name="delete_tag_warning">這會從所有日記中移除此標籤，日記本身不會被刪除。</string>

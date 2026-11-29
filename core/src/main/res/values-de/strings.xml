@@ -531,4 +531,7 @@
         <item quantity="one">%1$d Wort</item>
         <item quantity="other">%1$d Wörter</item>
     </plurals>
+    <string name="browse_all_tags">Alle Tags</string>
+    <string name="search_tags">Tags suchen</string>
+    <string name="clear_search">Suche löschen</string>
 </resources>

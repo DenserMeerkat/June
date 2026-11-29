@@ -434,6 +434,9 @@
     <string name="restore_all_title">恢复所有？</string>
 
     <!-- Tags & Categories -->
+    <string name="browse_all_tags">全部标签</string>
+    <string name="search_tags">搜索标签</string>
+    <string name="clear_search">清除搜索</string>
     <string name="about_to_delete">您即将删除：</string>
     <string name="delete_tag_title">删除标签？</string>
     <string name="delete_tag_warning">这将从所有条目中移除该标签。条目本身不会被删除。</string>

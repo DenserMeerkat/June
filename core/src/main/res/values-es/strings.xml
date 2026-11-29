@@ -581,4 +581,7 @@
     <string name="move_down">Mover abajo</string>
     <string name="clear_filters">Limpiar filtros</string>
     <string name="vault_no_lock_warning">No hay bloqueo de bóveda configurado</string>
+    <string name="browse_all_tags">Todas las etiquetas</string>
+    <string name="search_tags">Buscar etiquetas</string>
+    <string name="clear_search">Borrar búsqueda</string>
 </resources>

@@ -555,4 +555,7 @@
         <item quantity="many">%1$d كلمة</item>
         <item quantity="other">%1$d كلمة</item>
     </plurals>
+    <string name="browse_all_tags">كل الوسوم</string>
+    <string name="search_tags">البحث في الوسوم</string>
+    <string name="clear_search">مسح البحث</string>
 </resources>

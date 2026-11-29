@@ -543,4 +543,7 @@
         <item quantity="many">%1$d слов</item>
         <item quantity="other">%1$d слов</item>
     </plurals>
+    <string name="browse_all_tags">Все теги</string>
+    <string name="search_tags">Поиск по тегам</string>
+    <string name="clear_search">Очистить поиск</string>
 </resources>

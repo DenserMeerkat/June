@@ -455,6 +455,9 @@
     <string name="restore_all_title">Restore All?</string>
 
     <!-- Tags & Categories -->
+    <string name="browse_all_tags">All tags</string>
+    <string name="search_tags">Search tags</string>
+    <string name="clear_search">Clear search</string>
     <string name="about_to_delete">You are about to delete:</string>
     <string name="delete_tag_title">Delete Tag?</string>
     <string name="delete_tag_warning">This will remove the tag from all entries. The entries themselves won\'t be deleted.</string>
