@@ -630,4 +630,6 @@
     <string name="move_down">Move down</string>
     <string name="clear_filters">Clear filters</string>
     <string name="vault_no_lock_warning">No Vault lock set</string>
+    <string name="previous_year">Previous year</string>
+    <string name="next_year">Next year</string>
 </resources>

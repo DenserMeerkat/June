@@ -575,4 +575,6 @@
     <string name="move_down">下移</string>
     <string name="clear_filters">清除筛选</string>
     <string name="vault_no_lock_warning">未设置保管库锁定</string>
+    <string name="previous_year">上一年</string>
+    <string name="next_year">下一年</string>
 </resources>

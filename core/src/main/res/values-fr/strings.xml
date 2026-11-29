@@ -65,4 +65,6 @@
     <string name="no_locations_this_month">Aucun lieu ajouté pour ce mois-ci.</string>
     <string name="clear_filters">Effacer les filtres</string>
     <string name="vault_no_lock_warning">Aucun verrouillage du coffre-fort défini</string>
+    <string name="previous_year">Année précédente</string>
+    <string name="next_year">Année suivante</string>
 </resources>

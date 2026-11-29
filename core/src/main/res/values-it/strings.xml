@@ -49,4 +49,6 @@
     <string name="privacy_and_security">Privacy e Sicurezza</string>
     <string name="clear_filters">Cancella filtri</string>
     <string name="vault_no_lock_warning">Nessun blocco della cassaforte impostato</string>
+    <string name="previous_year">Anno precedente</string>
+    <string name="next_year">Anno successivo</string>
 </resources>

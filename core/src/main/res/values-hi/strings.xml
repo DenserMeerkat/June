@@ -6,4 +6,6 @@
     <string name="action_save">सहेजें</string>
     <string name="action_done">हो गया</string>
     <string name="action_delete">मिटाना</string>
+    <string name="previous_year">पिछला वर्ष</string>
+    <string name="next_year">अगला वर्ष</string>
 </resources>

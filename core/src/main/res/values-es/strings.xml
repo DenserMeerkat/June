@@ -581,4 +581,6 @@
     <string name="move_down">Mover abajo</string>
     <string name="clear_filters">Limpiar filtros</string>
     <string name="vault_no_lock_warning">No hay bloqueo de bóveda configurado</string>
+    <string name="previous_year">Año anterior</string>
+    <string name="next_year">Año siguiente</string>
 </resources>

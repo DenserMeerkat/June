@@ -122,4 +122,6 @@
     <string name="update_check_failed">Güncelleme Kontrolü Başarısız Oldu</string>
     <string name="up_to_date">Güncel</string>
     <string name="switch_provider_desc">Aktif bulut hedefinizi %1$s yeni sağlayıcı durumuna karşı yerel kütüphanenizi yeniden kontrol edecektir.</string>
+    <string name="previous_year">Önceki yıl</string>
+    <string name="next_year">Sonraki yıl</string>
 </resources>

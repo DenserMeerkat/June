@@ -1,5 +1,6 @@
 package com.denser.june.presentation.screens.home.timeline
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
@@ -18,6 +19,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -31,6 +33,7 @@ import com.denser.june.presentation.navigation.Route
 import com.denser.june.presentation.components.journal.ExportJournalSheet
 import com.denser.june.presentation.components.journal.JournalOptionsSheet
 import com.denser.june.presentation.screens.home.timeline.components.common.TimelineCalendarPage
+import com.denser.june.presentation.screens.home.timeline.components.common.TimelineYearCalendarPage
 import androidx.compose.ui.platform.LocalLocale
 import java.time.format.TextStyle
 import com.denser.june.presentation.components.InfiniteMonthStrip
@@ -54,11 +57,18 @@ fun TimelinePage(
     val timeFormat by viewModel.timeFormat.collectAsStateWithLifecycle()
     val is24Hour = timeFormat == TimeFormat.TWENTY_FOUR_HOUR
     val currentMonth by viewModel.currentMonth.collectAsStateWithLifecycle()
+    val calendarYear by viewModel.calendarYear.collectAsStateWithLifecycle()
+    val journalsInYear by viewModel.journalsInYear.collectAsStateWithLifecycle()
+    var isYearView by remember { mutableStateOf(false) }
     val journalsInMonth by viewModel.journalsInMonth.collectAsStateWithLifecycle()
     val isCalendarExpanded by viewModel.isCalendarExpanded.collectAsStateWithLifecycle()
     val startOfWeek by viewModel.startOfWeek.collectAsStateWithLifecycle()
     val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
+
+    BackHandler(enabled = isYearView) {
+        isYearView = false
+    }
 
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
@@ -207,88 +217,138 @@ fun TimelinePage(
 
     var targetScrollDate by remember { mutableStateOf<LocalDate?>(null) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .nestedScroll(nestedScrollConnection)
-    ) {
-        val platformLocale = LocalLocale.current.platformLocale
-        InfiniteMonthStrip(
-            currentMonth = currentMonth,
-            modifier = Modifier.padding(vertical = 12.dp),
-            yearContent = { year -> YearHeader(year) },
-            monthContent = { ym, isSelected ->
-                MonthStripItem(
-                    label = ym.month.getDisplayName(TextStyle.SHORT, platformLocale),
-                    isSelected = isSelected,
-                    isExpanded = isSelected && calendarHeightPx > 0,
-                    onClick = {
-                        if (isSelected) {
-                            viewModel.setCalendarExpanded(!isCalendarExpanded)
-                        } else {
-                            viewModel.onMonthChange(ym)
-                        }
-                    }
-                )
-            }
-        )
+    val pageModifier = if (isYearView) {
+        Modifier.fillMaxSize()
+    } else {
+        Modifier.fillMaxSize().nestedScroll(nestedScrollConnection)
+    }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(with(density) { calendarHeightPx.toDp() })
-                .clipToBounds()
-                .graphicsLayer {
-                    alpha = (calendarHeightPx / maxCalendarHeightPx).coerceIn(0f, 1f)
-                }
-        ) {
-            HorizontalPager(
-                state = pagerState,
+    Column(modifier = pageModifier) {
+        if (isYearView) {
+            Row(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 12.dp)
-                    .padding(top = 12.dp),
-                verticalAlignment = Alignment.Top
-            ) { page ->
-                val monthForPage = viewModel.getMonthForPage(page)
-                if (abs(pagerState.currentPage - page) <= 1) {
-                    val pageJournals = if (monthForPage == currentMonth) nonDraftJournalsInMonth else emptyList()
-                    TimelineCalendarPage(
-                        yearMonth = monthForPage,
-                        selectedDate = selectedDate,
-                        journals = pageJournals,
-                        startOfWeek = startOfWeek,
-                        onDateClick = { clickedDate, dayJournals ->
-                            selectedDate = clickedDate
-                            if (dayJournals.isEmpty()) {
-                                val dateMillis = combineDateAndTime(clickedDate, null)
-                                navigator.navigateTo(Route.Editor(initialDate = dateMillis))
-                            } else {
-                                viewModel.onTabChange(TimelineTab.Journals)
-                                targetScrollDate = clickedDate
-                            }
-                        },
-                        onDateLongClick = { clickedDate ->
-                            selectedDate = clickedDate
-                            val dateMillis = combineDateAndTime(clickedDate, null)
-                            navigator.navigateTo(Route.Editor(initialDate = dateMillis))
-                        }
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = { viewModel.onCalendarYearChange(calendarYear - 1) }) {
+                    Icon(
+                        painter = painterResource(R.drawable.chevron_left_24px),
+                        contentDescription = stringResource(R.string.previous_year)
+                    )
+                }
+                TextButton(onClick = { isYearView = false }) {
+                    Text(calendarYear.toString(), style = MaterialTheme.typography.titleLarge)
+                }
+                IconButton(onClick = { viewModel.onCalendarYearChange(calendarYear + 1) }) {
+                    Icon(
+                        painter = painterResource(R.drawable.chevron_right_24px),
+                        contentDescription = stringResource(R.string.next_year)
                     )
                 }
             }
-        }
 
-        TimelineTabs(
-            selectedTab = selectedTab,
-            journals = nonDraftJournalsInMonth,
-            onTabSelected = { viewModel.onTabChange(it) },
-            modifier = Modifier.weight(1f),
-            bottomPadding = UiUtils.BOTTOM_BAR_PADDING,
-            is24Hour = is24Hour,
-            targetScrollDate = targetScrollDate,
-            onScrollConsumed = { targetScrollDate = null },
-            onToggleBookmark = { id -> viewModel.toggleBookmark(id) },
-            onLongClickJournal = { journal -> selectedJournalForOptions = journal }
-        )
+            TimelineYearCalendarPage(
+                year = calendarYear,
+                currentMonth = currentMonth,
+                journals = journalsInYear,
+                startOfWeek = startOfWeek,
+                modifier = Modifier.weight(1f),
+                onMonthClick = { month ->
+                    viewModel.onMonthChange(month)
+                    isYearView = false
+                }
+            )
+        } else {
+            val platformLocale = LocalLocale.current.platformLocale
+            InfiniteMonthStrip(
+                currentMonth = currentMonth,
+                modifier = Modifier.padding(vertical = 12.dp),
+                yearContent = { year ->
+                    YearHeader(
+                        year = year,
+                        onClick = {
+                            year.toIntOrNull()?.let { selectedYear ->
+                                viewModel.onCalendarYearChange(selectedYear)
+                                isYearView = true
+                            }
+                        }
+                    )
+                },
+                monthContent = { ym, isSelected ->
+                    MonthStripItem(
+                        label = ym.month.getDisplayName(TextStyle.SHORT, platformLocale),
+                        isSelected = isSelected,
+                        isExpanded = isSelected && calendarHeightPx > 0,
+                        onClick = {
+                            if (isSelected) {
+                                viewModel.setCalendarExpanded(!isCalendarExpanded)
+                            } else {
+                                viewModel.onMonthChange(ym)
+                            }
+                        }
+                    )
+                }
+            )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(with(density) { calendarHeightPx.toDp() })
+                    .clipToBounds()
+                    .graphicsLayer {
+                        alpha = (calendarHeightPx / maxCalendarHeightPx).coerceIn(0f, 1f)
+                    }
+            ) {
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 12.dp)
+                        .padding(top = 12.dp),
+                    verticalAlignment = Alignment.Top
+                ) { page ->
+                    val monthForPage = viewModel.getMonthForPage(page)
+                    if (abs(pagerState.currentPage - page) <= 1) {
+                        val pageJournals = if (monthForPage == currentMonth) nonDraftJournalsInMonth else emptyList()
+                        TimelineCalendarPage(
+                            yearMonth = monthForPage,
+                            selectedDate = selectedDate,
+                            journals = pageJournals,
+                            startOfWeek = startOfWeek,
+                            onDateClick = { clickedDate, dayJournals ->
+                                selectedDate = clickedDate
+                                if (dayJournals.isEmpty()) {
+                                    val dateMillis = combineDateAndTime(clickedDate, null)
+                                    navigator.navigateTo(Route.Editor(initialDate = dateMillis))
+                                } else {
+                                    viewModel.onTabChange(TimelineTab.Journals)
+                                    targetScrollDate = clickedDate
+                                }
+                            },
+                            onDateLongClick = { clickedDate ->
+                                selectedDate = clickedDate
+                                val dateMillis = combineDateAndTime(clickedDate, null)
+                                navigator.navigateTo(Route.Editor(initialDate = dateMillis))
+                            }
+                        )
+                    }
+                }
+            }
+
+            TimelineTabs(
+                selectedTab = selectedTab,
+                journals = nonDraftJournalsInMonth,
+                onTabSelected = { viewModel.onTabChange(it) },
+                modifier = Modifier.weight(1f),
+                bottomPadding = UiUtils.BOTTOM_BAR_PADDING,
+                is24Hour = is24Hour,
+                targetScrollDate = targetScrollDate,
+                onScrollConsumed = { targetScrollDate = null },
+                onToggleBookmark = { id -> viewModel.toggleBookmark(id) },
+                onLongClickJournal = { journal -> selectedJournalForOptions = journal }
+            )
+        }
     }
 }
