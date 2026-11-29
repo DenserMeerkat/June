@@ -2,18 +2,9 @@ package com.denser.june.presentation.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,11 +25,11 @@ private val YearHeaderWidth = 60.dp
 fun InfiniteMonthStrip(
     currentMonth: YearMonth,
     modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
     horizontalArrangement: Arrangement.Horizontal = Arrangement.spacedBy(4.dp),
     yearContent: @Composable (String) -> Unit = { year -> YearHeader(year) },
     monthContent: @Composable (YearMonth, Boolean) -> Unit
 ) {
-    val listState = rememberLazyListState()
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
 

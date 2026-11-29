@@ -34,7 +34,7 @@ import com.denser.june.core.domain.preferences.JournalPreferences
 import com.denser.june.presentation.components.JuneAppBarType
 import com.denser.june.presentation.components.JuneTextField
 import com.denser.june.presentation.components.InternetRestrictedBanner
-import com.denser.june.presentation.components.JuneSelectableTabChip
+import com.denser.june.presentation.components.JuneSelectablePill
 import com.denser.june.presentation.components.JuneTopAppBar
 import com.denser.june.presentation.components.MapLibreInitializer
 import com.denser.june.presentation.components.MapViewLifecycleEffect
@@ -562,19 +562,23 @@ fun MapSettingsScreen() {
                         val isSelected = selectedTabIndex == index
                         val isActive = currentProvider == tabProvider
 
-                        JuneSelectableTabChip(
-                            item = tabProvider,
+                        JuneSelectablePill(
                             label = title,
-                            isSelected = isSelected,
-                            onSelect = { provider ->
+                            selected = isSelected,
+                            onClick = {
                                 if (!isMapLoading) {
                                     scope.launch {
-                                        journalPreferences.setMapStyleProvider(provider)
+                                        journalPreferences.setMapStyleProvider(tabProvider)
                                     }
                                 }
                             },
                             enabled = !isMapLoading,
-                            showActiveIndicator = isActive
+                            trailingIcon = if (isActive) painterResource(R.drawable.check_circle_24px_fill) else null,
+                            trailingIconDescription = if (isActive) "Active" else null,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                            selectedContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier.padding(vertical = 4.dp)
                         )
                     }
 

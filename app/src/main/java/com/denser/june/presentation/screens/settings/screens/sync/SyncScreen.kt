@@ -20,7 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.denser.june.core.domain.model.enums.TimeFormat
 import com.denser.june.presentation.components.JuneAppBarType
-import com.denser.june.presentation.components.JuneSelectableTabChip
+import com.denser.june.presentation.components.JuneSelectablePill
 import com.denser.june.presentation.components.JuneTopAppBar
 import com.denser.june.presentation.navigation.AppNavigator
 import com.denser.june.presentation.screens.settings.components.SettingSection
@@ -206,13 +206,17 @@ fun SyncScreen() {
                             val providerDisplayName = if (provider == "GoogleDrive") "Google Drive" else provider
                             val iconRes = if (provider == "GoogleDrive") R.drawable.drive_export_24px else R.drawable.cloud_24px
 
-                            JuneSelectableTabChip(
-                                item = provider,
+                            JuneSelectablePill(
                                 label = providerDisplayName,
-                                isSelected = isSelected,
-                                onSelect = { syncVM.selectProvider(it) },
+                                selected = isSelected,
+                                onClick = { syncVM.selectProvider(provider) },
                                 leadingIcon = painterResource(iconRes),
-                                showActiveIndicator = isSelected
+                                trailingIcon = if (isSelected) painterResource(R.drawable.check_circle_24px_fill) else null,
+                                trailingIconDescription = if (isSelected) "Active" else null,
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                selectedContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                modifier = Modifier.padding(vertical = 4.dp)
                             )
                         }
                     }

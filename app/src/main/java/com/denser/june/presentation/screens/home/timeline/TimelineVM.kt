@@ -8,27 +8,16 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.denser.june.core.R
-import com.denser.june.core.domain.repository.JournalRepository
-import com.denser.june.core.domain.preferences.JournalPreferences
-import com.denser.june.core.domain.preferences.PrivacyPreferences
-import com.denser.june.core.domain.model.Journal
-import com.denser.june.core.domain.model.JournalAudio
-import com.denser.june.core.domain.model.SongDetails
-import com.denser.june.core.media.storage.AudioStorageManager
-import java.time.DayOfWeek
-import com.denser.june.core.utils.combineDateAndTime
-import com.denser.june.core.utils.toYearMonth
+import com.denser.june.core.domain.model.*
 import com.denser.june.core.domain.model.enums.TimeFormat
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
+import com.denser.june.core.domain.preferences.*
+import com.denser.june.core.domain.repository.JournalRepository
+import com.denser.june.core.media.storage.AudioStorageManager
+import com.denser.june.core.utils.*
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.time.LocalTime
-import java.time.YearMonth
 import java.io.File
+import java.time.*
 import androidx.core.net.toUri
 
 enum class TimelineTab(@param:androidx.annotation.StringRes val labelRes: Int, val iconRes: Int) {
@@ -53,6 +42,9 @@ class TimelineVM(
             ?: YearMonth.now()
     )
     val currentMonth = _currentMonth.asStateFlow()
+
+    private val _yearViewYear = MutableStateFlow<Int?>(null)
+    val yearViewYear = _yearViewYear.asStateFlow()
 
     private val _selectedTab = MutableStateFlow(TimelineTab.Journals)
     val selectedTab = _selectedTab.asStateFlow()
@@ -84,6 +76,23 @@ class TimelineVM(
         val start = combineDateAndTime(month.atDay(1), null)
         val end = combineDateAndTime(month.atEndOfMonth(), LocalTime.of(23, 59, 59))
         repo.getJournalsByDateRange(start, end)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyList()
+    )
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val journalsInYear: StateFlow<List<Journal>> = _yearViewYear.flatMapLatest { year ->
+        if (year == null) {
+            flowOf(emptyList())
+        } else {
+            val start = combineDateAndTime(LocalDate.of(year, 1, 1), null)
+            val end = combineDateAndTime(LocalDate.of(year, 12, 31), LocalTime.MAX)
+            repo.getJournalsByDateRange(start, end).map { journals ->
+                journals.filter { !it.isDraft }
+            }
+        }
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -384,6 +393,25 @@ class TimelineVM(
         savedStateHandle["current_month"] = newMonth.toString()
     }
 
+    fun openYearView(year: Int = _currentMonth.value.year) {
+        _yearViewYear.value = year
+    }
+
+    fun onYearViewYearChange(year: Int) {
+        if (_yearViewYear.value != null) {
+            _yearViewYear.value = year
+        }
+    }
+
+    fun closeYearView() {
+        _yearViewYear.value = null
+    }
+
+    fun selectMonthFromYearView(month: YearMonth) {
+        onMonthChange(month)
+        _yearViewYear.value = null
+    }
+
     fun onTabChange(tab: TimelineTab) {
         _selectedTab.value = tab
     }
@@ -400,6 +428,16 @@ class TimelineVM(
     fun getPageForMonth(month: YearMonth): Int {
         val now = YearMonth.now()
         val diff = (month.year - now.year) * 12 + (month.monthValue - now.monthValue)
+        return initialPage + diff
+    }
+
+    fun getYearForPage(page: Int): Int {
+        val diff = page - initialPage
+        return YearMonth.now().year + diff
+    }
+
+    fun getPageForYear(year: Int): Int {
+        val diff = year - YearMonth.now().year
         return initialPage + diff
     }
 
