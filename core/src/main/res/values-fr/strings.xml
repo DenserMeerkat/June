@@ -65,4 +65,21 @@
     <string name="no_locations_this_month">Aucun lieu ajouté pour ce mois-ci.</string>
     <string name="clear_filters">Effacer les filtres</string>
     <string name="vault_no_lock_warning">Aucun verrouillage du coffre-fort défini</string>
+    <string name="bulk_photo_compression_start">Compresser les photos existantes</string>
+    <string name="bulk_photo_compression_description">Utilise la qualité photo sélectionnée et continue en arrière-plan. Vous pouvez quitter les paramètres et continuer à écrire.</string>
+    <string name="bulk_photo_compression_confirm_title">Compresser les photos existantes ?</string>
+    <string name="bulk_photo_compression_confirm_message">Les photos de vos journaux seront remplacées par des versions compressées. La qualité peut diminuer et cette action est irréversible.</string>
+    <string name="bulk_photo_compression_confirm_action">Compresser</string>
+    <string name="bulk_photo_compression_waiting">En attente du démarrage…</string>
+    <string name="bulk_photo_compression_running">Compression des photos…</string>
+    <string name="bulk_photo_compression_progress">%1$d photos sur %2$d traitées</string>
+    <string name="bulk_photo_compression_counts">Compressées : %1$d • ignorées : %2$d • échecs : %3$d</string>
+    <string name="bulk_photo_compression_finished">Terminé. %1$d compressées, %2$d ignorées, %3$d échecs.</string>
+    <string name="bulk_photo_compression_no_photos">Aucune photo existante ne doit être compressée.</string>
+    <string name="bulk_photo_compression_failed">La compression s’est arrêtée à cause d’une erreur.</string>
+    <string name="bulk_photo_compression_cancelled">Compression annulée.</string>
+    <string name="bulk_photo_compression_cancel">Annuler la compression</string>
+    <string name="bulk_photo_compression_notification_channel">Compression des photos</string>
+    <string name="bulk_photo_compression_notification_title">Compression des photos du journal</string>
+    <string name="bulk_photo_compression_notification_progress">%1$d photos sur %2$d</string>
 </resources>

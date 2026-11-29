@@ -6,4 +6,21 @@
     <string name="action_save">सहेजें</string>
     <string name="action_done">हो गया</string>
     <string name="action_delete">मिटाना</string>
+    <string name="bulk_photo_compression_start">मौजूदा फ़ोटो संपीड़ित करें</string>
+    <string name="bulk_photo_compression_description">चुनी गई फ़ोटो गुणवत्ता का उपयोग करके यह काम बैकग्राउंड में जारी रहेगा, ताकि आप सेटिंग छोड़कर लिखना जारी रख सकें।</string>
+    <string name="bulk_photo_compression_confirm_title">मौजूदा फ़ोटो संपीड़ित करें?</string>
+    <string name="bulk_photo_compression_confirm_message">आपकी डायरी की फ़ोटो संपीड़ित संस्करणों से बदल दी जाएँगी। गुणवत्ता कम हो सकती है और इसे वापस नहीं किया जा सकता।</string>
+    <string name="bulk_photo_compression_confirm_action">संपीड़ित करें</string>
+    <string name="bulk_photo_compression_waiting">शुरू होने की प्रतीक्षा…</string>
+    <string name="bulk_photo_compression_running">फ़ोटो संपीड़ित हो रही हैं…</string>
+    <string name="bulk_photo_compression_progress">%2$d में से %1$d फ़ोटो संसाधित</string>
+    <string name="bulk_photo_compression_counts">संपीड़ित %1$d • छोड़ी गई %2$d • विफल %3$d</string>
+    <string name="bulk_photo_compression_finished">पूरा हुआ। %1$d संपीड़ित, %2$d छोड़ी गईं, %3$d विफल।</string>
+    <string name="bulk_photo_compression_no_photos">संपीड़ित करने के लिए कोई मौजूदा फ़ोटो नहीं है।</string>
+    <string name="bulk_photo_compression_failed">त्रुटि के कारण संपीड़न रुक गया।</string>
+    <string name="bulk_photo_compression_cancelled">संपीड़न रद्द किया गया।</string>
+    <string name="bulk_photo_compression_cancel">संपीड़न रद्द करें</string>
+    <string name="bulk_photo_compression_notification_channel">फ़ोटो संपीड़न</string>
+    <string name="bulk_photo_compression_notification_title">डायरी की फ़ोटो संपीड़ित हो रही हैं</string>
+    <string name="bulk_photo_compression_notification_progress">%2$d में से %1$d फ़ोटो</string>
 </resources>

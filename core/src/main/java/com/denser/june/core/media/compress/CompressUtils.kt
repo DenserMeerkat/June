@@ -9,6 +9,9 @@ import com.denser.june.core.media.exif.ExifUtils
 import com.denser.june.core.media.exif.model.*
 import com.denser.june.core.media.storage.MediaStorageManager
 import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 object CompressUtils {
 
@@ -131,15 +134,47 @@ object CompressUtils {
 
     fun applyCompressedFile(previewFile: File, targetOriginalFile: File): Boolean {
         if (!previewFile.exists() || previewFile.length() == 0L) return false
+        val parent = targetOriginalFile.parentFile ?: return false
+        val temporaryFile = try {
+            File.createTempFile("june-compress-", ".tmp", parent)
+        } catch (_: Exception) {
+            return false
+        }
+
+        var moved = false
         return try {
+            previewFile.inputStream().use { input ->
+                temporaryFile.outputStream().use { output ->
+                    input.copyTo(output)
+                    output.fd.sync()
+                }
+            }
+            if (temporaryFile.length() == 0L) return false
+
             val origTimestamp = targetOriginalFile.lastModified()
-            val copied = previewFile.copyTo(targetOriginalFile, overwrite = true)
+            try {
+                Files.move(
+                    temporaryFile.toPath(),
+                    targetOriginalFile.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING
+                )
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(
+                    temporaryFile.toPath(),
+                    targetOriginalFile.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING
+                )
+            }
+            moved = true
             if (origTimestamp > 0L) {
                 targetOriginalFile.setLastModified(origTimestamp)
             }
-            copied.exists() && copied.length() > 0L
+            targetOriginalFile.exists() && targetOriginalFile.length() > 0L
         } catch (_: Exception) {
             false
+        } finally {
+            if (!moved) temporaryFile.delete()
         }
     }
 

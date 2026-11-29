@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
+import android.os.Build
 import androidx.exifinterface.media.ExifInterface
 import com.denser.june.core.media.compress.model.CompressionPreset
 import com.denser.june.core.media.compress.model.CompressionPreviewResult
@@ -28,12 +29,26 @@ object PhotoCompressor {
         return maxSide > maxDimension || (fileSize > 800 * 1024L && bpp > 0.35f)
     }
 
+    fun isSupportedPhoto(file: File): Boolean =
+        file.extension.lowercase() in setOf("jpg", "jpeg", "png", "webp")
+
     suspend fun generatePhotoPreview(
         context: Context,
         sourcePath: String,
-        preset: CompressionPreset
+        preset: CompressionPreset,
+        cacheKeySuffix: String? = null
     ): CompressionPreviewResult = withContext(Dispatchers.IO) {
         val targetOriginalFile = MediaStorageManager.resolveMediaFile(context, sourcePath)
+        if (!isSupportedPhoto(targetOriginalFile)) {
+            return@withContext CompressionPreviewResult(
+                preset = CompressionPreset.ORIGINAL,
+                previewPath = targetOriginalFile.absolutePath,
+                originalSizeBytes = targetOriginalFile.length(),
+                compressedSizeBytes = targetOriginalFile.length(),
+                savingsPercent = 0,
+                isAlreadyOptimal = true
+            )
+        }
         val origFile = CompressUtils.getUncompressedOriginalFile(context, sourcePath)
         val sourceFile = origFile ?: targetOriginalFile
         val origLength = (origFile ?: targetOriginalFile).length()
@@ -56,7 +71,23 @@ object PhotoCompressor {
         }
 
         val pathHash = Integer.toHexString(sourceFile.absolutePath.hashCode())
-        val cacheFile = File(context.cacheDir, "preview_${preset.name.lowercase()}_${pathHash}_${sourceFile.nameWithoutExtension}.jpg")
+        val outputExtension = sourceFile.extension.lowercase()
+        val format = when (outputExtension) {
+            "png" -> Bitmap.CompressFormat.PNG
+            "webp" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                Bitmap.CompressFormat.WEBP_LOSSY
+            } else {
+                Bitmap.CompressFormat.WEBP
+            }
+            else -> Bitmap.CompressFormat.JPEG
+        }
+        val cacheName = if (cacheKeySuffix != null) {
+            "preview_${preset.name.lowercase()}_${pathHash}_${cacheKeySuffix.take(16)}.$outputExtension"
+        } else {
+            "preview_" + preset.name.lowercase() + "_" + pathHash + "_" +
+                sourceFile.nameWithoutExtension + "." + outputExtension
+        }
+        val cacheFile = File(context.cacheDir, cacheName)
         if (cacheFile.exists() && cacheFile.length() > 0L) {
             val cachedLength = cacheFile.length()
             val savings = if (origLength > 0L) {
@@ -150,7 +181,7 @@ object PhotoCompressor {
         }
 
         cacheFile.outputStream().use { out ->
-            finalBitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
+            finalBitmap.compress(format, quality, out)
         }
         finalBitmap.recycle()
 

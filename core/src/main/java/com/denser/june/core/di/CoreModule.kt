@@ -9,6 +9,8 @@ import com.denser.june.core.data.backup.WorkManagerAutoBackupScheduler
 import com.denser.june.core.data.importers.AppImportImpl
 import com.denser.june.core.data.preferences.AutoBackupPreferencesImpl
 import com.denser.june.core.domain.backup.AutoBackupManager
+import com.denser.june.core.domain.BulkPhotoCompressionManager
+import com.denser.june.core.media.compress.WorkManagerBulkPhotoCompressionManager
 import com.denser.june.core.domain.backup.AutoBackupScheduler
 import com.denser.june.core.domain.backup.BackupCoordinator
 import com.denser.june.core.domain.backup.MarkdownImportRepo
@@ -88,6 +90,7 @@ val coreModule = module {
     singleOf(::AutoBackupNotificationHelper)
     singleOf(::WorkManagerAutoBackupScheduler).bind<AutoBackupScheduler>()
     singleOf(::AutoBackupManager)
+    singleOf(::WorkManagerBulkPhotoCompressionManager).bind<BulkPhotoCompressionManager>()
 
     single {
         val dispatcher = okhttp3.Dispatcher().apply {
