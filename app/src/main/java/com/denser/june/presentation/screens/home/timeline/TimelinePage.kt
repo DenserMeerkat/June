@@ -32,7 +32,7 @@ import com.denser.june.presentation.components.*
 import com.denser.june.presentation.components.journal.*
 import com.denser.june.presentation.navigation.*
 import com.denser.june.presentation.screens.home.timeline.components.common.*
-import com.denser.june.presentation.utils.UiUtils
+import com.denser.june.presentation.utils.*
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -221,6 +221,10 @@ fun TimelinePage(
     }
 
     var targetScrollDate by remember { mutableStateOf<LocalDate?>(null) }
+    val layoutClass = LocalJuneLayoutClass.current
+    val isSplitActive = LocalIsSplitLayoutActive.current
+    val activeJournalId = if (isSplitActive) LocalEditorSwitchCoordinator.current?.activeJournalId else null
+    val platformLocale = LocalLocale.current.platformLocale
 
     val pageModifier = if (isYearView) {
         Modifier.fillMaxSize()
@@ -230,8 +234,10 @@ fun TimelinePage(
             .nestedScroll(nestedScrollConnection)
     }
 
-    Column(modifier = pageModifier) {
-        val platformLocale = LocalLocale.current.platformLocale
+    Column(
+        modifier = pageModifier,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         val monthStripAlpha by animateFloatAsState(
             targetValue = if (isYearView) 0f else 1f,
             animationSpec = tween(durationMillis = 150),
@@ -290,7 +296,11 @@ fun TimelinePage(
             )
         }
 
-        Box(modifier = Modifier.weight(1f)) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -300,10 +310,12 @@ fun TimelinePage(
                         } else {
                             Modifier
                         }
-                    )
+                    ),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
                     modifier = Modifier
+                        .widthIn(max = 460.dp)
                         .fillMaxWidth()
                         .height(with(density) { calendarHeightPx.toDp() })
                         .clipToBounds()
@@ -352,9 +364,16 @@ fun TimelinePage(
                     selectedTab = selectedTab,
                     journals = nonDraftJournalsInMonth,
                     onTabSelected = { viewModel.onTabChange(it) },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .then(
+                            if (layoutClass == JuneLayoutClass.Medium) Modifier.widthIn(max = 760.dp)
+                            else Modifier
+                        )
+                        .fillMaxWidth()
+                        .weight(1f),
                     bottomPadding = UiUtils.BOTTOM_BAR_PADDING,
                     is24Hour = is24Hour,
+                    activeJournalId = activeJournalId,
                     targetScrollDate = targetScrollDate,
                     onScrollConsumed = { targetScrollDate = null },
                     onToggleBookmark = { id -> viewModel.toggleBookmark(id) },

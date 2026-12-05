@@ -4,10 +4,7 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -21,27 +18,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.denser.june.core.R
-import com.denser.june.core.domain.model.enums.TagCategory
 import com.denser.june.core.domain.model.Journal
-import com.denser.june.presentation.components.JuneDropdownMenu
-import com.denser.june.presentation.components.JuneDropdownMenuItem
+import com.denser.june.core.domain.model.enums.TagCategory
 import com.denser.june.core.domain.model.enums.TimeFormat
 import com.denser.june.core.utils.toLocalDate
-import com.denser.june.presentation.components.journal.DayJournalGroupData
-import com.denser.june.presentation.components.journal.ExportJournalSheet
-import com.denser.june.presentation.components.JunePlaceholderPage
-import com.denser.june.presentation.navigation.AppNavigator
-import com.denser.june.presentation.navigation.Route
+import com.denser.june.presentation.components.*
+import com.denser.june.presentation.components.journal.*
+import com.denser.june.presentation.navigation.*
 import com.denser.june.presentation.screens.home.components.dayJournalGroup
-import com.denser.june.presentation.components.journal.JournalCard
-import com.denser.june.presentation.components.journal.JournalOptionsSheet
-import com.denser.june.presentation.components.JuneActionSheet
-import com.denser.june.presentation.screens.home.tags.components.FilterBottomSheet
-import com.denser.june.presentation.screens.home.tags.components.FilterFab
-import com.denser.june.presentation.screens.home.tags.components.RenameTagSheet
-import com.denser.june.presentation.utils.TagUiUtils
-import com.denser.june.presentation.utils.UiUtils
-import kotlinx.coroutines.launch
+import com.denser.june.presentation.screens.home.tags.components.*
+import com.denser.june.presentation.utils.*
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -78,45 +64,209 @@ fun TagsPage() {
     var selectedJournalForOptions by remember { mutableStateOf<Journal?>(null) }
     val scope = rememberCoroutineScope()
 
-    val filterSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
     val hasAvailableFilters = availableFilters.isNotEmpty() || selectedFilters.isNotEmpty()
     val activeFilterCount = selectedFilters.size
     val currentCategorySpec = TagUiUtils.getCategoryUiSpec(selectedCategory)
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            PrimaryTabRow(
-                selectedTabIndex = selectedCategory.ordinal,
-                containerColor = MaterialTheme.colorScheme.surface,
-                divider = {}
-            ) {
-                TagCategory.entries.forEach { category ->
-                    val spec = TagUiUtils.getCategoryUiSpec(category)
-                    val isSelected = selectedCategory == category
+    val layoutClass = LocalJuneLayoutClass.current
+    val isSplitActive = LocalIsSplitLayoutActive.current
+    val activeJournalId = if (isSplitActive) LocalEditorSwitchCoordinator.current?.activeJournalId else null
 
-                    Tab(
-                        modifier = Modifier.clip(RoundedCornerShape(20.dp)),
-                        selected = isSelected,
-                        onClick = { viewModel.selectCategory(category) },
-                        icon = {
+    val categoryTabsContent: @Composable () -> Unit = {
+        PrimaryTabRow(
+            selectedTabIndex = selectedCategory.ordinal,
+            containerColor = MaterialTheme.colorScheme.surface,
+            divider = {}
+        ) {
+            TagCategory.entries.forEach { category ->
+                val spec = TagUiUtils.getCategoryUiSpec(category)
+                val isSelected = selectedCategory == category
+
+                Tab(
+                    modifier = Modifier.clip(RoundedCornerShape(20.dp)),
+                    selected = isSelected,
+                    onClick = { viewModel.selectCategory(category) },
+                    icon = {
+                        Icon(
+                            painter = painterResource(if (isSelected) spec.filledIconRes else spec.iconRes),
+                            contentDescription = category.label,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    },
+                    text = {
+                        Text(
+                            text = category.label,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                        )
+                    },
+                    selectedContentColor = MaterialTheme.colorScheme.primary,
+                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+
+    val tagChipItem: @Composable (String, Modifier) -> Unit = { fullTag, chipModifier ->
+        val isSelected = selectedPrimaryTag == fullTag
+        val count = tagCounts[fullTag] ?: 0
+
+        FilterChip(
+            selected = isSelected,
+            onClick = { viewModel.selectPrimaryTag(fullTag) },
+            modifier = chipModifier.height(40.dp),
+            shape = RoundedCornerShape(16.dp),
+            label = {
+                Text(
+                    text = fullTag,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal
+                )
+            },
+            trailingIcon = {
+                if (isSelected) {
+                    Box {
+                        IconButton(
+                            onClick = { showMenu = true },
+                            modifier = Modifier.size(24.dp)
+                        ) {
                             Icon(
-                                painter = painterResource(if (isSelected) spec.filledIconRes else spec.iconRes),
-                                contentDescription = category.label,
-                                modifier = Modifier.size(22.dp)
+                                painter = painterResource(R.drawable.more_vert_24px),
+                                contentDescription = "Options",
+                                modifier = Modifier.size(18.dp)
                             )
-                        },
-                        text = {
+                        }
+
+                        JuneDropdownMenu(
+                            expanded = showMenu,
+                            onDismissRequest = { showMenu = false },
+                        ) {
+                            JuneDropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = stringResource(R.string.rename),
+                                        style = MaterialTheme.typography.bodyLarge
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.edit_24px),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    showRenameDialog = true
+                                }
+                            )
+                            JuneDropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = stringResource(R.string.action_delete),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.delete_24px),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    showDeleteDialog = true
+                                }
+                            )
+                        }
+                    }
+                } else if (count > 0) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .height(24.dp)
+                            .defaultMinSize(minWidth = 24.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 8.dp)
+                        ) {
                             Text(
-                                text = category.label,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                text = count.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        }
+                    }
+                }
+            },
+            colors = FilterChipDefaults.filterChipColors(
+                selectedContainerColor = currentCategorySpec.containerColor,
+                selectedLabelColor = currentCategorySpec.color,
+                selectedTrailingIconColor = currentCategorySpec.color,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                labelColor = MaterialTheme.colorScheme.onSurface
+            ),
+            border = FilterChipDefaults.filterChipBorder(
+                enabled = true,
+                selected = isSelected,
+                borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+                borderWidth = 1.dp
+            )
+        )
+    }
+
+    val entriesListContent: @Composable (Modifier) -> Unit = { listModifier ->
+        LazyColumn(
+            modifier = listModifier,
+            contentPadding = PaddingValues(top = 8.dp, bottom = 100.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            if (journals == null) {
+                item {
+                    JunePlaceholderPage(
+                        modifier = Modifier.fillParentMaxHeight(0.8f),
+                        isLoading = true
+                    )
+                }
+            } else if (journals!!.isEmpty()) {
+                item {
+                    JunePlaceholderPage(
+                        modifier = Modifier.fillParentMaxHeight(0.8f),
+                        icon = R.drawable.auto_stories_off_24px,
+                        title = stringResource(R.string.no_entries),
+                        subtitle = stringResource(R.string.no_entries_filter_desc)
+                    )
+                }
+            } else {
+                dayGroups?.forEach { dayGroup ->
+                    dayJournalGroup(
+                        date = dayGroup.date,
+                        journals = dayGroup.journals,
+                        is24Hour = is24Hour,
+                        activeJournalId = activeJournalId,
+                        onToggleBookmark = { id -> viewModel.toggleBookmark(id) },
+                        onJournalClick = { journal ->
+                            navigator.navigateTo(Route.Editor(journal.id), isSingleTop = true)
                         },
-                        selectedContentColor = MaterialTheme.colorScheme.primary,
-                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        onLongClick = { journal -> selectedJournalForOptions = journal },
+                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
             }
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            categoryTabsContent()
 
             if (primaryTags == null) {
                 JunePlaceholderPage(
@@ -131,159 +281,22 @@ fun TagsPage() {
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     items(primaryTags!!, key = { it }) { fullTag ->
-                        val isSelected = selectedPrimaryTag == fullTag
-                        val count = tagCounts[fullTag] ?: 0
-
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { viewModel.selectPrimaryTag(fullTag) },
-                            modifier = Modifier.height(40.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            label = {
-                                Text(
-                                    text = fullTag,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal
-                                )
-                            },
-                            trailingIcon = {
-                                if (isSelected) {
-                                    Box {
-                                        IconButton(
-                                            onClick = { showMenu = true },
-                                            modifier = Modifier.size(24.dp)
-                                        ) {
-                                            Icon(
-                                                painter = painterResource(R.drawable.more_vert_24px),
-                                                contentDescription = "Options",
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-
-                                        JuneDropdownMenu(
-                                            expanded = showMenu,
-                                            onDismissRequest = { showMenu = false },
-                                        ) {
-                                            JuneDropdownMenuItem(
-                                                text = {
-                                                    Text(
-                                                        text = stringResource(R.string.rename),
-                                                        style = MaterialTheme.typography.bodyLarge
-                                                    )
-                                                },
-                                                leadingIcon = {
-                                                    Icon(
-                                                        painter = painterResource(R.drawable.edit_24px),
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(20.dp)
-                                                    )
-                                                },
-                                                onClick = {
-                                                    showMenu = false
-                                                    showRenameDialog = true
-                                                }
-                                            )
-                                            JuneDropdownMenuItem(
-                                                text = {
-                                                    Text(
-                                                        text = stringResource(R.string.action_delete),
-                                                        style = MaterialTheme.typography.bodyLarge,
-                                                        color = MaterialTheme.colorScheme.error
-                                                    )
-                                                },
-                                                leadingIcon = {
-                                                    Icon(
-                                                        painter = painterResource(R.drawable.delete_24px),
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(20.dp),
-                                                        tint = MaterialTheme.colorScheme.error
-                                                    )
-                                                },
-                                                onClick = {
-                                                    showMenu = false
-                                                    showDeleteDialog = true
-                                                }
-                                            )
-                                        }
-                                    }
-                                } else if (count > 0) {
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                        shape = CircleShape,
-                                        modifier = Modifier
-                                            .height(24.dp)
-                                            .defaultMinSize(minWidth = 24.dp)
-                                    ) {
-                                        Box(
-                                            contentAlignment = Alignment.Center,
-                                            modifier = Modifier.padding(horizontal = 8.dp)
-                                        ) {
-                                            Text(
-                                                text = count.toString(),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                }
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = currentCategorySpec.containerColor,
-                                selectedLabelColor = currentCategorySpec.color,
-                                selectedTrailingIconColor = currentCategorySpec.color,
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                labelColor = MaterialTheme.colorScheme.onSurface
-                            ),
-                            border = FilterChipDefaults.filterChipBorder(
-                                enabled = true,
-                                selected = isSelected,
-                                borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
-                                borderWidth = 1.dp
-                            )
-                        )
+                        tagChipItem(fullTag, Modifier)
                     }
                 }
 
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .weight(1f),
-                    contentPadding = PaddingValues(top = 8.dp, bottom = 100.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    if (journals == null) {
-                        item {
-                            JunePlaceholderPage(
-                                modifier = Modifier.fillParentMaxHeight(0.8f),
-                                isLoading = true
-                            )
-                        }
-                    } else if (journals!!.isEmpty()) {
-                        item {
-                            JunePlaceholderPage(
-                                modifier = Modifier.fillParentMaxHeight(0.8f),
-                                icon = R.drawable.auto_stories_off_24px,
-                                title = stringResource(R.string.no_entries),
-                                subtitle = stringResource(R.string.no_entries_filter_desc)
-                            )
-                        }
+                entriesListContent(
+                    if (layoutClass == JuneLayoutClass.Medium) {
+                        Modifier
+                            .widthIn(max = 760.dp)
+                            .fillMaxSize()
+                            .weight(1f)
                     } else {
-                        dayGroups?.forEach { dayGroup ->
-                            dayJournalGroup(
-                                date = dayGroup.date,
-                                journals = dayGroup.journals,
-                                is24Hour = is24Hour,
-                                onToggleBookmark = { id -> viewModel.toggleBookmark(id) },
-                                onJournalClick = { journal ->
-                                    navigator.navigateTo(Route.Editor(journal.id), isSingleTop = true)
-                                },
-                                onLongClick = { journal -> selectedJournalForOptions = journal },
-                                modifier = Modifier.padding(horizontal = 16.dp)
-                            )
-                        }
+                        Modifier
+                            .fillMaxSize()
+                            .weight(1f)
                     }
-                }
+                )
             } else {
                 JunePlaceholderPage(
                     modifier = Modifier.weight(1f),
@@ -310,7 +323,6 @@ fun TagsPage() {
 
         if (showFilterSheet) {
             FilterBottomSheet(
-                sheetState = filterSheetState,
                 availableFilters = availableFilters,
                 selectedFilters = selectedFilters,
                 onToggle = { viewModel.toggleFilter(it) },

@@ -1,5 +1,7 @@
 package com.denser.june.presentation.screens.settings.components.sheets
 
+import com.denser.june.presentation.components.overlay.JuneBottomSheet
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -13,18 +15,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.denser.june.core.R
-import com.denser.june.presentation.components.JuneConnectedItem
-import com.denser.june.presentation.components.JuneConnectedList
-import com.denser.june.presentation.components.JuneFloatingAction
-import com.denser.june.presentation.components.JuneFloatingActionBar
+import com.denser.june.presentation.components.*
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppImportSheet(
     onDismiss: () -> Unit,
     onSelectFile: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val supportedApps = remember {
         listOf(
@@ -35,9 +32,8 @@ fun AppImportSheet(
         )
     }
 
-    ModalBottomSheet(
-        sheetState = sheetState,
-        onDismissRequest = onDismiss,
+    JuneBottomSheet(
+        onDismiss = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(

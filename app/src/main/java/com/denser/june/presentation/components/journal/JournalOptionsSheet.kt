@@ -3,12 +3,10 @@ package com.denser.june.presentation.components.journal
 import android.content.Intent
 import android.icu.text.SimpleDateFormat
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,11 +20,9 @@ import androidx.compose.ui.unit.dp
 import com.denser.june.core.R
 import com.denser.june.core.domain.model.Journal
 import com.denser.june.core.domain.model.enums.TagCategory
-import com.denser.june.core.utils.TagUtils
-import com.denser.june.core.utils.toDayOfMonth
-import com.denser.june.core.utils.toFullDateTime
-import com.denser.june.core.utils.toShortMonth
+import com.denser.june.core.utils.*
 import com.denser.june.presentation.components.JuneActionContent
+import com.denser.june.presentation.components.overlay.JuneBottomSheet
 import com.denser.june.presentation.plus.LocalIsPlus
 import com.denser.june.presentation.plus.LocalPlusSheetController
 import com.denser.june.presentation.theme.LocalSyncEnabled
@@ -56,7 +52,6 @@ fun JournalOptionsSheet(
 ) {
     if (journal == null) return
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
     val isPlus = LocalIsPlus.current
     val plusSheetController = LocalPlusSheetController.current
@@ -79,9 +74,8 @@ fun JournalOptionsSheet(
         context.startActivity(shareIntent)
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
+    JuneBottomSheet(
+        onDismiss = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainer
     ) {
         AnimatedContent(

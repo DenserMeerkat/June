@@ -1,18 +1,14 @@
 package com.denser.june.presentation.components
 
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.add
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.denser.june.core.R
 
@@ -39,11 +35,29 @@ fun JuneTopAppBar(
     windowInsets: WindowInsets = TopAppBarDefaults.windowInsets.add(
         WindowInsets(left = 8.dp, right = 8.dp)
     ),
+    titleMaxWidth: Dp? = null,
 ) {
+    val constrainedTitle: @Composable () -> Unit = if (titleMaxWidth != null) {
+        {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .widthIn(max = titleMaxWidth)
+                        .fillMaxWidth()
+                        .align(Alignment.Center)
+                ) {
+                    title()
+                }
+            }
+        }
+    } else {
+        title
+    }
+
     when (type) {
         JuneAppBarType.Small -> {
             TopAppBar(
-                title = title,
+                title = constrainedTitle,
                 navigationIcon = navigationIcon,
                 actions = actions,
                 colors = colors,
@@ -67,7 +81,7 @@ fun JuneTopAppBar(
 
         JuneAppBarType.Medium -> {
             MediumTopAppBar(
-                title = title,
+                title = constrainedTitle,
                 navigationIcon = navigationIcon,
                 actions = actions,
                 colors = colors,
@@ -79,7 +93,7 @@ fun JuneTopAppBar(
 
         JuneAppBarType.Large -> {
             LargeTopAppBar(
-                title = title,
+                title = constrainedTitle,
                 navigationIcon = navigationIcon,
                 actions = actions,
                 colors = colors,
@@ -89,6 +103,22 @@ fun JuneTopAppBar(
             )
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun JuneTooltip(
+    text: String,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+        tooltip = { PlainTooltip { Text(text) } },
+        state = rememberTooltipState(),
+        modifier = modifier,
+        content = content
+    )
 }
 
 @Composable
@@ -101,15 +131,16 @@ fun JuneBackButton(
     ),
     contentDescription: String = stringResource(R.string.action_back)
 ) {
-    FilledIconButton(
-        onClick = onClick,
-        colors = colors,
-        modifier = modifier
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.arrow_back_24px),
-            contentDescription = contentDescription
-        )
+    JuneTooltip(text = contentDescription, modifier = modifier) {
+        FilledIconButton(
+            onClick = onClick,
+            colors = colors
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.arrow_back_24px),
+                contentDescription = contentDescription
+            )
+        }
     }
 }
 
@@ -123,15 +154,16 @@ fun JuneCloseButton(
     ),
     contentDescription: String = stringResource(R.string.action_close)
 ) {
-    FilledIconButton(
-        onClick = onClick,
-        colors = colors,
-        modifier = modifier
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.close_24px),
-            contentDescription = contentDescription
-        )
+    JuneTooltip(text = contentDescription, modifier = modifier) {
+        FilledIconButton(
+            onClick = onClick,
+            colors = colors
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.close_24px),
+                contentDescription = contentDescription
+            )
+        }
     }
 }
 
@@ -145,18 +177,20 @@ fun JuneMoreOptionsButton(
     ),
     contentDescription: String = stringResource(R.string.options)
 ) {
-    FilledIconButton(
-        onClick = onClick,
-        shape = RoundedCornerShape(percent = 50),
-        colors = colors,
-        modifier = modifier
-            .width(32.dp)
-            .height(40.dp)
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.more_vert_24px),
-            contentDescription = contentDescription,
-            modifier = Modifier.size(20.dp)
-        )
+    JuneTooltip(text = contentDescription, modifier = modifier) {
+        FilledIconButton(
+            onClick = onClick,
+            shape = RoundedCornerShape(percent = 50),
+            colors = colors,
+            modifier = Modifier
+                .width(32.dp)
+                .height(40.dp)
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.more_vert_24px),
+                contentDescription = contentDescription,
+                modifier = Modifier.size(20.dp)
+            )
+        }
     }
 }

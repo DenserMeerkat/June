@@ -1,5 +1,4 @@
 package com.denser.june.presentation.screens.settings.screens.vault
-import com.denser.june.presentation.components.JuneBackButton
 
 import androidx.compose.animation.*
 import androidx.compose.foundation.layout.*
@@ -18,27 +17,16 @@ import com.denser.june.core.R
 import com.denser.june.core.domain.model.Journal
 import com.denser.june.core.domain.model.enums.TimeFormat
 import com.denser.june.core.domain.preferences.JournalPreferences
-import com.denser.june.core.domain.preferences.PrivacyPreferences
 import com.denser.june.core.utils.toLocalDate
-import com.denser.june.presentation.components.JuneAppBarType
-import com.denser.june.presentation.components.JuneBanner
-import com.denser.june.presentation.components.JunePlaceholderPage
-import com.denser.june.presentation.components.JuneTopAppBar
-import com.denser.june.presentation.components.journal.DayJournalGroupData
-import com.denser.june.presentation.components.journal.ExportJournalSheet
-import com.denser.june.presentation.components.journal.HighlightJournalCard
-import com.denser.june.presentation.screens.settings.screens.lock.LockGate
-import com.denser.june.presentation.screens.home.components.dayJournalGroup
-import com.denser.june.presentation.navigation.AppNavigator
-import com.denser.june.presentation.navigation.Route
-import com.denser.june.presentation.components.journal.JournalOptionsSheet
-import kotlinx.coroutines.launch
-import org.koin.compose.koinInject
-import org.koin.compose.viewmodel.koinViewModel
-
-import androidx.compose.runtime.DisposableEffect
+import com.denser.june.presentation.components.*
+import com.denser.june.presentation.components.journal.*
+import com.denser.june.presentation.navigation.*
 import com.denser.june.presentation.plus.LocalIsPlus
 import com.denser.june.presentation.plus.LocalPlusSheetController
+import com.denser.june.presentation.screens.home.components.dayJournalGroup
+import com.denser.june.presentation.screens.settings.screens.lock.LockGate
+import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,6 +63,8 @@ fun VaultScreen() {
     var selectedJournalForOptions by remember { mutableStateOf<Journal?>(null) }
     var journalToExport by remember { mutableStateOf<Journal?>(null) }
 
+    val isDockedSecondaryPane = LocalIsDockedSecondaryPane.current
+
     if (isVaultProtectedState == null) {
         return
     }
@@ -85,7 +75,13 @@ fun VaultScreen() {
                 vaultVM.unlockVault()
                 localUnlocked = true
             },
-            onDismiss = { navigator.navigateBack() }
+            onDismiss = {
+                if (isDockedSecondaryPane) {
+                    navigator.navigateTo(Route.GeneralSettings)
+                } else {
+                    navigator.navigateBack()
+                }
+            }
         )
         return
     }
@@ -95,7 +91,7 @@ fun VaultScreen() {
 
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
-    Scaffold(
+    JuneScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             JuneTopAppBar(
@@ -105,7 +101,9 @@ fun VaultScreen() {
                     Text(stringResource(R.string.vault), fontWeight = FontWeight.Bold)
                 },
                 navigationIcon = {
-                    JuneBackButton(onClick = { navigator.navigateBack() })
+                    if (!isDockedSecondaryPane) {
+                        JuneBackButton(onClick = { navigator.navigateBack() })
+                    }
                 },
                 actions = {
                     IconButton(
@@ -129,7 +127,7 @@ fun VaultScreen() {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
+                .padding(bottom = paddingValues.calculateBottomPadding())
         ) {
             AnimatedVisibility(
                 visible = !isVaultProtected && !isWarningBannerDismissed,

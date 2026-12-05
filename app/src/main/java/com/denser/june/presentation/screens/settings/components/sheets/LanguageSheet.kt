@@ -3,16 +3,8 @@ package com.denser.june.presentation.screens.settings.components.sheets
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.*
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -22,18 +14,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.denser.june.core.R
 import com.denser.june.core.utils.LanguageHelper
+import com.denser.june.presentation.components.overlay.JuneBottomSheet
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LanguageBottomSheet(
     onDismiss: () -> Unit,
     onLanguageSelected: (String) -> Unit
 ) {
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val currentCode = remember { LanguageHelper.getCurrentLanguageCode() }
     var selectedCode by remember { mutableStateOf(currentCode) }
@@ -41,9 +33,8 @@ fun LanguageBottomSheet(
     val systemDefault = supportedLanguages.firstOrNull { it.code.isEmpty() } ?: supportedLanguages.first()
     val otherLanguages = supportedLanguages.filter { it.code.isNotEmpty() }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
+    JuneBottomSheet(
+        onDismiss = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainer
     ) {
         Column(
@@ -74,7 +65,6 @@ fun LanguageBottomSheet(
                             scope.launch {
                                 delay(150.milliseconds)
                                 onLanguageSelected("")
-                                sheetState.hide()
                                 onDismiss()
                             }
                         },
@@ -117,7 +107,6 @@ fun LanguageBottomSheet(
                             scope.launch {
                                 delay(150.milliseconds)
                                 onLanguageSelected(language.code)
-                                sheetState.hide()
                                 onDismiss()
                             }
                         },

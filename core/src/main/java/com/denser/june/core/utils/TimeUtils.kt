@@ -1,16 +1,29 @@
 package com.denser.june.core.utils
 
-import java.time.YearMonth
-import java.time.DayOfWeek
-import java.text.SimpleDateFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.YearMonth
+import java.time.DayOfWeek
 import java.time.ZoneId
-import java.util.Date
-import java.util.Locale
 import java.time.format.DateTimeFormatter
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+
+private val formatterCache = ConcurrentHashMap<Pair<String, Locale>, DateTimeFormatter>()
+
+private fun cachedFormatter(pattern: String): DateTimeFormatter {
+    val locale = Locale.getDefault()
+    return formatterCache.getOrPut(pattern to locale) {
+        DateTimeFormatter.ofPattern(pattern, locale)
+    }
+}
+
+private fun Long.formatWith(pattern: String): String =
+    Instant.ofEpochMilli(this)
+        .atZone(ZoneId.systemDefault())
+        .format(cachedFormatter(pattern))
 
 fun Long.toYearMonth(): YearMonth {
     val localDate = Instant.ofEpochMilli(this)
@@ -19,58 +32,35 @@ fun Long.toYearMonth(): YearMonth {
     return YearMonth.from(localDate)
 }
 
-fun Long.toShortMonth(): String {
-    val sdf = SimpleDateFormat("MMM", Locale.getDefault())
-    return sdf.format(Date(this))
-}
+fun Long.toShortMonth(): String = formatWith("MMM")
 
-fun Long.toDayOfMonth(): String {
-    val sdf = SimpleDateFormat("dd", Locale.getDefault())
-    return sdf.format(Date(this))
-}
+fun Long.toDayOfMonth(): String = formatWith("dd")
 
-fun Long.toDateWithDay(): String {
-    val sdf = SimpleDateFormat("EEE, MMM dd, yyyy", Locale.getDefault())
-    return sdf.format(Date(this))
-}
+fun Long.toDateWithDay(): String = formatWith("EEE, MMM dd, yyyy")
 
-fun Long.toFullDate(): String {
-    val sdf = SimpleDateFormat("MMMM dd, yyyy", Locale.getDefault())
-    return sdf.format(Date(this))
-}
+fun Long.toFullDate(): String = formatWith("MMMM dd, yyyy")
 
-fun Long.toMonthDay(): String {
-    val sdf = SimpleDateFormat("MMM dd", Locale.getDefault())
-    return sdf.format(Date(this))
-}
+fun Long.toMonthDay(): String = formatWith("MMM dd")
 
-fun Long.toMediumDate(): String {
-    val sdf = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
-    return sdf.format(Date(this))
-}
+fun Long.toMediumDate(): String = formatWith("MMM d, yyyy")
 
 fun Long.toExifDateTimeDisplay(): String {
-    val timeSdf = SimpleDateFormat("HH:mm", Locale.getDefault())
-    val timeStr = timeSdf.format(Date(this))
+    val timeStr = formatWith("HH:mm")
     return if (timeStr == "00:00") {
-        val dateSdf = SimpleDateFormat("EEE, MMM d, yyyy", Locale.getDefault())
-        dateSdf.format(Date(this))
+        formatWith("EEE, MMM d, yyyy")
     } else {
-        val sdf = SimpleDateFormat("EEE, MMM d, yyyy   •   HH:mm", Locale.getDefault())
-        sdf.format(Date(this))
+        formatWith("EEE, MMM d, yyyy   •   HH:mm")
     }
 }
 
 fun Long.toMonthDayTime(is24Hour: Boolean = false): String {
     val pattern = if (is24Hour) "MMM dd '•' HH:mm" else "MMM dd '•' hh:mm a"
-    val sdf = SimpleDateFormat(pattern, Locale.getDefault())
-    return sdf.format(Date(this))
+    return formatWith(pattern)
 }
 
 fun Long.toFullDateTime(is24Hour: Boolean = false): String {
     val pattern = if (is24Hour) "MMM dd, yyyy 'at' HH:mm" else "MMM dd, yyyy 'at' hh:mm a"
-    val sdf = SimpleDateFormat(pattern, Locale.getDefault())
-    return sdf.format(Date(this))
+    return formatWith(pattern)
 }
 
 fun Long.toHoursMinutesSeconds(): String {
@@ -146,11 +136,11 @@ fun Long.toLocalTime(): LocalTime =
     Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault()).toLocalTime()
 
 fun LocalDate.toFullDate(): String =
-    this.format(DateTimeFormatter.ofPattern("MMMM dd, yyyy", Locale.getDefault()))
+    this.format(cachedFormatter("MMMM dd, yyyy"))
 
 fun LocalTime.toFullTime(is24Hour: Boolean = false): String {
     val pattern = if (is24Hour) "HH:mm" else "hh:mm a"
-    return this.format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))
+    return this.format(cachedFormatter(pattern))
 }
 
 fun combineDateAndTime(date: LocalDate, time: LocalTime?): Long {

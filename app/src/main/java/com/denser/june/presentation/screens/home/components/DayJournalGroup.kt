@@ -6,9 +6,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.denser.june.core.domain.model.Journal
-import com.denser.june.presentation.components.journal.JournalCard
-import com.denser.june.presentation.components.journal.HighlightJournalCard
-import com.denser.june.presentation.components.journal.rememberJournalGroupShape
+import com.denser.june.presentation.components.journal.*
 import java.time.LocalDate
 
 fun LazyListScope.dayJournalGroup(
@@ -16,6 +14,7 @@ fun LazyListScope.dayJournalGroup(
     journals: List<Journal>,
     is24Hour: Boolean,
     recentJournalId: String? = null,
+    activeJournalId: String? = null,
     allowMediaHighlight: Boolean = false,
     actionIcon: Int? = null,
     onActionClick: ((Journal) -> Unit)? = null,
@@ -27,7 +26,14 @@ fun LazyListScope.dayJournalGroup(
     val totalCount = journals.size
     itemsIndexed(
         items = journals,
-        key = { _, journal -> journal.id }
+        key = { _, journal -> journal.id },
+        contentType = { _, journal ->
+            if (journal.id == recentJournalId || allowMediaHighlight) {
+                "highlight_journal"
+            } else {
+                "journal"
+            }
+        }
     ) { index, journal ->
         val shape = rememberJournalGroupShape(
             index = index,
@@ -35,6 +41,7 @@ fun LazyListScope.dayJournalGroup(
         )
 
         val isHighlight = journal.id == recentJournalId || allowMediaHighlight
+        val isActive = activeJournalId != null && journal.id == activeJournalId
         val isLast = index == totalCount - 1
         val itemModifier = modifier
             .fillMaxWidth()
@@ -46,6 +53,7 @@ fun LazyListScope.dayJournalGroup(
                 journal = journal,
                 shape = shape,
                 is24Hour = is24Hour,
+                isHighlighted = isActive,
                 actionIcon = actionIcon,
                 onActionClick = onActionClick?.let { { it(journal) } },
                 onToggleBookmark = onToggleBookmark?.let { { it(journal.id) } },
@@ -59,6 +67,7 @@ fun LazyListScope.dayJournalGroup(
                 shape = shape,
                 is24Hour = is24Hour,
                 showDate = true,
+                isHighlighted = isActive,
                 actionIcon = actionIcon,
                 onActionClick = onActionClick?.let { { it(journal) } },
                 onToggleBookmark = onToggleBookmark?.let { { it(journal.id) } },

@@ -2,9 +2,7 @@ package com.denser.june.presentation.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.rememberPagerState
@@ -12,12 +10,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.*
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.ImageLoader
@@ -33,9 +27,8 @@ import com.denser.june.core.media.exif.model.VideoMetadata
 import com.denser.june.presentation.components.lightbox.*
 import com.denser.june.presentation.navigation.AppNavigator
 import com.denser.june.presentation.navigation.Route
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import com.denser.june.presentation.utils.*
+import kotlinx.coroutines.*
 import org.koin.compose.koinInject
 import java.io.File
 
@@ -165,175 +158,283 @@ fun JuneMediaLightbox(
 
     val uncompressedOrig = if (currentPath != null) CompressUtils.getUncompressedOriginalFile(context, currentPath) else null
     val canCompressFurther = compressionState.availablePresets.any { it != CompressionPreset.ORIGINAL } || uncompressedOrig != null
+    val isWideLayout = shouldUseSideBySideOverlay(screenWidth, screenHeight)
+    val isSideBySide = isWideLayout && isInfoVisible && !compressionState.isCompressMode
+
+    val onSaveCompressionClick: () -> Unit = {
+        if (currentPath != null) {
+            scope.launch {
+                compressionState.isCompressing = true
+                val isVideo = ExifUtils.isVideoPath(currentPath)
+                val preset = compressionState.selectedPreset ?: CompressionPreset.MEDIUM
+                val success = withContext(Dispatchers.IO) {
+                    if (isVideo) {
+                        CompressUtils.compressVideo(context, currentPath, preset)
+                    } else {
+                        CompressUtils.compressPhoto(context, currentPath, preset)
+                    }
+                }
+                if (success) {
+                    newlyCompressedPaths = newlyCompressedPaths + currentPath
+                    val fileName = File(currentPath).name
+                    imageLoader.memoryCache?.keys?.filter { it.key.contains(fileName) }?.forEach { imageLoader.memoryCache?.remove(it) }
+                    val globalCache = coil.Coil.imageLoader(context).memoryCache
+                    globalCache?.keys?.filter { it.key.contains(fileName) }?.forEach { globalCache.remove(it) }
+                    refreshTrigger++
+
+                    val journalToUpdate = metadataState.parentJournal ?: withContext(Dispatchers.IO) {
+                        journalRepo.getAllJournalsIncludeDeletedSync().firstOrNull { j ->
+                            j.images.any { File(it).name == fileName }
+                        }
+                    }
+                    journalToUpdate?.let { j ->
+                        val updated = j.copy(
+                            updatedAt = System.currentTimeMillis(),
+                            syncedAt = null
+                        )
+                        withContext(Dispatchers.IO) {
+                            journalRepo.updateJournal(updated)
+                        }
+                    }
+                }
+                compressionState.cleanup()
+                compressionState.isCompressing = false
+                compressionState.isCompressMode = false
+            }
+        }
+    }
+
+    val topBarContent: @Composable () -> Unit = {
+        LightboxTopBar(
+            isCompressMode = compressionState.isCompressMode,
+            isInfoVisible = isInfoVisible,
+            isDarkTheme = isDarkTheme,
+            isGeneratingPreview = compressionState.isGeneratingPreview,
+            isCompressing = compressionState.isCompressing,
+            selectedPreset = compressionState.selectedPreset,
+            appliedPreset = compressionState.appliedPreset,
+            availablePresets = compressionState.availablePresets,
+            currentPath = currentPath,
+            metadata = metadataState.metadata,
+            dateTime = dateTime,
+            parentJournal = metadataState.parentJournal,
+            currentPreview = compressionState.currentPreview,
+            hasUncompressedOriginal = uncompressedOrig != null,
+            uncompressedOriginalBytes = uncompressedOrig?.length(),
+            allowCompression = allowCompression,
+            isWideLayout = isWideLayout,
+            onBackOrCancel = {
+                if (compressionState.isCompressMode) {
+                    compressionState.cancelCompression()
+                } else if (isInfoVisible) {
+                    isInfoVisible = false
+                } else {
+                    navigator.navigateBack()
+                }
+            },
+            onSaveCompression = onSaveCompressionClick,
+            onOpenInfo = {
+                isInfoVisible = true
+            },
+            onToggleInfo = {
+                isInfoVisible = !isInfoVisible
+            },
+            onStartCompression = {
+                if (currentPath != null && !compressionState.isCompressing) {
+                    isInfoVisible = false
+                    compressionState.startCompression()
+                }
+            },
+            onDeleteMedia = onDeleteMedia?.let { callback ->
+                {
+                    if (currentPath != null) {
+                        CompressUtils.cleanUncompressedOriginalFile(context, currentPath)
+                        callback(currentPath)
+                    }
+                }
+            }
+        )
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(scrimColor)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    translationY = animatedTranslationY.toPx()
-                }
-        ) {
-            LightboxMediaPager(
-                pagerState = pagerState,
-                mediaPaths = mediaPaths,
-                context = context,
-                imageLoader = imageLoader,
-                compressionState = compressionState,
-                showUI = showUI,
-                isInfoVisible = isInfoVisible,
-                isVideoZoomed = isVideoZoomed,
-                isDarkTheme = isDarkTheme,
-                refreshTrigger = refreshTrigger,
-                onToggleUI = { showUI = !showUI },
-                onShowInfo = { isInfoVisible = true },
-                onHideInfo = { isInfoVisible = false },
-                onVideoZoomChanged = { isVideoZoomed = it }
-            )
-        }
+        if (isWideLayout) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .then(
+                            if (isSideBySide) Modifier.consumePaneEdgeInsets(WindowInsetsSides.End)
+                            else Modifier
+                        )
+                ) {
+                    LightboxMediaPager(
+                        pagerState = pagerState,
+                        mediaPaths = mediaPaths,
+                        context = context,
+                        imageLoader = imageLoader,
+                        compressionState = compressionState,
+                        showUI = showUI,
+                        isInfoVisible = isInfoVisible,
+                        isSideBySide = isSideBySide,
+                        isVideoZoomed = isVideoZoomed,
+                        isDarkTheme = isDarkTheme,
+                        refreshTrigger = refreshTrigger,
+                        onToggleUI = { showUI = !showUI },
+                        onShowInfo = { isInfoVisible = true },
+                        onHideInfo = { isInfoVisible = false },
+                        onVideoZoomChanged = { isVideoZoomed = it }
+                    )
 
-        LightboxInfoBottomSheet(
-            isInfoVisible = isInfoVisible,
-            onDismiss = { isInfoVisible = false },
-            metadata = metadataState.metadata,
-            dateTime = dateTime,
-            parentJournal = metadataState.parentJournal,
-            isJournalNavigationEnabled = journalId == null,
-            isMediaBackedUp = metadataState.isMediaBackedUp,
-            isPendingSync = metadataState.isPendingSync,
-            syncProvider = metadataState.syncProvider,
-            isCompressing = compressionState.isCompressing,
-            canCompressFurther = canCompressFurther,
-            allowCompression = allowCompression,
-            onJournalClick = {
-                metadataState.parentJournal?.let { navigator.navigateTo(Route.Editor(journalId = it.id)) }
-            },
-            onCompressClick = {
-                if (currentPath != null && !compressionState.isCompressing && allowCompression) {
-                    isInfoVisible = false
-                    compressionState.startCompression()
-                }
-            },
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = showUI || compressionState.isCompressMode,
+                        enter = fadeIn() + slideInVertically(),
+                        exit = fadeOut() + slideOutVertically(),
+                        modifier = Modifier.align(Alignment.TopCenter)
+                    ) {
+                        topBarContent()
+                    }
 
-        AnimatedVisibility(
-            visible = showUI || compressionState.isCompressMode,
-            enter = fadeIn() + slideInVertically(),
-            exit = fadeOut() + slideOutVertically(),
-            modifier = Modifier.align(Alignment.TopCenter)
-        ) {
-            LightboxTopBar(
-                isCompressMode = compressionState.isCompressMode,
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = compressionState.isCompressMode && compressionState.selectedPreset != null,
+                        enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
+                        exit = fadeOut() + slideOutVertically(targetOffsetY = { it }),
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .safeHorizontalInsetsPadding()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 20.dp)
+                    ) {
+                        compressionState.selectedPreset?.let { currentPreset ->
+                            LightboxCompressionSliderCard(
+                                selectedPreset = currentPreset,
+                                isDarkTheme = isDarkTheme,
+                                onPresetChanged = { preset ->
+                                    if (preset != compressionState.selectedPreset) {
+                                        compressionState.selectedPreset = preset
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+
+                AnimatedVisibility(
+                    visible = isSideBySide,
+                    enter = expandHorizontally(expandFrom = Alignment.Start) + fadeIn(),
+                    exit = shrinkHorizontally(shrinkTowards = Alignment.Start) + fadeOut(),
+                    modifier = Modifier.consumePaneEdgeInsets(WindowInsetsSides.Start)
+                ) {
+                    LightboxInfoSidePanel(
+                        onDismiss = { isInfoVisible = false },
+                        metadata = metadataState.metadata,
+                        dateTime = dateTime,
+                        parentJournal = metadataState.parentJournal,
+                        isJournalNavigationEnabled = journalId == null,
+                        isMediaBackedUp = metadataState.isMediaBackedUp,
+                        isPendingSync = metadataState.isPendingSync,
+                        syncProvider = metadataState.syncProvider,
+                        isCompressing = compressionState.isCompressing,
+                        canCompressFurther = canCompressFurther,
+                        allowCompression = allowCompression,
+                        onJournalClick = {
+                            metadataState.parentJournal?.let { navigator.navigateTo(Route.Editor(journalId = it.id)) }
+                        },
+                        onCompressClick = {
+                            if (currentPath != null && !compressionState.isCompressing && allowCompression) {
+                                isInfoVisible = false
+                                compressionState.startCompression()
+                            }
+                        }
+                    )
+                }
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        translationY = animatedTranslationY.toPx()
+                    }
+            ) {
+                LightboxMediaPager(
+                    pagerState = pagerState,
+                    mediaPaths = mediaPaths,
+                    context = context,
+                    imageLoader = imageLoader,
+                    compressionState = compressionState,
+                    showUI = showUI,
+                    isInfoVisible = isInfoVisible,
+                    isSideBySide = false,
+                    isVideoZoomed = isVideoZoomed,
+                    isDarkTheme = isDarkTheme,
+                    refreshTrigger = refreshTrigger,
+                    onToggleUI = { showUI = !showUI },
+                    onShowInfo = { isInfoVisible = true },
+                    onHideInfo = { isInfoVisible = false },
+                    onVideoZoomChanged = { isVideoZoomed = it }
+                )
+            }
+
+            LightboxInfoBottomSheet(
                 isInfoVisible = isInfoVisible,
-                isDarkTheme = isDarkTheme,
-                isGeneratingPreview = compressionState.isGeneratingPreview,
-                isCompressing = compressionState.isCompressing,
-                selectedPreset = compressionState.selectedPreset,
-                appliedPreset = compressionState.appliedPreset,
-                availablePresets = compressionState.availablePresets,
-                currentPath = currentPath,
+                onDismiss = { isInfoVisible = false },
                 metadata = metadataState.metadata,
                 dateTime = dateTime,
                 parentJournal = metadataState.parentJournal,
-                currentPreview = compressionState.currentPreview,
-                hasUncompressedOriginal = uncompressedOrig != null,
-                uncompressedOriginalBytes = uncompressedOrig?.length(),
+                isJournalNavigationEnabled = journalId == null,
+                isMediaBackedUp = metadataState.isMediaBackedUp,
+                isPendingSync = metadataState.isPendingSync,
+                syncProvider = metadataState.syncProvider,
+                isCompressing = compressionState.isCompressing,
+                canCompressFurther = canCompressFurther,
                 allowCompression = allowCompression,
-                onBackOrCancel = {
-                    if (compressionState.isCompressMode) {
-                        compressionState.cancelCompression()
-                    } else if (isInfoVisible) {
-                        isInfoVisible = false
-                    } else {
-                        navigator.navigateBack()
-                    }
+                onJournalClick = {
+                    metadataState.parentJournal?.let { navigator.navigateTo(Route.Editor(journalId = it.id)) }
                 },
-                onSaveCompression = {
-                    if (currentPath != null) {
-                        scope.launch {
-                            compressionState.isCompressing = true
-                            val isVideo = ExifUtils.isVideoPath(currentPath)
-                            val preset = compressionState.selectedPreset ?: CompressionPreset.MEDIUM
-                            val success = withContext(Dispatchers.IO) {
-                                if (isVideo) {
-                                    CompressUtils.compressVideo(context, currentPath, preset)
-                                } else {
-                                    CompressUtils.compressPhoto(context, currentPath, preset)
-                                }
-                            }
-                            if (success) {
-                                newlyCompressedPaths = newlyCompressedPaths + currentPath
-                                val fileName = File(currentPath).name
-                                imageLoader.memoryCache?.keys?.filter { it.key.contains(fileName) }?.forEach { imageLoader.memoryCache?.remove(it) }
-                                val globalCache = coil.Coil.imageLoader(context).memoryCache
-                                globalCache?.keys?.filter { it.key.contains(fileName) }?.forEach { globalCache.remove(it) }
-                                refreshTrigger++
-
-                                val journalToUpdate = metadataState.parentJournal ?: withContext(Dispatchers.IO) {
-                                    journalRepo.getAllJournalsIncludeDeletedSync().firstOrNull { j ->
-                                        j.images.any { File(it).name == fileName }
-                                    }
-                                }
-                                journalToUpdate?.let { j ->
-                                    val updated = j.copy(
-                                        updatedAt = System.currentTimeMillis(),
-                                        syncedAt = null
-                                    )
-                                    withContext(Dispatchers.IO) {
-                                        journalRepo.updateJournal(updated)
-                                    }
-                                }
-                            }
-                            compressionState.cleanup()
-                            compressionState.isCompressing = false
-                            compressionState.isCompressMode = false
-                        }
-                    }
-                },
-                onOpenInfo = {
-                    isInfoVisible = true
-                },
-                onStartCompression = {
-                    if (currentPath != null && !compressionState.isCompressing) {
+                onCompressClick = {
+                    if (currentPath != null && !compressionState.isCompressing && allowCompression) {
                         isInfoVisible = false
                         compressionState.startCompression()
                     }
                 },
-                onDeleteMedia = onDeleteMedia?.let { callback ->
-                    {
-                        if (currentPath != null) {
-                            CompressUtils.cleanUncompressedOriginalFile(context, currentPath)
-                            callback(currentPath)
-                        }
-                    }
-                }
+                modifier = Modifier.align(Alignment.BottomCenter)
             )
-        }
 
-        AnimatedVisibility(
-            visible = compressionState.isCompressMode && compressionState.selectedPreset != null,
-            enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
-            exit = fadeOut() + slideOutVertically(targetOffsetY = { it }),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 20.dp)
-        ) {
-            compressionState.selectedPreset?.let { currentPreset ->
-                LightboxCompressionSliderCard(
-                    selectedPreset = currentPreset,
-                    isDarkTheme = isDarkTheme,
-                    onPresetChanged = { preset ->
-                        if (preset != compressionState.selectedPreset) {
-                            compressionState.selectedPreset = preset
+            AnimatedVisibility(
+                visible = showUI || compressionState.isCompressMode,
+                enter = fadeIn() + slideInVertically(),
+                exit = fadeOut() + slideOutVertically(),
+                modifier = Modifier.align(Alignment.TopCenter)
+            ) {
+                topBarContent()
+            }
+
+            AnimatedVisibility(
+                visible = compressionState.isCompressMode && compressionState.selectedPreset != null,
+                enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
+                exit = fadeOut() + slideOutVertically(targetOffsetY = { it }),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .safeHorizontalInsetsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 20.dp)
+            ) {
+                compressionState.selectedPreset?.let { currentPreset ->
+                    LightboxCompressionSliderCard(
+                        selectedPreset = currentPreset,
+                        isDarkTheme = isDarkTheme,
+                        onPresetChanged = { preset ->
+                            if (preset != compressionState.selectedPreset) {
+                                compressionState.selectedPreset = preset
+                            }
                         }
-                    }
-                )
+                    )
+                }
             }
         }
 

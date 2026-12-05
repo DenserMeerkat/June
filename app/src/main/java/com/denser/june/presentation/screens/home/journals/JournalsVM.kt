@@ -6,6 +6,9 @@ import com.denser.june.core.domain.repository.JournalRepository
 import com.denser.june.core.domain.model.Journal
 import com.denser.june.core.domain.preferences.JournalPreferences
 import com.denser.june.core.domain.model.enums.TimeFormat
+import com.denser.june.core.utils.toLocalDate
+import com.denser.june.presentation.components.journal.DayJournalGroupData
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.*
@@ -13,7 +16,8 @@ import kotlinx.coroutines.launch
 
 data class JournalsFeedUiState(
     val isLoading: Boolean = false,
-    val journals: List<Journal> = emptyList()
+    val journals: List<Journal> = emptyList(),
+    val dayGroups: List<DayJournalGroupData> = emptyList()
 )
 
 private data class InternalFeedFilterState(
@@ -106,8 +110,11 @@ class JournalsVM(
                 hasSong = if (state.hasSong) true else null,
                 hasMedia = if (state.hasMedia) true else null
             ).map { journals ->
-                JournalsFeedUiState(isLoading = false, journals = journals)
-            }
+                val dayGroups = journals
+                    .groupBy { it.dateTime.toLocalDate() }
+                    .map { (date, journalsOnDay) -> DayJournalGroupData(date, journalsOnDay) }
+                JournalsFeedUiState(isLoading = false, journals = journals, dayGroups = dayGroups)
+            }.flowOn(Dispatchers.Default)
         }
     }.stateIn(
         scope = viewModelScope,

@@ -11,6 +11,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -104,9 +105,22 @@ fun JuneSongPlayerCard(
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val heightVal = maxHeight
-            val albumSize = heightVal * 0.42f
-            val rippleSize = heightVal * 0.2f
-            val iconSize = heightVal * 0.1f
+            val scale = (heightVal / 210.dp).coerceIn(0.85f, 1.4f)
+            val textScale = 1f + (scale - 1f) * 0.65f
+            val sliderScale = 1f + (scale - 1f) * 0.4f
+
+            val horizontalPadding = 16.dp * scale
+            val topPadding = 16.dp * scale
+            val bottomPadding = 8.dp * scale
+            val albumSize = (heightVal * 0.42f).coerceIn(76.dp, 148.dp)
+            val albumCornerRadius = (16.dp * scale).coerceAtMost(24.dp)
+            val iconSize = 22.dp * scale
+            val playButtonWidth = 64.dp * scale
+            val playButtonHeight = 48.dp * scale
+            val playEndPadding = 24.dp * scale
+            val rippleSize = 42.dp * scale
+            val repeatButtonSize = 28.dp * scale
+            val repeatIconSize = 18.dp * scale
 
             RestrictedAsyncImage(
                 imageUrl = details.thumbnailUrl,
@@ -121,7 +135,7 @@ fun JuneSongPlayerCard(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .padding(end = 36.dp)
+                    .padding(end = playEndPadding + (playButtonWidth - rippleSize) / 2f)
             ) {
                 Box(
                     modifier = Modifier
@@ -134,7 +148,12 @@ fun JuneSongPlayerCard(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp, 16.dp, 16.dp, 8.dp)
+                    .padding(
+                        start = horizontalPadding,
+                        top = topPadding,
+                        end = horizontalPadding,
+                        bottom = bottomPadding
+                    )
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth()
@@ -142,15 +161,15 @@ fun JuneSongPlayerCard(
                     Box(
                         modifier = Modifier
                             .size(albumSize)
-                            .clip(RoundedCornerShape(16.dp))
-                            .shadow(8.dp, RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(albumCornerRadius))
+                            .shadow(8.dp, RoundedCornerShape(albumCornerRadius))
                             .background(themeColors.secondaryContainer)
                     ) {
                         RestrictedAsyncImage(
                             imageUrl = details.thumbnailUrl,
                             localPath = details.localThumbnailPath,
                             contentDescription = "Album Art",
-                            iconSize = 32.dp,
+                            iconSize = 32.dp * scale,
                             iconTint = themeColors.onSurfaceVariant.copy(alpha = 0.5f),
                             modifier = Modifier.fillMaxSize()
                         )
@@ -159,100 +178,108 @@ fun JuneSongPlayerCard(
                     val isLocal =
                         details.sourceType == SongSourceType.LOCAL_FILE || (details.localPreviewPath != null && details.previewUrl == null)
 
-                    if (!isLocal && availableLinks.isNotEmpty()) {
-                        Box(
-                            modifier = Modifier.offset(y = (-12).dp),
-                        ) {
-                            var showLinksMenu by remember { mutableStateOf(false) }
-                            ListenDropdownMenu(
-                                availableLinks = availableLinks,
-                                expanded = showLinksMenu,
-                                onDismissRequest = { showLinksMenu = false },
-                                trigger = {
-                                    ListenChip(
-                                        onClick = { showLinksMenu = true },
-                                        containerColor = themeColors.primaryContainer,
-                                        contentColor = themeColors.onPrimaryContainer
-                                    )
-                                }
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                    }
-
-                    if (isLocal) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.size(iconSize)
-                        ) {
-                            Surface(
-                                modifier = Modifier.size(iconSize * 0.83f),
-                                shape = CircleShape,
-                                color = themeColors.primaryContainer,
-                                content = {}
-                            )
-                            Icon(
-                                painter = painterResource(R.drawable.folder_open_24px),
-                                contentDescription = "Local Audio",
-                                modifier = Modifier.size(iconSize * 0.55f),
-                                tint = themeColors.onPrimaryContainer
-                            )
-                        }
-                    } else {
-                        val activeProvider = details.previewUrlProvider ?: "Spotify"
-                        val activeUrl = when (activeProvider) {
-                            "Spotify" -> details.links.spotify
-                            "Deezer" -> details.links.deezer
-                            "Apple Music" -> details.links.appleMusic
-                            else -> details.links.spotify
-                        } ?: availableLinks.firstOrNull()?.second
-
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(iconSize)
-                                .clip(CircleShape)
-                                .clickable(enabled = activeUrl != null) {
-                                    try {
-                                        val intent = Intent(Intent.ACTION_VIEW, activeUrl?.toUri())
-                                        context.startActivity(intent)
-                                    } catch (e: Exception) {
-                                        e.printStackTrace()
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp * scale)
+                    ) {
+                        if (!isLocal && availableLinks.isNotEmpty()) {
+                            CompositionLocalProvider(
+                                LocalMinimumInteractiveComponentSize provides 32.dp * scale
+                            ) {
+                                var showLinksMenu by remember { mutableStateOf(false) }
+                                ListenDropdownMenu(
+                                    availableLinks = availableLinks,
+                                    expanded = showLinksMenu,
+                                    onDismissRequest = { showLinksMenu = false },
+                                    trigger = {
+                                        ListenChip(
+                                            onClick = { showLinksMenu = true },
+                                            containerColor = themeColors.primaryContainer,
+                                            contentColor = themeColors.onPrimaryContainer,
+                                            scale = 1f + (scale - 1f) * 0.6f
+                                        )
                                     }
-                                }
-                        ) {
-                            Surface(
-                                modifier = Modifier.size(iconSize * 0.83f),
-                                shape = CircleShape,
-                                color = themeColors.onPrimaryContainer,
-                                content = {}
-                            )
-                            Icon(
-                                painter = painterResource(getPlatformIcon(activeProvider)),
-                                contentDescription = "Open $activeProvider",
-                                modifier = Modifier.size(iconSize),
-                                tint = themeColors.primaryContainer
-                            )
+                                )
+                            }
+                        }
+
+                        if (isLocal) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.size(iconSize)
+                            ) {
+                                Surface(
+                                    modifier = Modifier.size(iconSize * 0.83f),
+                                    shape = CircleShape,
+                                    color = themeColors.primaryContainer,
+                                    content = {}
+                                )
+                                Icon(
+                                    painter = painterResource(R.drawable.folder_open_24px),
+                                    contentDescription = "Local Audio",
+                                    modifier = Modifier.size(iconSize * 0.55f),
+                                    tint = themeColors.onPrimaryContainer
+                                )
+                            }
+                        } else {
+                            val activeProvider = details.previewUrlProvider ?: "Spotify"
+                            val activeUrl = when (activeProvider) {
+                                "Spotify" -> details.links.spotify
+                                "Deezer" -> details.links.deezer
+                                "Apple Music" -> details.links.appleMusic
+                                else -> details.links.spotify
+                            } ?: availableLinks.firstOrNull()?.second
+
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(iconSize)
+                                    .clip(CircleShape)
+                                    .clickable(enabled = activeUrl != null) {
+                                        try {
+                                            val intent = Intent(Intent.ACTION_VIEW, activeUrl?.toUri())
+                                            context.startActivity(intent)
+                                        } catch (e: Exception) {
+                                            e.printStackTrace()
+                                        }
+                                    }
+                            ) {
+                                Surface(
+                                    modifier = Modifier.size(iconSize * 0.83f),
+                                    shape = CircleShape,
+                                    color = themeColors.onPrimaryContainer,
+                                    content = {}
+                                )
+                                Icon(
+                                    painter = painterResource(getPlatformIcon(activeProvider)),
+                                    contentDescription = "Open $activeProvider",
+                                    modifier = Modifier.size(iconSize),
+                                    tint = themeColors.primaryContainer
+                                )
+                            }
                         }
                     }
                 }
                 Spacer(Modifier.weight(1f))
+                val titleStyle = MaterialTheme.typography.titleMedium
+                val artistStyle = MaterialTheme.typography.bodyMedium
                 Column(
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)
+                    modifier = Modifier.padding(horizontal = 4.dp * scale),
+                    verticalArrangement = Arrangement.spacedBy(4.dp * scale)
                 ) {
                     Text(
-                        modifier = Modifier.padding(end = 80.dp),
+                        modifier = Modifier.padding(end = playEndPadding + playButtonWidth + 12.dp - horizontalPadding),
                         text = details.title,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = titleStyle.copy(fontSize = titleStyle.fontSize * textScale),
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         color = themeColors.onSurface
                     )
                     Text(
+                        modifier = Modifier.padding(end = playEndPadding + playButtonWidth + 12.dp - horizontalPadding),
                         text = details.artistName,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = artistStyle.copy(fontSize = artistStyle.fontSize * textScale),
                         color = themeColors.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -262,20 +289,20 @@ fun JuneSongPlayerCard(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(4.dp * scale))
                     WavySlider(
                         value = sliderValue,
                         onValueChange = onSeek,
                         onValueChangeFinished = onSeekFinished,
                         enabled = hasAudio,
-                        trackThickness = 4.dp,
-                        waveThickness = 2.dp,
-                        waveHeight = 4.dp,
+                        trackThickness = 4.dp * sliderScale,
+                        waveThickness = 2.dp * sliderScale,
+                        waveHeight = 4.dp * sliderScale,
                         thumb = {
                             if (!isLoading && hasAudio) {
                                 Surface(
                                     modifier = Modifier
-                                        .size(width = 4.dp, height = 16.dp),
+                                        .size(width = 4.dp * sliderScale, height = 16.dp * sliderScale),
                                     shape = CircleShape,
                                     color = themeColors.onSurface
                                 ) {}
@@ -288,23 +315,27 @@ fun JuneSongPlayerCard(
                         ),
                         modifier = Modifier.weight(1f)
                     )
-                    Spacer(Modifier.width(12.dp))
-                    FilledIconToggleButton(
-                        checked = isRepeatEnabled,
-                        onCheckedChange = { onToggleRepeat() },
-                        modifier = Modifier.size(heightVal * 0.13f),
-                        shapes = IconButtonDefaults.toggleableShapes(),
-                        colors = IconButtonDefaults.filledIconToggleButtonColors(
-                            containerColor = Color.Transparent,
-                            checkedContainerColor = themeColors.primaryContainer
-                        )
+                    Spacer(Modifier.width(12.dp * scale))
+                    CompositionLocalProvider(
+                        LocalMinimumInteractiveComponentSize provides 36.dp * scale
                     ) {
-                        Icon(
-                            painter = painterResource(R.drawable.repeat_24px),
-                            contentDescription = "Toggle Repeat",
-                            tint = if (isRepeatEnabled) themeColors.onPrimaryContainer else themeColors.onSurface,
-                            modifier = Modifier.size(heightVal * 0.08f)
-                        )
+                        FilledIconToggleButton(
+                            checked = isRepeatEnabled,
+                            onCheckedChange = { onToggleRepeat() },
+                            modifier = Modifier.size(repeatButtonSize),
+                            shapes = IconButtonDefaults.toggleableShapes(),
+                            colors = IconButtonDefaults.filledIconToggleButtonColors(
+                                containerColor = Color.Transparent,
+                                checkedContainerColor = themeColors.primaryContainer
+                            )
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.repeat_24px),
+                                contentDescription = "Toggle Repeat",
+                                tint = if (isRepeatEnabled) themeColors.onPrimaryContainer else themeColors.onSurface,
+                                modifier = Modifier.size(repeatIconSize)
+                            )
+                        }
                     }
                 }
             }
@@ -313,9 +344,10 @@ fun JuneSongPlayerCard(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .padding(end = 24.dp)
+                    .padding(end = playEndPadding)
             ) {
                 PlayPauseButton(
+                    modifier = Modifier.size(width = playButtonWidth, height = playButtonHeight),
                     isPlaying = isPlaying,
                     isLoading = isLoading,
                     enabled = hasAudio,
@@ -325,6 +357,8 @@ fun JuneSongPlayerCard(
                     },
                     containerColor = themeColors.primaryContainer,
                     contentColor = themeColors.onPrimaryContainer,
+                    iconSize = 32.dp * scale,
+                    checkedCornerRadius = (16.dp * scale).coerceAtMost(22.dp)
                 )
             }
         }

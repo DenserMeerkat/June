@@ -4,44 +4,37 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.background
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
-import com.denser.june.BuildConfig
-import com.denser.june.core.utils.Constants
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.denser.june.BuildConfig
 import com.denser.june.core.R
 import com.denser.june.core.domain.billing.BillingHandler
+import com.denser.june.core.utils.Constants
 import com.denser.june.presentation.components.InternetRestrictedBanner
 import com.denser.june.presentation.components.JuneCloseButton
+import com.denser.june.presentation.components.overlay.JuneBottomSheet
 import com.denser.june.presentation.components.plus.PlusBadge
 import com.denser.june.presentation.theme.LocalInternetAllowed
+import com.denser.june.presentation.utils.horizontalScaffoldPadding
+import com.denser.june.presentation.utils.safeHorizontalInsetsPadding
 import kotlinx.coroutines.launch
-import com.denser.june.presentation.components.JuneFullScreenDialog
 import org.koin.compose.koinInject
 
 data class PlusSection(
@@ -92,32 +85,17 @@ fun JunePlusPaywallScreen(
     val billingHandler = koinInject<BillingHandler>()
     val isPlus by billingHandler.isPlus.collectAsStateWithLifecycle()
 
-    if (controller.isVisible) {
-        JuneFullScreenDialog(
-            onDismissRequest = { controller.dismiss(isPlus) }
-        ) {
-            BackHandler(enabled = true) {
-                controller.dismiss(isPlus)
-            }
-
-            AnimatedVisibility(
-                visible = controller.isVisible,
-                enter = slideInVertically(
-                    initialOffsetY = { it },
-                    animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing)
-                ) + fadeIn(animationSpec = tween(durationMillis = 200)),
-                exit = slideOutVertically(
-                    targetOffsetY = { it },
-                    animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
-                ) + fadeOut(animationSpec = tween(durationMillis = 200)),
-                modifier = modifier.fillMaxSize()
-            ) {
-                JunePlusPaywallContent(
-                    onDismiss = { controller.dismiss(isPlus) },
-                    onUnlocked = { controller.onPlusUnlockedSuccess() }
-                )
-            }
-        }
+    JuneBottomSheet(
+        visible = controller.isVisible,
+        onDismiss = { controller.dismiss(isPlus) },
+        maxWidth = 560.dp,
+        isFullHeight = true,
+        modifier = modifier
+    ) {
+        JunePlusPaywallContent(
+            onDismiss = { dismiss() },
+            onUnlocked = { controller.onPlusUnlockedSuccess() }
+        )
     }
 }
 
@@ -154,6 +132,7 @@ private fun JunePlusPaywallContent(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .safeHorizontalInsetsPadding()
                         .navigationBarsPadding()
                         .padding(horizontal = 24.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -318,6 +297,7 @@ private fun JunePlusPaywallContent(
         ) {
             Column(
                 modifier = Modifier
+                    .background(MaterialTheme.colorScheme.surface)
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
             ) {
@@ -326,6 +306,7 @@ private fun JunePlusPaywallContent(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .horizontalScaffoldPadding(innerPadding)
                         .padding(horizontal = 24.dp)
                         .padding(top = 0.dp, bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(24.dp)

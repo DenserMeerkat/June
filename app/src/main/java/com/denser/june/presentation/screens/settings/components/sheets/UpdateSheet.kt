@@ -1,5 +1,7 @@
 package com.denser.june.presentation.screens.settings.components.sheets
 
+import com.denser.june.presentation.components.overlay.JuneBottomSheet
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -56,10 +58,9 @@ fun UpdateBottomSheet(
     }
 
     if (state.isAnyVisible) {
-        ModalBottomSheet(
-            onDismissRequest = onDismissCurrent,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            dragHandle = { BottomSheetDefaults.DragHandle() }
+        JuneBottomSheet(
+            onDismiss = onDismissCurrent,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ) {
             Column(
                 modifier = Modifier

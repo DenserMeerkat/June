@@ -1,40 +1,30 @@
 package com.denser.june.presentation.screens.editor
 
+import android.content.Context
 import android.net.Uri
 import android.util.Patterns
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-
+import androidx.lifecycle.*
+import com.denser.june.core.domain.billing.BillingHandler
+import com.denser.june.core.domain.model.*
+import com.denser.june.core.domain.preferences.JournalPreferences
 import com.denser.june.core.domain.repository.JournalRepository
 import com.denser.june.core.domain.repository.SongRepository
-import com.denser.june.core.domain.preferences.JournalPreferences
-import com.denser.june.core.domain.model.Journal
-import com.denser.june.core.domain.model.JournalAudio
-import com.denser.june.core.domain.model.JournalTheme
-import com.denser.june.core.domain.model.SongDetails
-import com.denser.june.core.domain.model.SongFetchEvent
-import com.denser.june.core.domain.model.SongFetchProgress
+import com.denser.june.core.media.compress.AudioCompressor
+import com.denser.june.core.media.compress.CompressUtils
 import com.denser.june.core.media.storage.AudioStorageManager
 import com.denser.june.core.media.storage.MediaStorageManager
+import com.denser.june.core.media.storage.SongMediaStorage
 import com.denser.june.core.utils.getTodayAtMidnight
 import com.denser.hyphen.model.TriggerConfig
 import com.denser.hyphen.state.HyphenTextState
-import android.content.Context
-import com.denser.june.core.media.compress.AudioCompressor
-import com.denser.june.core.media.compress.CompressUtils
 import com.denser.june.presentation.navigation.AppNavigator
 import com.denser.june.presentation.navigation.Route
-import com.denser.june.core.domain.billing.BillingHandler
-import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
-import kotlinx.coroutines.launch
-import java.io.File
 
 @OptIn(FlowPreview::class)
 class EditorVM(
@@ -65,6 +55,7 @@ class EditorVM(
     private val sessionCreatedAudioPaths = mutableSetOf<String>()
 
     private var searchTagsJob: Job? = null
+    private var unimportedSongsJob: Job? = null
 
     private val _state = MutableStateFlow(
         run {
@@ -98,15 +89,39 @@ class EditorVM(
 
     init {
         viewModelScope.launch {
-            journalPrefs.startOfWeek().collect { startDay ->
-                _state.update { it.copy(startOfWeek = startDay) }
+            combine(
+                combine(
+                    journalPrefs.startOfWeek(),
+                    journalPrefs.timeFormat(),
+                    journalPrefs.isMarkdownEnabled()
+                ) { startDay, format, markdown -> Triple(startDay, format, markdown) },
+                combine(
+                    journalPrefs.isKeyboardAutocorrectEnabled(),
+                    journalPrefs.isKeyboardCapitalizationEnabled(),
+                    journalPrefs.editorLayoutDirection()
+                ) { autocorrect, capitalization, direction -> Triple(autocorrect, capitalization, direction) }
+            ) { (startDay, format, markdown), (autocorrect, capitalization, direction) ->
+                { current: EditorState ->
+                    current.copy(
+                        startOfWeek = startDay,
+                        timeFormat = format,
+                        isMarkdownEnabled = markdown,
+                        isKeyboardAutocorrectEnabled = autocorrect,
+                        isKeyboardCapitalizationEnabled = capitalization,
+                        editorLayoutDirection = direction
+                    )
+                }
+            }.collect { updater ->
+                _state.update(updater)
             }
         }
 
         viewModelScope.launch {
-            journalPrefs.timeFormat().collect { format ->
-                _state.update { it.copy(timeFormat = format) }
-            }
+            _saveTrigger
+                .debounce(5000L)
+                .collect { stateToSave ->
+                    saveDraftInternal(stateToSave)
+                }
         }
 
         viewModelScope.launch {
@@ -125,25 +140,14 @@ class EditorVM(
             }
         }
 
-        viewModelScope.launch {
-            journalPrefs.isKeyboardAutocorrectEnabled().collect { enabled ->
-                _state.update { it.copy(isKeyboardAutocorrectEnabled = enabled) }
-            }
+        if (journalId != null) {
+            loadJournal(journalId)
         }
+    }
 
-        viewModelScope.launch {
-            journalPrefs.isKeyboardCapitalizationEnabled().collect { enabled ->
-                _state.update { it.copy(isKeyboardCapitalizationEnabled = enabled) }
-            }
-        }
-
-        viewModelScope.launch {
-            journalPrefs.editorLayoutDirection().collect { direction ->
-                _state.update { it.copy(editorLayoutDirection = direction) }
-            }
-        }
-
-        viewModelScope.launch {
+    fun loadUnimportedSongs() {
+        if (unimportedSongsJob != null) return
+        unimportedSongsJob = viewModelScope.launch {
             combine(
                 songRepo.getLibrarySongs(),
                 journalRepo.getJournals()
@@ -158,37 +162,21 @@ class EditorVM(
                     .distinctBy { "${it.title.trim().lowercase()}_${it.artistName.trim().lowercase()}" }
                 libSongs to distinctUnimported
             }.collect { (libSongs, unimported) ->
+                val activeDetails = _state.value.songDetails
+                val resolvedDetails = if (activeDetails != null) {
+                    withContext(Dispatchers.IO) {
+                        healSongMediaFromLibrary(activeDetails, libSongs)
+                    } ?: activeDetails
+                } else null
+
                 _state.update { current ->
-                    var activeDetails = current.songDetails
-                    val currentPath = activeDetails?.localPreviewPath
-                    if (activeDetails != null && (currentPath == null || !File(currentPath).exists())) {
-                        val match = libSongs.firstOrNull { libSong ->
-                            libSong.title.trim().equals(activeDetails.title.trim(), ignoreCase = true) &&
-                            libSong.artistName.trim().equals(activeDetails.artistName.trim(), ignoreCase = true) &&
-                            libSong.localPreviewPath?.let { File(it).exists() } == true
-                        }
-                        if (match != null) {
-                            activeDetails = activeDetails.copy(
-                                localPreviewPath = match.localPreviewPath,
-                                localThumbnailPath = activeDetails.localThumbnailPath ?: match.localThumbnailPath
-                            )
-                        }
-                    }
-                    current.copy(librarySongs = libSongs, unimportedJournalSongs = unimported, songDetails = activeDetails)
+                    current.copy(
+                        librarySongs = libSongs,
+                        unimportedJournalSongs = unimported,
+                        songDetails = resolvedDetails ?: current.songDetails
+                    )
                 }
             }
-        }
-
-        viewModelScope.launch {
-            _saveTrigger
-                .debounce(5000L)
-                .collect { stateToSave ->
-                    saveDraft(stateToSave)
-                }
-        }
-
-        if (journalId != null) {
-            loadJournal(journalId)
         }
     }
 
@@ -449,10 +437,12 @@ class EditorVM(
             is EditorAction.SaveJournal -> saveJournal()
             is EditorAction.DiscardChanges -> discardChanges()
             is EditorAction.NavigateBack -> {
-                if (_state.value.isDraft && _state.value.isDirty) {
-                    saveDraft(_state.value)
+                viewModelScope.launch {
+                    if (_state.value.isDraft && _state.value.isDirty) {
+                        saveDraftInternal(_state.value)
+                    }
+                    navigator.navigateBack()
                 }
-                navigator.navigateBack()
             }
             is EditorAction.DeleteJournal -> deleteJournal()
             is EditorAction.RestoreJournal -> restoreJournal()
@@ -566,28 +556,12 @@ class EditorVM(
     private fun loadJournal(id: String) {
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true) }
-            val journal = journalRepo.getJournalById(id)
+            val journal = withContext(Dispatchers.IO) {
+                journalRepo.getJournalById(id)
+            }
 
             if (journal != null) {
-                var details = journal.songDetails
-                val detailPath = details?.localPreviewPath
-                if (details != null && (detailPath == null || !File(detailPath).exists())) {
-                    val match = _state.value.librarySongs.firstOrNull { libSong ->
-                        libSong.title.trim().equals(details.title.trim(), ignoreCase = true) &&
-                        libSong.artistName.trim().equals(details.artistName.trim(), ignoreCase = true) &&
-                        libSong.localPreviewPath?.let { File(it).exists() } == true
-                    }
-                    if (match != null) {
-                        val healed = details.copy(
-                            localPreviewPath = match.localPreviewPath,
-                            localThumbnailPath = details.localThumbnailPath ?: match.localThumbnailPath
-                        )
-                        details = healed
-                        val updatedJournal = journal.copy(songDetails = healed, updatedAt = System.currentTimeMillis())
-                        journalRepo.updateJournal(updatedJournal)
-                    }
-                }
-                existingJournal = journal.copy(songDetails = details)
+                existingJournal = journal
                 if (journal.content.isNotBlank()) {
                     hyphenState.setMarkdown(journal.content)
                     plainTextState.setTextAndPlaceCursorAtEnd(journal.content)
@@ -598,7 +572,7 @@ class EditorVM(
                 val loadedFontVariation = if (isPlus) journal.fontVariation else null
                 val loadedTheme = if (isPlus) journal.theme else null
 
-                existingJournal = existingJournal!!.copy(
+                existingJournal = journal.copy(
                     content = parsedContent,
                     font = loadedFont,
                     fontVariation = loadedFontVariation,
@@ -613,7 +587,7 @@ class EditorVM(
                         images = journal.images,
                         audios = journal.audios,
                         location = journal.location,
-                        songDetails = details,
+                        songDetails = journal.songDetails,
                         tags = journal.tags,
                         createdAt = journal.createdAt,
                         updatedAt = journal.updatedAt,
@@ -635,15 +609,78 @@ class EditorVM(
                         isDirty = false
                     )
                 }
+                if (journal.songDetails != null) {
+                    healSongPreviewIfNeeded(journal)
+                }
             } else {
                 _state.update { it.copy(isLoading = false) }
             }
         }
     }
 
+    private fun healSongPreviewIfNeeded(journal: Journal) {
+        val details = journal.songDetails ?: return
+        viewModelScope.launch {
+            val libSongs = songRepo.getLibrarySongs().first()
+            val healed = withContext(Dispatchers.IO) {
+                healSongMediaFromLibrary(details, libSongs)
+            } ?: return@launch
+
+            val updatedJournal = journal.copy(songDetails = healed, updatedAt = System.currentTimeMillis())
+            withContext(Dispatchers.IO) {
+                journalRepo.updateJournal(updatedJournal)
+            }
+            if (_state.value.journalId == journal.id) {
+                existingJournal = existingJournal?.copy(songDetails = healed)
+                _state.update { it.copy(songDetails = healed) }
+            }
+        }
+    }
+
+    /** Resolves legacy/relative local song media paths and backfills missing files from [libSongs]. */
+    private fun healSongMediaFromLibrary(
+        details: SongDetails,
+        libSongs: List<SongDetails>
+    ): SongDetails? {
+        val resolvedPreview = SongMediaStorage.resolveSongMedia(context, details.localPreviewPath, "library")
+        val resolvedArt = SongMediaStorage.resolveSongMedia(context, details.localThumbnailPath, "art")
+
+        val match = if (resolvedPreview == null || resolvedArt == null) {
+            libSongs.firstOrNull { libSong ->
+                libSong.title.trim().equals(details.title.trim(), ignoreCase = true) &&
+                    libSong.artistName.trim().equals(details.artistName.trim(), ignoreCase = true) &&
+                    (SongMediaStorage.resolveSongMedia(context, libSong.localPreviewPath, "library") != null ||
+                        SongMediaStorage.resolveSongMedia(context, libSong.localThumbnailPath, "art") != null)
+            }
+        } else null
+
+        val newPreview = (resolvedPreview ?: match?.localPreviewPath?.let {
+            SongMediaStorage.resolveSongMedia(context, it, "library")
+        })?.absolutePath
+        val newArt = (resolvedArt ?: match?.localThumbnailPath?.let {
+            SongMediaStorage.resolveSongMedia(context, it, "art")
+        })?.absolutePath
+
+        return if (newPreview != details.localPreviewPath || newArt != details.localThumbnailPath) {
+            details.copy(
+                localPreviewPath = newPreview,
+                localThumbnailPath = newArt
+            )
+        } else null
+    }
+
+    suspend fun flushDraftAndWait() {
+        saveDraftInternal(_state.value)
+    }
+
     private fun saveDraft(currentState: EditorState) {
         viewModelScope.launch {
-            if (existingJournal != null && !existingJournal!!.isDraft) return@launch
+            saveDraftInternal(currentState)
+        }
+    }
+
+    private suspend fun saveDraftInternal(currentState: EditorState) {
+            if (existingJournal != null && !existingJournal!!.isDraft) return
 
             val isMarkdownEnabled = currentState.isMarkdownEnabled
             val currentMarkdown = if (isMarkdownEnabled) {
@@ -657,7 +694,7 @@ class EditorVM(
             }
 
             if (currentMarkdown.isBlank() && existingJournal?.content?.isNotBlank() == true) {
-                return@launch
+                return
             }
 
             val existing = existingJournal
@@ -673,11 +710,11 @@ class EditorVM(
                             initialTheme = it.theme
                         )
                     }
-                    return@launch
+                    return
                 }
             }
 
-            if (currentState.images.any { it.startsWith("content://") }) return@launch
+            if (currentState.images.any { it.startsWith("content://") }) return
 
             if (currentState.title.isBlank() &&
                 currentMarkdown.isBlank() &&
@@ -687,7 +724,7 @@ class EditorVM(
                 currentState.songDetails == null &&
                 currentState.location == null &&
                 currentState.tags.isEmpty()
-            ) return@launch
+            ) return
 
             val currentTime = System.currentTimeMillis()
             val isNewEntry = existingJournal == null
@@ -730,7 +767,6 @@ class EditorVM(
                 sessionCreatedAudioPaths.clear()
                 _state.update { it.copy(content = currentMarkdown, isDirty = false) }
             }
-        }
     }
 
     private fun saveJournal() {

@@ -5,6 +5,9 @@ import com.denser.june.core.domain.model.enums.LockType
 import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
 
+interface HomeSplitEntry
+interface TopLevelSettingsEntry
+
 @Serializable
 sealed interface Route : NavKey {
     @Serializable
@@ -17,37 +20,39 @@ sealed interface Route : NavKey {
         val initialTags: List<String>? = null,
         val initialTitle: String? = null,
         val initialContent: String? = null,
-        val initialEmoji: String? = null
-    ) : Route
+        val initialEmoji: String? = null,
+        val sessionNonce: Long = 0L,
+        val isAutoDocked: Boolean = false
+    ) : Route, HomeSplitEntry
 
     @Serializable
-    data class JournalMedia(val journalId: String) : Route
+    data class JournalMedia(val journalId: String) : Route, HomeSplitEntry
 
     @Serializable
-    data object AddSong : Route
+    data object AddSong : Route, HomeSplitEntry
 
     @Serializable
-    data class RecordAudio(val initialAudioId: String? = null) : Route
+    data class RecordAudio(val initialAudioId: String? = null) : Route, HomeSplitEntry
 
     @Serializable
     data class JournalMediaDetail(
         val journalId: String,
         val initialIndex: Int,
         val dateTime: Long? = null
-    ) : Route
+    ) : Route, HomeSplitEntry
 
     @Serializable
     data class MediaViewerRoute(
         val mediaPaths: List<String>,
         val initialIndex: Int,
         val dateTime: Long? = null
-    ) : Route
+    ) : Route, HomeSplitEntry
 
     @Serializable
-    data object Bin : Route
+    data object Bin : Route, TopLevelSettingsEntry
 
     @Serializable
-    data object Vault : Route
+    data object Vault : Route, TopLevelSettingsEntry
 
     @Serializable
     data object VaultSettings : Route
@@ -62,24 +67,22 @@ sealed interface Route : NavKey {
     data object Settings : Route
 
     @Serializable
-    data object GeneralSettings : Route
+    data object GeneralSettings : Route, TopLevelSettingsEntry
 
     @Serializable
-    data object EditorSettings : Route
+    data object EditorSettings : Route, TopLevelSettingsEntry
 
     @Serializable
-    data object AppearanceSettings : Route
+    data object AppearanceSettings : Route, TopLevelSettingsEntry
 
     @Serializable
-    data object PrivacySecuritySettings : Route
+    data object PrivacySecuritySettings : Route, TopLevelSettingsEntry
 
     @Serializable
-    data object SyncBackupSettings : Route
+    data object SyncBackupSettings : Route, TopLevelSettingsEntry
 
     @Serializable
-    data object AboutSettings : Route
-
-
+    data object AboutSettings : Route, TopLevelSettingsEntry
 
     @Serializable
     data object AppLockSettings : Route

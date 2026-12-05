@@ -10,9 +10,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.denser.june.core.R
-import com.denser.june.presentation.components.JuneCloseButton
-import com.denser.june.presentation.components.JuneMoreOptionsButton
-import com.denser.june.presentation.components.JuneTopAppBar
+import com.denser.june.presentation.components.*
 import com.denser.june.presentation.plus.LocalIsPlus
 import com.denser.june.presentation.utils.UiUtils
 
@@ -36,6 +34,7 @@ fun EditorTopAppBar(
     isThemeDirty: Boolean = false,
     onResetTheme: () -> Unit = {},
     isPlusStylingActive: Boolean = false,
+    showCloseButton: Boolean = true,
 ) {
     val isPlus = LocalIsPlus.current
 
@@ -50,45 +49,53 @@ fun EditorTopAppBar(
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    JuneCloseButton(onClick = onCloseClick)
-
-                    FilledIconButton(
-                        onClick = onAddItemClick,
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
-                        )
-                    ) {
-                        Icon(
-                            painterResource(if (showAddItemSheet) R.drawable.add_circle_24px_fill else R.drawable.add_circle_24px),
-                            stringResource(R.string.add_attachment)
-                        )
+                    if (showCloseButton) {
+                        JuneCloseButton(onClick = onCloseClick)
                     }
 
-                    FilledIconButton(
-                        onClick = onFontModeToggle,
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
-                        )
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.brand_family_24px),
-                            stringResource(R.string.journal_font)
-                        )
+                    JuneTooltip(text = stringResource(R.string.add_attachment)) {
+                        FilledIconButton(
+                            onClick = onAddItemClick,
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+                            )
+                        ) {
+                            Icon(
+                                painterResource(if (showAddItemSheet) R.drawable.add_circle_24px_fill else R.drawable.add_circle_24px),
+                                stringResource(R.string.add_attachment)
+                            )
+                        }
                     }
 
-                    FilledIconButton(
-                        onClick = onColorModeToggle,
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
-                        )
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.format_paint_24px),
-                            stringResource(R.string.journal_theme)
-                        )
+                    JuneTooltip(text = stringResource(R.string.journal_font)) {
+                        FilledIconButton(
+                            onClick = onFontModeToggle,
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+                            )
+                        ) {
+                            Icon(
+                                painterResource(R.drawable.brand_family_24px),
+                                stringResource(R.string.journal_font)
+                            )
+                        }
+                    }
+
+                    JuneTooltip(text = stringResource(R.string.journal_theme)) {
+                        FilledIconButton(
+                            onClick = onColorModeToggle,
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+                            )
+                        ) {
+                            Icon(
+                                painterResource(R.drawable.format_paint_24px),
+                                stringResource(R.string.journal_theme)
+                            )
+                        }
                     }
                 }
             }

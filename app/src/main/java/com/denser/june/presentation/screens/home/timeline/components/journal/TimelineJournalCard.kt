@@ -2,17 +2,17 @@ package com.denser.june.presentation.screens.home.timeline.components.journal
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,18 +22,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.denser.june.core.domain.model.Journal
-import com.denser.june.presentation.components.journal.JournalActionButton
-import com.denser.june.presentation.components.journal.JournalCardColors
-import com.denser.june.presentation.components.journal.JournalMetadataBadges
-import com.denser.june.presentation.components.journal.rememberJournalCardColors
-import com.denser.june.presentation.components.journal.rememberJournalDisplayTitle
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.itemsIndexed
-import com.denser.june.presentation.components.journal.rememberJournalGroupShape
-import com.denser.june.presentation.navigation.AppNavigator
-import com.denser.june.presentation.navigation.Route
+import com.denser.june.presentation.components.journal.*
 import com.denser.june.presentation.screens.home.timeline.components.common.TimelineDateColumn
-import org.koin.compose.koinInject
 import java.time.LocalDate
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -51,35 +41,36 @@ fun TimelineJournalCard(
     onLongClick: (() -> Unit)? = null,
     colors: JournalCardColors = rememberJournalCardColors(journal)
 ) {
-    val navigator = if (onJournalClick == null) koinInject<AppNavigator>() else null
     val displayTitle = rememberJournalDisplayTitle(journal)
+    var everHighlighted by remember { mutableStateOf(isHighlighted) }
+    if (isHighlighted) everHighlighted = true
 
-    val highlightBorderColor by animateColorAsState(
-        targetValue = if (isHighlighted) {
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
-        } else {
-            Color.Transparent
-        },
-        animationSpec = tween(durationMillis = 600),
-        label = "journal_card_highlight"
-    )
+    val highlightBorderColor = if (everHighlighted) {
+        animateColorAsState(
+            targetValue = if (isHighlighted) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
+            } else {
+                Color.Transparent
+            },
+            animationSpec = tween(durationMillis = 600),
+            label = "journal_card_highlight"
+        ).value
+    } else {
+        Color.Transparent
+    }
 
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .border(width = 2.dp, color = highlightBorderColor, shape = shape)
+            .then(
+                if (everHighlighted && highlightBorderColor.alpha > 0f) {
+                    Modifier.border(width = 2.dp, color = highlightBorderColor, shape = shape)
+                } else Modifier
+            )
             .clip(shape)
             .combinedClickable(
-                onClick = {
-                    if (onJournalClick != null) {
-                        onJournalClick()
-                    } else {
-                        navigator?.navigateTo(
-                            Route.Editor(journal.id),
-                            isSingleTop = true
-                        )
-                    }
-                },
+                enabled = onJournalClick != null || onLongClick != null,
+                onClick = { onJournalClick?.invoke() },
                 onLongClick = onLongClick
             ),
         colors = CardDefaults.cardColors(
@@ -135,6 +126,7 @@ fun LazyListScope.timelineDayGroup(
     journals: List<Journal>,
     is24Hour: Boolean,
     isHighlighted: Boolean = false,
+    activeJournalId: String? = null,
     onToggleBookmark: ((String) -> Unit)? = null,
     onJournalClick: ((Journal) -> Unit)? = null,
     onLongClick: (Journal) -> Unit,
@@ -143,7 +135,8 @@ fun LazyListScope.timelineDayGroup(
     val totalCount = journals.size
     itemsIndexed(
         items = journals,
-        key = { _, journal -> journal.id }
+        key = { _, journal -> journal.id },
+        contentType = { _, _ -> "timeline_journal" }
     ) { index, journal ->
         val shape = rememberJournalGroupShape(index = index, totalCount = totalCount)
         val isLast = index == totalCount - 1
@@ -156,7 +149,7 @@ fun LazyListScope.timelineDayGroup(
             journal = journal,
             shape = shape,
             is24Hour = is24Hour,
-            isHighlighted = isHighlighted,
+            isHighlighted = isHighlighted || (activeJournalId != null && journal.id == activeJournalId),
             onToggleBookmark = onToggleBookmark?.let { { it(journal.id) } },
             onJournalClick = onJournalClick?.let { { it(journal) } },
             onLongClick = { onLongClick(journal) },

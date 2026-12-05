@@ -19,14 +19,9 @@ import com.denser.june.core.R
 import com.denser.june.core.domain.backup.ExportRepo
 import com.denser.june.core.domain.markdown.MarkdownEngine
 import com.denser.june.core.domain.model.Journal
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import com.denser.june.presentation.components.JuneFloatingAction
-import com.denser.june.presentation.components.JuneFloatingActionBar
-import com.denser.june.presentation.components.JuneConnectedList
-import com.denser.june.presentation.components.JuneRadioTile
-import com.denser.june.presentation.components.JuneRadioTilePosition
+import com.denser.june.presentation.components.*
+import com.denser.june.presentation.components.overlay.JuneBottomSheet
+import kotlinx.coroutines.*
 import org.koin.compose.koinInject
 
 enum class SingleExportOption {
@@ -34,7 +29,6 @@ enum class SingleExportOption {
     TEXT_ONLY_MD
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExportJournalSheet(
     journal: Journal?,
@@ -117,13 +111,9 @@ fun ExportJournalSheet(
             mdLauncher.launch(fileName)
         }
     } else if (!isPickerActive) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-        ModalBottomSheet(
-            sheetState = sheetState,
-            onDismissRequest = onDismiss,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            dragHandle = null
+        JuneBottomSheet(
+            onDismiss = onDismiss,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ) {
             Column(
                 modifier = Modifier
