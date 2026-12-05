@@ -74,6 +74,7 @@ fun EditorScreen(
 
     val dialogState = rememberEditorDialogState()
     val hyphenState = viewModel.hyphenState
+    val plainTextState = viewModel.plainTextState
 
     val activeTrigger = hyphenState.activeTrigger
     val activeTagQuery = activeTrigger
@@ -449,8 +450,8 @@ fun EditorScreen(
 
                         JournalContentEditor(
                             state = hyphenState,
-                            rawContent = state.content,
-                            onMarkdownChange = { newContent ->
+                            plainTextState = plainTextState,
+                            onContentChange = { newContent ->
                                 if (newContent != state.content) {
                                     if (newContent.isEmpty() && state.content.isNotEmpty() && !isEditorFocused) {
                                         return@JournalContentEditor

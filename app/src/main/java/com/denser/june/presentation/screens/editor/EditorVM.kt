@@ -2,6 +2,8 @@ package com.denser.june.presentation.screens.editor
 
 import android.net.Uri
 import android.util.Patterns
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -57,6 +59,7 @@ class EditorVM(
             TriggerConfig(trigger = "#", scheme = "topic")
         )
     )
+    val plainTextState = TextFieldState(initialText = editorRoute?.initialContent ?: "")
 
     private var existingJournal: Journal? = null
     private val sessionCreatedAudioPaths = mutableSetOf<String>()
@@ -108,6 +111,16 @@ class EditorVM(
 
         viewModelScope.launch {
             journalPrefs.isMarkdownEnabled().collect { enabled ->
+                val currentContent = _state.value.content
+                if (enabled) {
+                    if (hyphenState.toMarkdown() != currentContent) {
+                        hyphenState.setMarkdown(currentContent)
+                    }
+                } else {
+                    if (plainTextState.text.toString() != currentContent) {
+                        plainTextState.setTextAndPlaceCursorAtEnd(currentContent)
+                    }
+                }
                 _state.update { it.copy(isMarkdownEnabled = enabled) }
             }
         }
@@ -182,12 +195,7 @@ class EditorVM(
     fun onAction(action: EditorAction) {
         when (action) {
             is EditorAction.ChangeTitle -> updateState { it.copy(title = action.title) }
-            is EditorAction.ChangeContent -> {
-                if (!_state.value.isMarkdownEnabled) {
-                    hyphenState.setMarkdown(action.content)
-                }
-                updateState { it.copy(content = action.content) }
-            }
+            is EditorAction.ChangeContent -> updateState { it.copy(content = action.content) }
             is EditorAction.SnapContentBaseline -> {
                 _state.update { it.copy(content = action.content) }
                 existingJournal = existingJournal?.copy(content = action.content)
@@ -582,6 +590,7 @@ class EditorVM(
                 existingJournal = journal.copy(songDetails = details)
                 if (journal.content.isNotBlank()) {
                     hyphenState.setMarkdown(journal.content)
+                    plainTextState.setTextAndPlaceCursorAtEnd(journal.content)
                 }
                 val parsedContent = journal.content
                 val isPlus = billingHandler.isPlus.value

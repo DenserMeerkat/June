@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
@@ -22,7 +23,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -60,8 +63,8 @@ import kotlin.time.Duration.Companion.milliseconds
 fun JournalContentEditor(
     modifier: Modifier = Modifier,
     state: HyphenTextState,
-    rawContent: String,
-    onMarkdownChange: (String) -> Unit,
+    plainTextState: TextFieldState,
+    onContentChange: (String) -> Unit,
     onFocusChanged: (Boolean) -> Unit,
     focusRequester: FocusRequester,
     isLoading: Boolean = false,
@@ -178,29 +181,38 @@ fun JournalContentEditor(
             val resolvedTextStyle = MaterialTheme.typography.bodyLarge.copy(
                 fontFamily = fontFamily ?: MaterialTheme.typography.bodyLarge.fontFamily
             )
+            val fieldModifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(focusRequester)
+                .onFocusChanged { focusState ->
+                    onFocusChanged(focusState.isFocused)
+                }
+            val placeholderContent: @Composable () -> Unit = {
+                Text(
+                    stringResource(R.string.whats_on_your_mind),
+                    style = resolvedTextStyle,
+                )
+            }
+            val baseColors = UiUtils.getTransparentTextFieldColors().copy(
+                unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+            )
 
             if (!isMarkdownEnabled) {
+                val currentOnContentChange by rememberUpdatedState(onContentChange)
+
+                LaunchedEffect(plainTextState) {
+                    snapshotFlow { plainTextState.text.toString() }
+                        .collect { currentOnContentChange(it) }
+                }
+
                 TextField(
-                    value = rawContent,
-                    onValueChange = onMarkdownChange,
+                    state = plainTextState,
                     readOnly = readOnly,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(focusRequester)
-                        .onFocusChanged { focusState ->
-                            onFocusChanged(focusState.isFocused)
-                        },
-                    placeholder = {
-                        Text(
-                            stringResource(R.string.whats_on_your_mind),
-                            style = resolvedTextStyle,
-                        )
-                    },
+                    modifier = fieldModifier,
+                    placeholder = placeholderContent,
                     keyboardOptions = keyboardOptions,
-                    colors = UiUtils.getTransparentTextFieldColors().copy(
-                        unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                        focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                    ),
+                    colors = baseColors,
                     textStyle = resolvedTextStyle,
                 )
             } else {
@@ -211,24 +223,12 @@ fun JournalContentEditor(
                     linkConfig = linkConfig,
                     showDefaultSuggestionsPopup = false,
                     triggerPopup = {},
-                    onMarkdownChange = onMarkdownChange,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(focusRequester)
-                        .onFocusChanged { focusState ->
-                            onFocusChanged(focusState.isFocused)
-                        },
+                    onMarkdownChange = onContentChange,
+                    modifier = fieldModifier,
                     textStyle = resolvedTextStyle,
-                    placeholder = {
-                        Text(
-                            stringResource(R.string.whats_on_your_mind),
-                            style = resolvedTextStyle,
-                        )
-                    },
+                    placeholder = placeholderContent,
                     keyboardOptions = keyboardOptions,
-                    colors = UiUtils.getTransparentTextFieldColors().copy(
-                        unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                        focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    colors = baseColors.copy(
                         unfocusedTextColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
                         focusedTextColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
                     ),
