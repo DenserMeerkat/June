@@ -10,7 +10,7 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.aboutLibraries)
-    alias(libs.plugins.hotswan.compiler)
+    // alias(libs.plugins.hotswan.compiler)
 }
 
 val appName = "June"
