@@ -1,8 +1,6 @@
 package com.denser.june.presentation.screens.settings.screens
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.*
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,19 +11,17 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.denser.june.core.R
 import com.denser.june.core.domain.model.enums.ThemeMode
+import com.denser.june.presentation.components.*
+import com.denser.june.presentation.components.color.ColorTab
 import com.denser.june.presentation.navigation.AppNavigator
-import com.denser.june.presentation.components.JuneAppBarType
-import com.denser.june.presentation.components.JuneTopAppBar
-import com.denser.june.presentation.components.JuneBackButton
+import com.denser.june.presentation.navigation.LocalIsDockedSecondaryPane
 import com.denser.june.presentation.screens.settings.SettingsVM
-import com.denser.june.presentation.screens.settings.components.SettingSection
 import com.denser.june.presentation.screens.settings.components.*
 import com.denser.june.presentation.screens.settings.components.sheets.*
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
-import com.denser.june.core.R
-import com.denser.june.presentation.components.color.ColorTab
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -36,7 +32,9 @@ fun AppearanceSettingsScreen() {
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     var themeSheetTab by remember { mutableStateOf<ColorTab?>(null) }
 
-    Scaffold(
+    val isDockedSecondaryPane = LocalIsDockedSecondaryPane.current
+
+    JuneScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             JuneTopAppBar(
@@ -44,7 +42,9 @@ fun AppearanceSettingsScreen() {
                 scrollBehavior = scrollBehavior,
                 title = { Text(text = stringResource(R.string.appearance)) },
                 navigationIcon = {
-                    JuneBackButton(onClick = { navigator.navigateBack() })
+                    if (!isDockedSecondaryPane) {
+                        JuneBackButton(onClick = { navigator.navigateBack() })
+                    }
                 }
             )
         }
@@ -59,10 +59,8 @@ fun AppearanceSettingsScreen() {
             val appearanceTiles = SettingsTileRegistry.getTilesForCategory("Appearance").associateBy { it.key }
 
             LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = innerPadding.calculateTopPadding()),
-                contentPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding())
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = innerPadding
             ) {
                 item {
                     val isDarkTheme = when (state.appTheme.themeMode) {

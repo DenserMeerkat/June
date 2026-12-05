@@ -2,17 +2,9 @@ package com.denser.june.presentation.screens.settings.components.sheets
 
 import android.os.Build
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -22,14 +14,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.denser.june.core.R
 import com.denser.june.core.domain.model.JournalTheme
-import com.denser.june.presentation.components.color.ThemePanel
 import com.denser.june.presentation.components.color.ColorTab
+import com.denser.june.presentation.components.color.ThemePanel
 import com.denser.june.presentation.screens.settings.SettingsAction
 import com.denser.june.presentation.screens.settings.SettingsVM
+import com.denser.june.presentation.components.overlay.JuneBottomSheet
 import com.materialkolor.PaletteStyle
 import org.koin.compose.viewmodel.koinViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ThemeCustomizationSheet(
     initialTab: ColorTab = ColorTab.COLOR,
@@ -38,7 +30,6 @@ fun ThemeCustomizationSheet(
     val viewModel: SettingsVM = koinViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val isDynamicSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val currentJournalTheme = if (state.appTheme.materialTheme && isDynamicSupported) {
         null
@@ -49,9 +40,8 @@ fun ThemeCustomizationSheet(
         )
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
+    JuneBottomSheet(
+        onDismiss = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         dragHandle = null
     ) {

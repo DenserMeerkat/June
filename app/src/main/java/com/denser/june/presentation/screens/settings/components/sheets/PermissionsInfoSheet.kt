@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import com.denser.june.core.R
 import com.denser.june.presentation.components.JuneConnectedItem
 import com.denser.june.presentation.components.JuneConnectedList
+import com.denser.june.presentation.components.overlay.JuneBottomSheet
 
 private data class PermissionInfoItem(
     val titleRes: Int,
@@ -19,7 +20,6 @@ private data class PermissionInfoItem(
     val iconRes: Int
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PermissionsInfoSheet(
     onDismiss: () -> Unit,
@@ -48,8 +48,8 @@ fun PermissionsInfoSheet(
         )
     )
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
+    JuneBottomSheet(
+        onDismiss = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         modifier = modifier
     ) {

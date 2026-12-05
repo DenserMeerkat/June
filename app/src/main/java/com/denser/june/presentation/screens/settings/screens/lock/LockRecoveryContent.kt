@@ -1,5 +1,4 @@
 package com.denser.june.presentation.screens.settings.screens.lock
-import com.denser.june.presentation.components.JuneBackButton
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -15,9 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.denser.june.core.R
 import com.denser.june.core.utils.SecurityUtils
-import com.denser.june.presentation.components.JuneAppBarType
-import com.denser.june.presentation.components.JuneTextField
-import com.denser.june.presentation.components.JuneTopAppBar
+import com.denser.june.presentation.components.*
 import com.denser.june.presentation.utils.SecurityQuestionUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -41,6 +38,7 @@ fun LockRecoveryContent(
             JuneTopAppBar(
                 type = JuneAppBarType.Large,
                 title = { Text(stringResource(R.string.reset_lock)) },
+                titleMaxWidth = 480.dp,
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
                     JuneBackButton(onClick = onBackClick)
@@ -51,12 +49,18 @@ fun LockRecoveryContent(
         var answerInput by remember { mutableStateOf("") }
         var isAnswerError by remember { mutableStateOf(false) }
 
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 24.dp)
                 .imePadding(),
+            contentAlignment = Alignment.TopCenter
+        ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 480.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(modifier = Modifier.height(24.dp))
@@ -110,6 +114,7 @@ fun LockRecoveryContent(
             ) {
                 Text(stringResource(R.string.verify_and_reset_lock))
             }
+        }
         }
     }
 }

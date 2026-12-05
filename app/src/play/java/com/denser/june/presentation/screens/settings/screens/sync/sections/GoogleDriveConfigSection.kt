@@ -2,33 +2,35 @@
 
 package com.denser.june.presentation.screens.settings.screens.sync.sections
 
-import com.denser.june.presentation.components.JuneConnectedItem
-import com.denser.june.presentation.components.JuneConnectedList
-import com.denser.june.presentation.components.JuneConnectedRowItem
-import com.denser.june.presentation.components.JuneDropdownMenu
-import com.denser.june.presentation.components.JuneDropdownMenuItem
 import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.denser.june.core.R
+import coil.compose.AsyncImage
 import com.denser.june.R as PlayR
+import com.denser.june.core.R
 import com.denser.june.core.domain.sync.CloudProvider
 import com.denser.june.core.domain.sync.SyncStatus
 import com.denser.june.data.sync.GoogleDriveProvider
+import com.denser.june.presentation.components.*
+import com.denser.june.presentation.components.overlay.JuneBottomSheet
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.ApiException
@@ -36,13 +38,6 @@ import com.google.android.gms.common.api.Scope
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.core.qualifier.named
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import coil.compose.AsyncImage
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.ui.text.style.TextAlign
 
 @Composable
 fun GoogleDriveConfigSection(
@@ -359,8 +354,8 @@ fun GoogleDrivePrivacyBottomSheet(
         )
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismissRequest,
+    JuneBottomSheet(
+        onDismiss = onDismissRequest,
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.surfaceContainer
     ) {

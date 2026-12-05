@@ -35,13 +35,14 @@ class YearCalendarTextCache(
 
 @Composable
 fun rememberYearCalendarTextCache(
-    startOfWeek: DayOfWeek
+    startOfWeek: DayOfWeek,
+    tileScale: Float = 1f
 ): YearCalendarTextCache {
     val locale = LocalLocale.current.platformLocale
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer(cacheSize = 128)
 
-    val clampedScale = density.fontScale.coerceIn(1f, 1.15f)
+    val clampedScale = density.fontScale.coerceIn(1f, 1.15f) * tileScale.coerceIn(1f, 1.35f)
     val microFontSize = with(density) { (9.dp * clampedScale).toSp() }
     val weekdayFontSize = with(density) { (8.dp * clampedScale).toSp() }
 
@@ -113,49 +114,70 @@ fun TimelineYearCalendarPage(
     onMonthClick: (YearMonth) -> Unit
 ) {
     val locale = LocalLocale.current.platformLocale
-    val density = LocalDensity.current
-    val windowWidthDp = with(density) { LocalWindowInfo.current.containerSize.width.toDp() }
-    val columns = if (windowWidthDp >= 560.dp) 4 else 3
-
     val colorScheme = MaterialTheme.colorScheme
     val today = remember { LocalDate.now() }
     val entryDates = remember(journals) {
         if (journals.isEmpty()) emptySet() else journals.mapTo(mutableSetOf()) { it.dateTime.toLocalDate() }
     }
-    val monthRows = remember(columns) { (1..12).chunked(columns) }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(
-                start = 6.dp,
-                top = 2.dp,
-                end = 6.dp,
-                bottom = bottomPadding + 16.dp
-            ),
-        verticalArrangement = Arrangement.spacedBy(1.dp)
-    ) {
-        monthRows.forEach { rowMonths ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(1.dp)
+    val monthRows = remember { (1..12).chunked(3) }
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val gridWidth = minOf(maxWidth, 540.dp)
+        val tileWidth = (gridWidth - 14.dp) / 3f
+        val canvasWidth = (tileWidth - 6.dp).coerceAtLeast(60.dp)
+        val colWidth = (canvasWidth - 6.dp) / 7f
+        val cellHeight = (colWidth / 1.1f).coerceIn(14.dp, 22.dp)
+        val weekdayHeight = (cellHeight * 0.7f).coerceIn(10.dp, 15.dp)
+        val tileScale = (cellHeight / 14.dp).coerceIn(1f, 1.35f)
+        val effectiveTextCache = if (tileScale <= 1.01f) {
+            textCache
+        } else {
+            rememberYearCalendarTextCache(startOfWeek = startOfWeek, tileScale = tileScale)
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 540.dp)
+                    .fillMaxWidth()
+                    .padding(
+                        start = 6.dp,
+                        top = 2.dp,
+                        end = 6.dp,
+                        bottom = bottomPadding + 48.dp
+                    ),
+                verticalArrangement = Arrangement.spacedBy(if (tileScale > 1.15f) 4.dp else 1.dp)
             ) {
-                rowMonths.forEach { month ->
-                    val yearMonth = remember(year, month) { YearMonth.of(year, month) }
-                    YearMonthTile(
-                        yearMonth = yearMonth,
-                        isSelectedMonth = yearMonth == currentMonth,
-                        isTodayMonth = yearMonth.year == today.year && yearMonth.month == today.month,
-                        today = today,
-                        entryDates = entryDates,
-                        textCache = textCache,
-                        colorScheme = colorScheme,
-                        startOfWeek = startOfWeek,
-                        locale = locale,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onMonthClick(yearMonth) }
-                    )
+                monthRows.forEach { rowMonths ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(if (tileScale > 1.15f) 4.dp else 1.dp)
+                    ) {
+                        rowMonths.forEach { month ->
+                            val yearMonth = remember(year, month) { YearMonth.of(year, month) }
+                            YearMonthTile(
+                                yearMonth = yearMonth,
+                                isSelectedMonth = yearMonth == currentMonth,
+                                isTodayMonth = yearMonth.year == today.year && yearMonth.month == today.month,
+                                today = today,
+                                entryDates = entryDates,
+                                textCache = effectiveTextCache,
+                                colorScheme = colorScheme,
+                                startOfWeek = startOfWeek,
+                                locale = locale,
+                                cellHeight = cellHeight,
+                                weekdayHeight = weekdayHeight,
+                                modifier = Modifier.weight(1f),
+                                onClick = { onMonthClick(yearMonth) }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -173,6 +195,8 @@ private fun YearMonthTile(
     colorScheme: ColorScheme,
     startOfWeek: DayOfWeek,
     locale: Locale,
+    cellHeight: Dp,
+    weekdayHeight: Dp,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
@@ -229,18 +253,21 @@ private fun YearMonthTile(
 
         Spacer(modifier = Modifier.height(2.dp))
 
+        val headerBottomGap = 2.dp
+        val canvasHeight = weekdayHeight + headerBottomGap + (cellHeight * 6) + 5.dp
+
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(101.dp)
+                .height(canvasHeight)
         ) {
             val gapPx = 1.dp.toPx()
             val colWidth = (size.width - gapPx * 6f) / 7f
-            val weekdayHeight = 10.dp.toPx()
-            val headerBottomGap = 2.dp.toPx()
-            val cellHeight = 14.dp.toPx()
-            val gridTop = weekdayHeight + headerBottomGap
-            val outerCorner = CornerRadius(7.dp.toPx())
+            val weekdayHeightPx = weekdayHeight.toPx()
+            val headerBottomGapPx = headerBottomGap.toPx()
+            val cellHeightPx = cellHeight.toPx()
+            val gridTop = weekdayHeightPx + headerBottomGapPx
+            val outerCorner = CornerRadius(cellHeightPx * 0.5f)
             val innerCorner = CornerRadius(2.dp.toPx())
             val todayStrokeWidth = 1.dp.toPx()
             val path = Path()
@@ -248,7 +275,7 @@ private fun YearMonthTile(
             for (col in 0 until 7) {
                 val layout = textCache.weekdayLayouts[col]
                 val x = col * (colWidth + gapPx) + (colWidth - layout.size.width) * 0.5f
-                val y = (weekdayHeight - layout.size.height) * 0.5f
+                val y = (weekdayHeightPx - layout.size.height) * 0.5f
                 drawText(layout, color = weekdayColor, topLeft = Offset(x, y))
             }
 
@@ -257,7 +284,7 @@ private fun YearMonthTile(
                 val row = slot / 7
                 val col = slot % 7
                 val left = col * (colWidth + gapPx)
-                val top = gridTop + row * (cellHeight + gapPx)
+                val top = gridTop + row * (cellHeightPx + gapPx)
 
                 val hasEntry = (entryMask and (1L shl day)) != 0L
                 val isToday = day == todayDayOfMonth
@@ -276,7 +303,7 @@ private fun YearMonthTile(
                             left = left,
                             top = top,
                             right = left + colWidth,
-                            bottom = top + cellHeight,
+                            bottom = top + cellHeightPx,
                             topLeftCornerRadius = leftRadius,
                             bottomLeftCornerRadius = leftRadius,
                             topRightCornerRadius = rightRadius,
@@ -294,7 +321,7 @@ private fun YearMonthTile(
                                 left = left + inset,
                                 top = top + inset,
                                 right = left + colWidth - inset,
-                                bottom = top + cellHeight - inset,
+                                bottom = top + cellHeightPx - inset,
                                 topLeftCornerRadius = leftRadius,
                                 bottomLeftCornerRadius = leftRadius,
                                 topRightCornerRadius = rightRadius,
@@ -317,7 +344,7 @@ private fun YearMonthTile(
                     color = textColor,
                     topLeft = Offset(
                         x = left + (colWidth - dayLayout.size.width) * 0.5f,
-                        y = top + (cellHeight - dayLayout.size.height) * 0.5f
+                        y = top + (cellHeightPx - dayLayout.size.height) * 0.5f
                     )
                 )
             }

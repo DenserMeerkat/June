@@ -1,9 +1,7 @@
 package com.denser.june.presentation.screens.settings.components.sheets
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -13,13 +11,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.denser.june.core.R
-import com.denser.june.presentation.components.JuneConnectedItem
-import com.denser.june.presentation.components.JuneConnectedList
-import com.denser.june.presentation.components.JuneCheckboxTile
-import com.denser.june.presentation.components.JuneFloatingAction
-import com.denser.june.presentation.components.JuneFloatingActionBar
+import com.denser.june.presentation.components.overlay.JuneBottomSheet
+import com.denser.june.presentation.components.*
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsBackupBottomSheet(
     onDismiss: () -> Unit,
@@ -27,12 +21,10 @@ fun SettingsBackupBottomSheet(
     onSaveFile: (includeMapKeys: Boolean) -> Unit,
     onRestoreFile: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var includeMapKeys by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(
-        sheetState = sheetState,
-        onDismissRequest = onDismiss,
+    JuneBottomSheet(
+        onDismiss = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(

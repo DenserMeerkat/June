@@ -18,24 +18,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.denser.june.core.R
-import com.denser.june.presentation.components.JuneAppBarType
-import com.denser.june.presentation.components.JuneActionSheet
-import com.denser.june.presentation.components.JuneTopAppBar
-import com.denser.june.presentation.components.JuneBackButton
-import com.denser.june.presentation.components.JunePlaceholderPage
-import com.denser.june.presentation.navigation.AppNavigator
-import com.denser.june.presentation.navigation.Route
-import com.denser.june.presentation.screens.settings.components.*
-import com.denser.june.presentation.screens.settings.components.sheets.UpdateBottomSheet
-import com.denser.june.presentation.screens.settings.components.sheets.UpdateSheetState
-import com.denser.june.presentation.screens.settings.components.sheets.*
 import com.denser.june.core.domain.billing.BillingHandler
+import com.denser.june.presentation.components.*
 import com.denser.june.presentation.components.color.ColorTab
 import com.denser.june.presentation.components.plus.PlusLeadingIconContainer
-import com.denser.june.presentation.screens.settings.components.SettingSection
-import com.denser.june.presentation.utils.InternetDisabledException
-import com.denser.june.presentation.utils.UiUtils
-import com.denser.june.presentation.utils.UpdateChecker
+import com.denser.june.presentation.navigation.*
+import com.denser.june.presentation.plus.LocalPlusSheetController
+import com.denser.june.presentation.screens.settings.components.*
+import com.denser.june.presentation.screens.settings.components.sheets.*
+import com.denser.june.presentation.utils.*
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -80,24 +71,31 @@ fun SettingsScreen() {
         } else {
             searchableSettings.filter { setting ->
                 setting.key != "ABOUT_HEADER" && setting.key != "DEVELOPER" && (
-                    setting.title.lowercase().contains(query) ||
-                    setting.subtitle(context, state)?.lowercase()?.contains(query) == true ||
-                    setting.category.lowercase().contains(query) ||
-                    setting.keywords.any { keyword -> keyword.lowercase().contains(query) }
-                )
+                        setting.title.lowercase().contains(query) ||
+                                setting.subtitle(context, state)?.lowercase()
+                                    ?.contains(query) == true ||
+                                setting.category.lowercase().contains(query) ||
+                                setting.keywords.any { keyword ->
+                                    keyword.lowercase().contains(query)
+                                }
+                        )
             }
         }
     }
 
-    val plusSheetController = com.denser.june.presentation.plus.LocalPlusSheetController.current
+    val plusSheetController = LocalPlusSheetController.current
+    val activeSettingsRoute = LocalActiveSettingsRoute.current
 
-    Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+    JuneScaffold(
+        modifier = Modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             JuneTopAppBar(
                 type = JuneAppBarType.Large,
                 scrollBehavior = scrollBehavior,
                 title = { Text(text = stringResource(R.string.label_settings)) },
+                titleMaxWidth = UiUtils.READABLE_CONTENT_MAX_WIDTH,
                 navigationIcon = {
                     JuneBackButton(onClick = { navigator.navigateBack() })
                 },
@@ -188,237 +186,279 @@ fun SettingsScreen() {
         }
 
         CompositionLocalProvider(LocalSettingsTriggers provides triggers) {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(top = innerPadding.calculateTopPadding())
+                    .imePadding(),
+                contentAlignment = Alignment.TopCenter
             ) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    placeholder = { Text(stringResource(R.string.search_settings_placeholder)) },
-                    leadingIcon = {
-                        Icon(
-                            painter = painterResource(R.drawable.search_24px),
-                            contentDescription = "Search",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { searchQuery = "" }) {
-                                Icon(
-                                    painter = painterResource(R.drawable.close_24px),
-                                    contentDescription = "Clear search"
-                                )
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    shape = CircleShape,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = Color.Transparent,
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    )
-                )
-
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .widthIn(max = 680.dp)
+                        .fillMaxSize()
                 ) {
-                    if (searchQuery.isEmpty()) {
-                        item {
-                            SettingSection {
-                                SettingsItem(
-                                    title = stringResource(R.string.general),
-                                    leadingContent = {
-                                        Icon(
-                                            painter = painterResource(R.drawable.category_24px),
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.secondary,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
-                                        )
-                                    },
-                                    onClick = {
-                                        focusManager.clearFocus()
-                                        keyboardController?.hide()
-                                        navigator.navigateTo(Route.GeneralSettings)
-                                    }
-                                )
-                                SettingsItem(
-                                    title = stringResource(R.string.editor),
-                                    leadingContent = {
-                                        Icon(
-                                            painter = painterResource(R.drawable.article_24px),
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.secondary,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
-                                        )
-                                    },
-                                    onClick = {
-                                        focusManager.clearFocus()
-                                        keyboardController?.hide()
-                                        navigator.navigateTo(Route.EditorSettings)
-                                    }
-                                )
-                                SettingsItem(
-                                    title = stringResource(R.string.appearance),
-                                    leadingContent = {
-                                        Icon(
-                                            painter = painterResource(R.drawable.format_paint_24px),
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.secondary,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
-                                        )
-                                    },
-                                    onClick = {
-                                        focusManager.clearFocus()
-                                        keyboardController?.hide()
-                                        navigator.navigateTo(Route.AppearanceSettings)
-                                    }
-                                )
-                                SettingsItem(
-                                    title = stringResource(R.string.privacy_and_security),
-                                    leadingContent = {
-                                        Icon(
-                                            painter = painterResource(R.drawable.shield_lock_24px),
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.secondary,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
-                                        )
-                                    },
-                                    onClick = {
-                                        focusManager.clearFocus()
-                                        keyboardController?.hide()
-                                        navigator.navigateTo(Route.PrivacySecuritySettings)
-                                    }
-                                )
-                                SettingsItem(
-                                    title = stringResource(R.string.data_and_sync),
-                                    leadingContent = {
-                                        Icon(
-                                            painter = painterResource(R.drawable.home_storage_gear_24px),
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.secondary,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
-                                        )
-                                    },
-                                    onClick = {
-                                        focusManager.clearFocus()
-                                        keyboardController?.hide()
-                                        navigator.navigateTo(Route.SyncBackupSettings)
-                                    }
-                                )
-                                SettingsItem(
-                                    title = stringResource(R.string.vault),
-                                    leadingContent = {
-                                        if (!isPlus) {
-                                            PlusLeadingIconContainer {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        placeholder = { Text(stringResource(R.string.search_settings_placeholder)) },
+                        leadingIcon = {
+                            Icon(
+                                painter = painterResource(R.drawable.search_24px),
+                                contentDescription = "Search",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        trailingIcon = {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(onClick = { searchQuery = "" }) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.close_24px),
+                                        contentDescription = "Clear search"
+                                    )
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        shape = CircleShape,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = Color.Transparent,
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        )
+                    )
+
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (searchQuery.isEmpty()) {
+                            item {
+                                SettingSection {
+                                    SettingsItem(
+                                        title = stringResource(R.string.general),
+                                        selected = activeSettingsRoute == Route.GeneralSettings,
+                                        leadingContent = {
+                                            Icon(
+                                                painter = painterResource(R.drawable.category_24px),
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.secondary,
+                                                modifier = Modifier.padding(
+                                                    horizontal = 6.dp,
+                                                    vertical = 4.dp
+                                                )
+                                            )
+                                        },
+                                        onClick = {
+                                            focusManager.clearFocus()
+                                            keyboardController?.hide()
+                                            navigator.navigateTo(Route.GeneralSettings)
+                                        }
+                                    )
+                                    SettingsItem(
+                                        title = stringResource(R.string.editor),
+                                        selected = activeSettingsRoute == Route.EditorSettings,
+                                        leadingContent = {
+                                            Icon(
+                                                painter = painterResource(R.drawable.article_24px),
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.secondary,
+                                                modifier = Modifier.padding(
+                                                    horizontal = 6.dp,
+                                                    vertical = 4.dp
+                                                )
+                                            )
+                                        },
+                                        onClick = {
+                                            focusManager.clearFocus()
+                                            keyboardController?.hide()
+                                            navigator.navigateTo(Route.EditorSettings)
+                                        }
+                                    )
+                                    SettingsItem(
+                                        title = stringResource(R.string.appearance),
+                                        selected = activeSettingsRoute == Route.AppearanceSettings,
+                                        leadingContent = {
+                                            Icon(
+                                                painter = painterResource(R.drawable.format_paint_24px),
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.secondary,
+                                                modifier = Modifier.padding(
+                                                    horizontal = 6.dp,
+                                                    vertical = 4.dp
+                                                )
+                                            )
+                                        },
+                                        onClick = {
+                                            focusManager.clearFocus()
+                                            keyboardController?.hide()
+                                            navigator.navigateTo(Route.AppearanceSettings)
+                                        }
+                                    )
+                                    SettingsItem(
+                                        title = stringResource(R.string.privacy_and_security),
+                                        selected = activeSettingsRoute == Route.PrivacySecuritySettings,
+                                        leadingContent = {
+                                            Icon(
+                                                painter = painterResource(R.drawable.shield_lock_24px),
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.secondary,
+                                                modifier = Modifier.padding(
+                                                    horizontal = 6.dp,
+                                                    vertical = 4.dp
+                                                )
+                                            )
+                                        },
+                                        onClick = {
+                                            focusManager.clearFocus()
+                                            keyboardController?.hide()
+                                            navigator.navigateTo(Route.PrivacySecuritySettings)
+                                        }
+                                    )
+                                    SettingsItem(
+                                        title = stringResource(R.string.data_and_sync),
+                                        selected = activeSettingsRoute == Route.SyncBackupSettings,
+                                        leadingContent = {
+                                            Icon(
+                                                painter = painterResource(R.drawable.home_storage_gear_24px),
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.secondary,
+                                                modifier = Modifier.padding(
+                                                    horizontal = 6.dp,
+                                                    vertical = 4.dp
+                                                )
+                                            )
+                                        },
+                                        onClick = {
+                                            focusManager.clearFocus()
+                                            keyboardController?.hide()
+                                            navigator.navigateTo(Route.SyncBackupSettings)
+                                        }
+                                    )
+                                    SettingsItem(
+                                        title = stringResource(R.string.vault),
+                                        selected = activeSettingsRoute == Route.Vault,
+                                        leadingContent = {
+                                            if (!isPlus) {
+                                                PlusLeadingIconContainer {
+                                                    Icon(
+                                                        painter = painterResource(R.drawable.lock_24px),
+                                                        contentDescription = null,
+                                                        tint = UiUtils.plusContentColor,
+                                                        modifier = Modifier.size(20.dp)
+                                                    )
+                                                }
+                                            } else {
                                                 Icon(
                                                     painter = painterResource(R.drawable.lock_24px),
                                                     contentDescription = null,
-                                                    tint = UiUtils.plusContentColor,
-                                                    modifier = Modifier.size(20.dp)
+                                                    tint = MaterialTheme.colorScheme.secondary,
+                                                    modifier = Modifier.padding(
+                                                        horizontal = 6.dp,
+                                                        vertical = 4.dp
+                                                    )
                                                 )
                                             }
-                                        } else {
+                                        },
+                                        onClick = {
+                                            val now = android.os.SystemClock.elapsedRealtime()
+                                            if (now - lastVaultClickTime >= 500L) {
+                                                lastVaultClickTime = now
+                                                focusManager.clearFocus()
+                                                keyboardController?.hide()
+                                                navigator.navigateTo(Route.Vault)
+                                            }
+                                        }
+                                    )
+                                    SettingsItem(
+                                        title = stringResource(R.string.bin),
+                                        selected = activeSettingsRoute == Route.Bin,
+                                        leadingContent = {
                                             Icon(
-                                                painter = painterResource(R.drawable.lock_24px),
+                                                painter = painterResource(R.drawable.delete_24px),
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.secondary,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+                                                modifier = Modifier.padding(
+                                                    horizontal = 6.dp,
+                                                    vertical = 4.dp
+                                                )
                                             )
-                                        }
-                                    },
-                                    onClick = {
-                                        val now = android.os.SystemClock.elapsedRealtime()
-                                        if (now - lastVaultClickTime >= 500L) {
-                                            lastVaultClickTime = now
+                                        },
+                                        onClick = {
                                             focusManager.clearFocus()
                                             keyboardController?.hide()
-                                            navigator.navigateTo(Route.Vault)
+                                            navigator.navigateTo(Route.Bin)
                                         }
-                                    }
-                                )
-                                SettingsItem(
-                                    title = stringResource(R.string.bin),
-                                    leadingContent = {
-                                        Icon(
-                                            painter = painterResource(R.drawable.delete_24px),
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.secondary,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
-                                        )
-                                    },
-                                    onClick = {
-                                        focusManager.clearFocus()
-                                        keyboardController?.hide()
-                                        navigator.navigateTo(Route.Bin)
-                                    }
-                                )
-                                SettingsItem(
-                                    title = stringResource(R.string.about),
-                                    leadingContent = {
-                                        Icon(
-                                            painter = painterResource(R.drawable.info_24px),
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.secondary,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
-                                        )
-                                    },
-                                    onClick = {
-                                        focusManager.clearFocus()
-                                        keyboardController?.hide()
-                                        navigator.navigateTo(Route.AboutSettings)
-                                    }
-                                )
-                            }
-                        }
-                    } else {
-                        if (filteredSettings.isEmpty()) {
-                            item {
-                                Box(
-                                    modifier = Modifier
-                                        .fillParentMaxWidth()
-                                        .padding(vertical = 64.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    JunePlaceholderPage(
-                                        icon = R.drawable.search_off_24px,
-                                        title = stringResource(R.string.no_settings_found),
-                                        subtitle = stringResource(R.string.no_settings_found_desc, searchQuery)
+                                    )
+                                    SettingsItem(
+                                        title = stringResource(R.string.about),
+                                        selected = activeSettingsRoute == Route.AboutSettings,
+                                        leadingContent = {
+                                            Icon(
+                                                painter = painterResource(R.drawable.info_24px),
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.secondary,
+                                                modifier = Modifier.padding(
+                                                    horizontal = 6.dp,
+                                                    vertical = 4.dp
+                                                )
+                                            )
+                                        },
+                                        onClick = {
+                                            focusManager.clearFocus()
+                                            keyboardController?.hide()
+                                            navigator.navigateTo(Route.AboutSettings)
+                                        }
                                     )
                                 }
                             }
                         } else {
-                            val grouped = filteredSettings.groupBy { it.category }
-                            grouped.forEach { (category, tiles) ->
+                            if (filteredSettings.isEmpty()) {
                                 item {
-                                    SettingSection(title = category) {
-                                        tiles.forEach { tile ->
-                                            Box(
-                                                modifier = Modifier.clickable {
-                                                    focusManager.clearFocus()
-                                                    keyboardController?.hide()
+                                    Box(
+                                        modifier = Modifier
+                                            .fillParentMaxWidth()
+                                            .padding(vertical = 64.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        JunePlaceholderPage(
+                                            icon = R.drawable.search_off_24px,
+                                            title = stringResource(R.string.no_settings_found),
+                                            subtitle = stringResource(
+                                                R.string.no_settings_found_desc,
+                                                searchQuery
+                                            )
+                                        )
+                                    }
+                                }
+                            } else {
+                                val grouped = filteredSettings.groupBy { it.category }
+                                grouped.forEach { (category, tiles) ->
+                                    item {
+                                        SettingSection(title = category) {
+                                            tiles.forEach { tile ->
+                                                Box(
+                                                    modifier = Modifier.clickable {
+                                                        focusManager.clearFocus()
+                                                        keyboardController?.hide()
+                                                    }
+                                                ) {
+                                                    tile.content()
                                                 }
-                                            ) {
-                                                tile.content()
                                             }
                                         }
                                     }
                                 }
                             }
                         }
-                    }
 
-                    item {
-                        Spacer(modifier = Modifier.height(32.dp))
+                        item {
+                            Spacer(modifier = Modifier.height(32.dp))
+                        }
                     }
                 }
             }

@@ -2,11 +2,9 @@ package com.denser.june.presentation.screens.settings.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.background
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,16 +17,11 @@ import androidx.compose.ui.unit.dp
 import com.denser.june.core.R
 import com.denser.june.core.domain.model.enums.LockType
 import com.denser.june.core.utils.SecurityUtils
-import com.denser.june.presentation.components.JuneAppBarType
-import com.denser.june.presentation.components.JuneActionSheet
-import com.denser.june.presentation.components.JuneTopAppBar
-import com.denser.june.presentation.components.JuneBackButton
+import com.denser.june.presentation.components.*
 import com.denser.june.presentation.components.plus.PlusSettingsItem
-import com.denser.june.presentation.screens.settings.screens.lock.PasswordLockContent
-import com.denser.june.presentation.screens.settings.screens.lock.PatternLockContent
-import com.denser.june.presentation.screens.settings.screens.lock.PinLockContent
 import com.denser.june.presentation.screens.settings.components.SettingSection
 import com.denser.june.presentation.screens.settings.components.SettingsItem
+import com.denser.june.presentation.screens.settings.screens.lock.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
@@ -160,7 +153,7 @@ fun LockMethodContent(
             }
         }
     } else {
-        Scaffold(
+        JuneScaffold(
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
             topBar = {
                 JuneTopAppBar(
@@ -176,7 +169,6 @@ fun LockMethodContent(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(top = padding.calculateTopPadding())
                     .verticalScroll(rememberScrollState())
             ) {
                 Box(

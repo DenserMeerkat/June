@@ -1,5 +1,4 @@
 package com.denser.june.presentation.screens.settings.screens.reminder
-import com.denser.june.presentation.components.JuneBackButton
 
 import android.Manifest
 import android.os.Build
@@ -13,33 +12,23 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.res.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.denser.june.core.R
+import com.denser.june.core.domain.model.enums.TimeFormat
+import com.denser.june.core.utils.*
+import com.denser.june.presentation.components.*
 import com.denser.june.presentation.navigation.AppNavigator
-import com.denser.june.presentation.components.JuneAppBarType
-import com.denser.june.presentation.components.JuneTopAppBar
-import com.denser.june.presentation.components.JuneConnectedButtonGroup
-import com.denser.june.presentation.components.JuneDateTimePicker
-import com.denser.june.presentation.components.JuneDateTimePickerMode
-import com.denser.june.core.utils.combineDateAndTime
-import com.denser.june.core.utils.toLocalTime
-import java.time.LocalDate
 import com.denser.june.presentation.screens.settings.components.SettingSection
 import com.denser.june.presentation.screens.settings.components.SettingsItem
-import com.denser.june.core.utils.toFullTime
-import com.denser.june.core.domain.model.enums.TimeFormat
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
-import java.time.DayOfWeek
-import java.time.LocalTime
+import java.time.*
 import java.time.format.TextStyle
 import java.util.*
-import androidx.compose.ui.platform.LocalLocale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -60,7 +49,7 @@ fun ReminderScreen() {
         }
     }
 
-    Scaffold(
+    JuneScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             JuneTopAppBar(
@@ -76,7 +65,6 @@ fun ReminderScreen() {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = padding.calculateTopPadding())
                 .verticalScroll(rememberScrollState())
         ) {
             Box(

@@ -1,11 +1,9 @@
 package com.denser.june.presentation.screens.settings.components.sheets
 
 import android.widget.Toast
-import androidx.compose.foundation.background
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -17,12 +15,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.denser.june.core.R
 import com.denser.june.core.domain.model.enums.AutoBackupInterval
-import com.denser.june.presentation.components.JuneConnectedButtonGroup
-import com.denser.june.presentation.components.JuneConnectedItem
-import com.denser.june.presentation.components.JuneConnectedList
-import com.denser.june.presentation.components.JuneCheckboxTile
-import com.denser.june.presentation.components.JuneFloatingAction
-import com.denser.june.presentation.components.JuneFloatingActionBar
+import com.denser.june.presentation.components.*
+import com.denser.june.presentation.components.overlay.JuneBottomSheet
 import kotlin.math.roundToInt
 
 private val RETENTION_STOPS = listOf(1, 3, 5, 10, 0)
@@ -52,7 +46,6 @@ fun AutoBackupOptionsBottomSheet(
         includeSettings: Boolean
     ) -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
 
     // Buffered local states for smooth instantaneous toggles
@@ -87,9 +80,8 @@ fun AutoBackupOptionsBottomSheet(
         )
     }
 
-    ModalBottomSheet(
-        sheetState = sheetState,
-        onDismissRequest = {
+    JuneBottomSheet(
+        onDismiss = {
             commitChanges()
             onDismiss()
         },

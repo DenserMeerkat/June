@@ -1,8 +1,6 @@
 package com.denser.june.presentation.screens.settings.components.sheets
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
+import android.content.*
 import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.Toast
@@ -20,13 +18,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.denser.june.BuildConfig
 import com.denser.june.core.R
-import com.denser.june.presentation.components.JuneConnectedItem
-import com.denser.june.presentation.components.JuneConnectedList
-import com.denser.june.presentation.components.JuneFloatingAction
-import com.denser.june.presentation.components.JuneFloatingActionBar
+import com.denser.june.presentation.components.*
+import com.denser.june.presentation.components.overlay.JuneBottomSheet
 import java.security.MessageDigest
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DiagnosticsBottomSheet(
     onDismissRequest: () -> Unit,
@@ -78,8 +73,8 @@ fun DiagnosticsBottomSheet(
         """.trimIndent()
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismissRequest,
+    JuneBottomSheet(
+        onDismiss = onDismissRequest,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         modifier = modifier
     ) {
