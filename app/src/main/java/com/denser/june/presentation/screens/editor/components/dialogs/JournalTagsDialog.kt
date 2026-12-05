@@ -1,6 +1,6 @@
 package com.denser.june.presentation.screens.editor.components.dialogs
-import com.denser.june.presentation.components.JuneCloseButton
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -28,17 +28,12 @@ import androidx.compose.ui.unit.dp
 import com.denser.june.core.R
 import com.denser.june.core.domain.model.enums.TagCategory
 import com.denser.june.core.utils.TagUtils
-import com.denser.june.presentation.components.JuneAppBarType
-import com.denser.june.presentation.components.JuneActionSheet
-import com.denser.june.presentation.components.JuneFloatingAction
-import com.denser.june.presentation.components.JuneFloatingActionBar
-import com.denser.june.presentation.components.JuneFullScreenDialog
-import com.denser.june.presentation.components.JuneTopAppBar
+import com.denser.june.presentation.components.*
+import com.denser.june.presentation.components.overlay.JuneBottomSheet
 import com.denser.june.presentation.utils.TagUiUtils
 import com.denser.june.presentation.utils.UiUtils
 
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JournalTagsDialog(
     tags: List<String>,
@@ -94,8 +89,10 @@ fun JournalTagsDialog(
         )
     }
 
-    JuneFullScreenDialog(
-        onDismissRequest = ::handleDismiss,
+    JuneBottomSheet(
+        onDismiss = ::handleDismiss,
+        maxWidth = 560.dp,
+        isFullHeight = true,
     ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -111,8 +108,8 @@ fun JournalTagsDialog(
                         )
                     },
                     navigationIcon = {
-                    JuneCloseButton(onClick = ::handleDismiss)
-                },
+                        JuneCloseButton(onClick = ::handleDismiss)
+                    },
                     actions = {
                         IconButton(onClick = { showInfoDialog = true }) {
                             Icon(
@@ -178,6 +175,7 @@ fun JournalTagsDialog(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surface)
                     .padding(paddingValues)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp),
@@ -346,7 +344,9 @@ fun TagInputArea(
     val isInputValid = remember(tagInput) {
         val trimmed = tagInput.trim()
         val isPersonOrTopic = trimmed.startsWith("@") || trimmed.startsWith("#")
-        trimmed.isNotBlank() && trimmed != "@" && trimmed != "#" && (!isPersonOrTopic || !trimmed.contains(" "))
+        trimmed.isNotBlank() && trimmed != "@" && trimmed != "#" && (!isPersonOrTopic || !trimmed.contains(
+            " "
+        ))
     }
 
     Surface(
@@ -426,7 +426,7 @@ fun TagInputArea(
                     onValueChange = { newValue ->
                         val text = newValue.text
                         val isPersonOrTopic = text.startsWith("@") || text.startsWith("#")
-                        
+
                         val isValidChars = if (isPersonOrTopic) {
                             val body = text.removePrefix("@").removePrefix("#")
                             body.all { it.isLetterOrDigit() || it == '_' || it == '-' }
@@ -434,7 +434,10 @@ fun TagInputArea(
                             text.all { it.isLetterOrDigit() || it == '_' || it == '-' || it == ' ' }
                         }
 
-                        if (isValidChars && text.length <= charLimit && (!isPersonOrTopic || !text.contains(" "))) {
+                        if (isValidChars && text.length <= charLimit && (!isPersonOrTopic || !text.contains(
+                                " "
+                            ))
+                        ) {
                             textFieldValue = newValue
                             onInputChange(newValue.text)
                         }
