@@ -2,33 +2,24 @@ package com.denser.june.presentation.components.journal
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.denser.june.core.domain.model.Journal
-import com.denser.june.core.utils.toDayOfMonth
-import com.denser.june.core.utils.toFullDate
-import com.denser.june.core.utils.toShortMonth
-import com.denser.june.presentation.navigation.AppNavigator
-import com.denser.june.presentation.navigation.Route
-import org.koin.compose.koinInject
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import com.denser.june.core.R
+import com.denser.june.core.domain.model.Journal
+import com.denser.june.core.utils.*
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -47,33 +38,37 @@ fun JournalCard(
     colors: JournalCardColors = rememberJournalCardColors(journal),
     leadingContent: (@Composable RowScope.() -> Unit)? = null
 ) {
-    val navigator = if (onJournalClick == null) koinInject<AppNavigator>() else null
-    val mediaOperations = remember { MediaOperations(onMediaClick = null) }
     val displayTitle = rememberJournalDisplayTitle(journal)
+    val formattedDate = remember(journal.dateTime) { journal.dateTime.toFullDate() }
+    var everHighlighted by remember { mutableStateOf(isHighlighted) }
+    if (isHighlighted) everHighlighted = true
 
-    val highlightBorderColor by animateColorAsState(
-        targetValue = if (isHighlighted) {
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
-        } else {
-            Color.Transparent
-        },
-        animationSpec = tween(durationMillis = 600),
-        label = "journal_card_highlight"
-    )
+    val highlightBorderColor = if (everHighlighted) {
+        animateColorAsState(
+            targetValue = if (isHighlighted) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
+            } else {
+                Color.Transparent
+            },
+            animationSpec = tween(durationMillis = 600),
+            label = "journal_card_highlight"
+        ).value
+    } else {
+        Color.Transparent
+    }
 
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .border(width = 2.dp, color = highlightBorderColor, shape = shape)
+            .then(
+                if (everHighlighted && highlightBorderColor.alpha > 0f) {
+                    Modifier.border(width = 2.dp, color = highlightBorderColor, shape = shape)
+                } else Modifier
+            )
             .clip(shape)
             .combinedClickable(
-                onClick = {
-                    if (onJournalClick != null) {
-                        onJournalClick()
-                    } else {
-                        navigator?.navigateTo(Route.Editor(journal.id), isSingleTop = true)
-                    }
-                },
+                enabled = onJournalClick != null || onLongClick != null,
+                onClick = { onJournalClick?.invoke() },
                 onLongClick = onLongClick
             ),
         colors = CardDefaults.cardColors(
@@ -94,7 +89,7 @@ fun JournalCard(
                 JournalThumbnail(
                     journal = journal,
                     containerColor = colors.innerContainerColor,
-                    mediaOperations = mediaOperations
+                    mediaOperations = DefaultCardMediaOperations
                 )
                 Spacer(modifier = Modifier.width(14.dp))
             }
@@ -108,7 +103,7 @@ fun JournalCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = journal.dateTime.toFullDate(),
+                        text = formattedDate,
                         style = MaterialTheme.typography.labelMedium,
                         color = colors.dateColor,
                         fontWeight = FontWeight.SemiBold
@@ -149,6 +144,7 @@ fun HighlightJournalCard(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(24.dp),
     is24Hour: Boolean = false,
+    isHighlighted: Boolean = false,
     actionIcon: Int? = null,
     onActionClick: (() -> Unit)? = null,
     onToggleBookmark: (() -> Unit)? = null,
@@ -162,6 +158,7 @@ fun HighlightJournalCard(
             modifier = modifier,
             shape = shape,
             is24Hour = is24Hour,
+            isHighlighted = isHighlighted,
             actionIcon = actionIcon,
             onActionClick = onActionClick,
             onToggleBookmark = onToggleBookmark,
@@ -170,30 +167,43 @@ fun HighlightJournalCard(
             colors = colors
         )
     } else {
-        val navigator = if (onJournalClick == null) koinInject<AppNavigator>() else null
         val displayImages = remember(journal.images) {
             journal.images.reversed().take(3)
         }
-        val mediaOperations = remember { MediaOperations(onMediaClick = null) }
         val displayTitle = rememberJournalDisplayTitle(journal)
+        val dayText = remember(journal.dateTime) { journal.dateTime.toDayOfMonth() }
+        val monthText = remember(journal.dateTime) { journal.dateTime.toShortMonth() }
+        var everHighlighted by remember { mutableStateOf(isHighlighted) }
+        if (isHighlighted) everHighlighted = true
+
+        val highlightBorderColor = if (everHighlighted) {
+            animateColorAsState(
+                targetValue = if (isHighlighted) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
+                } else {
+                    Color.Transparent
+                },
+                animationSpec = tween(durationMillis = 600),
+                label = "highlight_journal_card_border"
+            ).value
+        } else {
+            Color.Transparent
+        }
 
         Card(
             modifier = modifier
                 .fillMaxWidth()
+                .then(
+                    if (everHighlighted && highlightBorderColor.alpha > 0f) {
+                        Modifier.border(width = 2.dp, color = highlightBorderColor, shape = shape)
+                    } else Modifier
+                )
                 .clip(shape)
                 .combinedClickable(
-                onClick = {
-                    if (onJournalClick != null) {
-                        onJournalClick()
-                    } else {
-                        navigator?.navigateTo(
-                            Route.Editor(journal.id),
-                            isSingleTop = true
-                        )
-                    }
-                },
-                onLongClick = onLongClick
-            ),
+                    enabled = onJournalClick != null || onLongClick != null,
+                    onClick = { onJournalClick?.invoke() },
+                    onLongClick = onLongClick
+                ),
             colors = CardDefaults.cardColors(
                 containerColor = colors.containerColor
             ),
@@ -212,12 +222,12 @@ fun HighlightJournalCard(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = journal.dateTime.toDayOfMonth(),
+                            text = dayText,
                             style = MaterialTheme.typography.headlineSmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = journal.dateTime.toShortMonth(),
+                            text = monthText,
                             style = MaterialTheme.typography.labelMedium,
                             color = colors.dateColor,
                         )
@@ -256,7 +266,7 @@ fun HighlightJournalCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1.7f),
-                    operations = mediaOperations,
+                    operations = DefaultCardMediaOperations,
                     roundedCornerShape = RoundedCornerShape(16.dp)
                 )
             }
