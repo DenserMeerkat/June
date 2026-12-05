@@ -28,6 +28,7 @@ fun LightboxMediaPager(
     compressionState: LightboxCompressionState,
     showUI: Boolean,
     isInfoVisible: Boolean,
+    isSideBySide: Boolean = false,
     isVideoZoomed: Boolean,
     isDarkTheme: Boolean,
     refreshTrigger: Int,
@@ -41,7 +42,7 @@ fun LightboxMediaPager(
         state = pagerState,
         modifier = modifier.fillMaxSize(),
         pageSpacing = 16.dp,
-        userScrollEnabled = !compressionState.isCompressMode && !isInfoVisible && !isVideoZoomed
+        userScrollEnabled = !compressionState.isCompressMode && !(isInfoVisible && !isSideBySide) && !isVideoZoomed
     ) { page ->
         if (page < mediaPaths.size) {
             val path = mediaPaths[page]
@@ -66,12 +67,12 @@ fun LightboxMediaPager(
                         JuneVideoPlayer(
                             uri = Uri.fromFile(MediaStorageManager.resolveMediaFile(context, activePath)),
                             playWhenReady = false,
-                            isVisible = showUI && !isInfoVisible && !compressionState.isCompressMode,
+                            isVisible = showUI && !(isInfoVisible && !isSideBySide) && !compressionState.isCompressMode,
                             onVisibilityChange = { onToggleUI() },
                             onSwipeUp = {
                                 if (!isInfoVisible && !compressionState.isCompressMode) onShowInfo()
                             },
-                            isInfoVisible = isInfoVisible,
+                            isInfoVisible = isInfoVisible && !isSideBySide,
                             isCompressMode = compressionState.isCompressMode,
                             onZoomChanged = onVideoZoomChanged,
                             isDarkTheme = isDarkTheme
@@ -83,7 +84,7 @@ fun LightboxMediaPager(
                         imageLoader = imageLoader,
                         refreshKey = refreshTrigger,
                         onTap = {
-                            if (isInfoVisible) {
+                            if (isInfoVisible && !isSideBySide) {
                                 onHideInfo()
                             } else if (!compressionState.isCompressMode) {
                                 onToggleUI()

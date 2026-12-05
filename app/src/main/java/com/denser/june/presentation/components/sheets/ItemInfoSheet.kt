@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.denser.june.core.domain.model.Journal
+import com.denser.june.presentation.components.overlay.JuneBottomSheet
 import com.denser.june.presentation.screens.home.timeline.components.journal.TimelineJournalCard
 
 @Composable
@@ -52,7 +53,6 @@ fun ItemInfoSheetContent(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ItemInfoSheet(
     onDismissRequest: () -> Unit,
@@ -62,8 +62,9 @@ fun ItemInfoSheet(
     onOpenJournal: () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit = {}
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismissRequest,
+    JuneBottomSheet(
+        onDismiss = onDismissRequest,
+        maxWidth = 520.dp,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         modifier = modifier
     ) {

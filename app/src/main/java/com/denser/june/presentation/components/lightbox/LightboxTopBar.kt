@@ -19,11 +19,8 @@ import com.denser.june.core.media.compress.model.CompressionPreviewResult
 import com.denser.june.core.media.exif.model.MediaMetadata
 import com.denser.june.core.utils.formatBytes
 import com.denser.june.core.utils.toMediumDate
-import com.denser.june.presentation.components.JuneDropdownMenu
-import com.denser.june.presentation.components.JuneDropdownMenuItem
-import com.denser.june.presentation.components.JuneBackButton
-import com.denser.june.presentation.components.JuneCloseButton
-import com.denser.june.presentation.components.JuneMoreOptionsButton
+import com.denser.june.presentation.components.*
+import com.denser.june.presentation.utils.safeHorizontalInsetsPadding
 
 @Composable
 fun LightboxTopBar(
@@ -43,9 +40,11 @@ fun LightboxTopBar(
     hasUncompressedOriginal: Boolean,
     uncompressedOriginalBytes: Long?,
     allowCompression: Boolean = true,
+    isWideLayout: Boolean = false,
     onBackOrCancel: () -> Unit,
     onSaveCompression: () -> Unit,
     onOpenInfo: () -> Unit,
+    onToggleInfo: () -> Unit = onOpenInfo,
     onStartCompression: () -> Unit,
     onDeleteMedia: (() -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -58,6 +57,7 @@ fun LightboxTopBar(
                 else Color.White.copy(alpha = 0.85f)
             )
             .statusBarsPadding()
+            .safeHorizontalInsetsPadding()
             .padding(horizontal = 12.dp)
             .height(56.dp)
     ) {
@@ -209,7 +209,7 @@ fun LightboxTopBar(
                             text = { Text("Info") },
                             onClick = {
                                 showMenu = false
-                                onOpenInfo()
+                                onToggleInfo()
                             },
                             leadingIcon = { Icon(painterResource(R.drawable.info_24px), null) }
                         )
