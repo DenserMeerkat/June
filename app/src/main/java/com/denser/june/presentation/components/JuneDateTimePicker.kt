@@ -1,49 +1,37 @@
 package com.denser.june.presentation.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.activity.compose.BackHandler
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.DayOfWeek
-import java.time.YearMonth
-import java.time.temporal.ChronoUnit
-import kotlinx.coroutines.launch
 import com.denser.june.core.R
-import com.denser.june.core.utils.getDaysInMonthGrid
-import com.denser.june.core.utils.toLocalDate
-import com.denser.june.core.utils.toLocalTime
-import com.denser.june.core.utils.combineDateAndTime
-import com.denser.june.core.utils.toFullDate
-import com.denser.june.core.utils.toFullTime
+import com.denser.june.core.utils.*
+import com.denser.june.presentation.components.overlay.PaneOverlay
+import com.denser.june.presentation.utils.safeHorizontalInsetsPadding
+import kotlinx.coroutines.launch
+import java.time.*
 import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
 import java.util.Locale
-import androidx.compose.ui.platform.LocalLocale
 
 enum class JuneDateTimePickerMode {
     DATE_ONLY,
@@ -104,20 +92,26 @@ fun JuneDateTimePicker(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.32f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onDismiss
-            )
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .imePadding(),
-        contentAlignment = Alignment.TopCenter
-    ) {
+    PaneOverlay(
+        visible = true,
+        dismissOnBackPress = true,
+        onDismiss = onDismiss
+    ) { _, requestDismiss ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.32f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = requestDismiss
+                )
+                .statusBarsPadding()
+                .safeHorizontalInsetsPadding()
+                .navigationBarsPadding()
+                .imePadding(),
+            contentAlignment = Alignment.Center
+        ) {
         Column(
             modifier = Modifier
                 .widthIn(max = 400.dp)
@@ -310,7 +304,10 @@ fun JuneDateTimePicker(
                         contentAlignment = Alignment.Center
                     ) {
                         if (showDialMode) {
-                            TimePicker(state = timePickerState)
+                            TimePicker(
+                                state = timePickerState,
+                                layoutType = TimePickerLayoutType.Vertical
+                            )
                         } else {
                             TimeInput(state = timePickerState)
                         }
@@ -346,7 +343,7 @@ fun JuneDateTimePicker(
                     Row(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        OutlinedButton(onClick = onDismiss) {
+                        OutlinedButton(onClick = requestDismiss) {
                             Text(stringResource(R.string.action_cancel))
                         }
                         Spacer(modifier = Modifier.width(8.dp))
@@ -367,7 +364,8 @@ fun JuneDateTimePicker(
             }
         }
     }
-}
+    }
+    }
 }
 
 @Composable
