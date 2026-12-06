@@ -12,6 +12,7 @@ import com.denser.june.core.data.database.song.SongLibraryEntity
         TagEntity::class,
         JournalTagCrossRef::class,
         DeletedJournalTombstone::class,
+        DeletedTagTombstone::class,
         SongLibraryEntity::class
     ],
     version = JournalDatabase.VERSION,
@@ -22,7 +23,7 @@ abstract class JournalDatabase : RoomDatabase() {
     abstract fun songLibraryDao(): SongLibraryDao
 
     companion object {
-        const val VERSION = 7
+        const val VERSION = 8
         const val DB_NAME = "journal_database"
     }
 }

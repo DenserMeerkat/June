@@ -34,8 +34,15 @@
     <string name="action_stop">Stop</string>
 
     <!-- Common Labels -->
+    <string name="all">All</string>
+    <string name="display_name">Display Name</string>
+    <string name="handle">Handle</string>
+    <string name="icon">Icon</string>
+    <string name="image">Image</string>
+    <string name="june_plus">June Plus</string>
     <string name="label_overview">Overview</string>
     <string name="label_settings">Settings</string>
+    <string name="shape">Shape</string>
 
     <!-- Accessibility -->
     <string name="cd_more_options">More options</string>
@@ -57,6 +64,7 @@
     <string name="merge_and_save">Merge &amp; Save</string>
     <string name="move_to_front">Move to Front</string>
     <string name="new_journal">New Journal</string>
+    <string name="new_param">New %1$s</string>
     <string name="ok">OK</string>
     <string name="okay">Okay</string>
     <string name="open_folder">Open folder</string>
@@ -72,6 +80,7 @@
     <string name="rename">Rename</string>
     <string name="restore_all">Restore All</string>
     <string name="save_and_enable_lock">Save &amp; Enable Lock</string>
+    <string name="search_or_create">Search or create…</string>
     <string name="unlock_june">Unlock June</string>
     <string name="unlock_vault">Unlock Vault</string>
     <string name="skip_and_enable_lock">Skip &amp; Enable Lock</string>
@@ -80,6 +89,7 @@
     <string name="take_photo">Take Photo</string>
 
     <!-- Status Labels -->
+    <string name="already_exists">Already exists</string>
     <string name="already_latest_version">You are already using the latest version of June.</string>
     <string name="api_key_invalid">Invalid API Key. Please verify.</string>
     <string name="api_key_valid">API Key is valid and verified!</string>
@@ -155,6 +165,17 @@
     <string name="emoji_category_objects">Objects</string>
     <string name="emoji_category_symbols">Symbols</string>
     <string name="emoji_category_flags">Flags</string>
+
+    <!-- Icon Categories -->
+    <string name="actions">Actions</string>
+    <string name="activities">Activities</string>
+    <string name="home">Home</string>
+    <string name="privacy">Privacy</string>
+    <string name="social">Social</string>
+    <string name="tech">Tech</string>
+    <string name="travel">Travel</string>
+    <string name="work">Work</string>
+    <string name="writing">Writing</string>
     <string name="repair_sync">Repair Sync</string>
     <string name="repair_sync_desc">This will audit local database records, repair image paths, clean orphaned media files, and perform a full cloud revalidation pass. This may take longer than a standard sync.</string>
     <string name="repair_sync_title">Repair Sync &amp; Revalidate?</string>
@@ -179,6 +200,10 @@
     <plurals name="active_filters_count">
         <item quantity="one">%1$d active</item>
         <item quantity="other">%1$d active</item>
+    </plurals>
+    <plurals name="entries_count">
+        <item quantity="one">%1$d entry</item>
+        <item quantity="other">%1$d entries</item>
     </plurals>
     <plurals name="journals_pending_count">
         <item quantity="one">%1$d journal pending</item>
@@ -465,6 +490,7 @@
     <string name="no_entries">No entries</string>
     <string name="no_entries_filter_desc">No journals match the current filters.</string>
     <string name="no_tag_category_yet">No %1$s yet</string>
+    <string name="no_tags_selected">No tags selected</string>
     <string name="no_tags_to_filter">No additional tags to filter by.</string>
     <string name="people_desc">Track friends, family, or colleagues across entries.</string>
     <string name="people_empty_msg">Who was there? (@name)</string>
@@ -473,6 +499,7 @@
     <string name="spaces_desc">Broad categories like Work, Travel, or Dream.</string>
     <string name="spaces_empty_msg">Categorize this entry</string>
     <string name="tag_category_empty_desc">Tag a journal entry with a %1$s to get started.</string>
+    <string name="tag_detail_empty_desc">Entries with this tag will appear here.</string>
     <string name="tag_merge_warning">Already exists in %1$s. This will merge all entries.</string>
     <string name="topics_desc">Note the moods, settings, or details of your day.</string>
     <string name="topics_empty_msg">Capture any specifics (#topic)</string>

@@ -7,6 +7,7 @@ import com.denser.june.core.utils.MoodEmojiMapper
 import com.denser.june.core.utils.TagUtils
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -62,6 +63,12 @@ class ImporterUtilsTest {
         // Spaces category normalized
         assertEquals("Personal", TagUtils.normalizeToSpace("#Personal"))
         assertEquals("Work", TagUtils.normalizeToSpace("Work"))
+
+        // Multi-word imported tags replace whitespace with underscore for editor mention compatibility
+        assertEquals("#Road_Trip", TagUtils.normalizeToTopic("Road Trip"))
+        assertEquals("@Alice_Smith", TagUtils.normalizeToTopic("@Alice Smith"))
+        assertEquals("#🌿", TagUtils.normalizeToTopic("🌿"))
+        assertNull(TagUtils.normalizeToTopic("  #  "))
 
         // normalizeTags integration
         val normalized = TagUtils.normalizeTags(

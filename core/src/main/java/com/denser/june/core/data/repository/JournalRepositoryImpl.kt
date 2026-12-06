@@ -1,19 +1,12 @@
 package com.denser.june.core.data.repository
 
 import androidx.room.withTransaction
-import com.denser.june.core.data.database.journal.JournalDao
-import com.denser.june.core.data.database.journal.JournalDatabase
-import com.denser.june.core.data.database.journal.TagEntity
-import com.denser.june.core.data.database.journal.JournalTagCrossRef
-import com.denser.june.core.data.database.journal.DeletedJournalTombstone
-import com.denser.june.core.data.database.journal.JournalMetadataEntity
-import com.denser.june.core.data.mappers.asDomain
-import com.denser.june.core.data.mappers.asEntity
+import com.denser.june.core.data.database.journal.*
+import com.denser.june.core.data.mappers.*
+import com.denser.june.core.domain.model.*
+import com.denser.june.core.domain.model.enums.*
 import com.denser.june.core.domain.repository.JournalRepository
-import com.denser.june.core.domain.model.Journal
-import com.denser.june.core.domain.model.SyncStatusUpdate
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.*
 
 class JournalRepositoryImpl(
     private val journalDao: JournalDao,
@@ -87,7 +80,7 @@ class JournalRepositoryImpl(
 
         transactionRunner {
             journalDao.insertJournal(journalToInsert.asEntity())
-            replaceJournalTags(journalToInsert.id, journalToInsert.tags)
+            replaceJournalTags(journalToInsert.id, journalToInsert.tags, journalToInsert.isLocked)
         }
         return journalToInsert.id
     }
@@ -95,18 +88,43 @@ class JournalRepositoryImpl(
     override suspend fun insertJournalsBatch(journals: List<Journal>) {
         if (journals.isEmpty()) return
         transactionRunner {
+            val now = System.currentTimeMillis()
             val entities = journals.map { j ->
                 val toInsert = if (j.id.isBlank()) j.copy(id = java.util.UUID.randomUUID().toString()) else j
                 toInsert.asEntity()
             }
             journalDao.insertJournals(entities)
 
-            val allTags = journals.flatMap { it.tags }.distinct().map { TagEntity(name = it) }
-            if (allTags.isNotEmpty()) {
-                journalDao.insertTags(allTags)
+            entities.map { it.id }.chunked(900).forEach { chunk ->
+                journalDao.deleteTagsForJournals(chunk)
             }
-            val allCrossRefs = journals.flatMap { j ->
-                j.tags.distinct().map { tag -> JournalTagCrossRef(id = j.id, tagName = tag) }
+
+            val allTagNames = entities.flatMap { it.tags }.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+            val explicitTags = entities.filter { !it.isLocked }
+                .flatMap { it.tags }
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .toSet()
+            val allTagEntities = allTagNames.map { tagName ->
+                val explicit = tagName in explicitTags
+                TagEntity(
+                    name = tagName,
+                    category = TagCategory.fromTag(tagName).name,
+                    isExplicit = explicit,
+                    updatedAt = if (explicit) now else 0L
+                )
+            }
+            if (allTagEntities.isNotEmpty()) {
+                journalDao.insertTags(allTagEntities)
+                if (explicitTags.isNotEmpty()) {
+                    markTagsExplicitChunked(explicitTags.toList(), now)
+                    deleteTagTombstonesLocked(explicitTags.toList())
+                }
+            }
+            val allCrossRefs = entities.flatMap { j ->
+                j.tags.map { it.trim() }.filter { it.isNotBlank() }.distinct().map { tag ->
+                    JournalTagCrossRef(id = j.id, tagName = tag)
+                }
             }
             if (allCrossRefs.isNotEmpty()) {
                 journalDao.insertJournalTagCrossRefs(allCrossRefs)
@@ -120,7 +138,17 @@ class JournalRepositoryImpl(
 
     override suspend fun restoreJournal(id: String) {
         val journal = journalDao.getJournalById(id) ?: return
-        journalDao.updateJournal(journal.copy(deletedAt = null, updatedAt = System.currentTimeMillis()))
+        val now = System.currentTimeMillis()
+        transactionRunner {
+            journalDao.updateJournal(journal.copy(deletedAt = null, updatedAt = now))
+            if (!journal.isLocked && journal.tags.isNotEmpty()) {
+                val normalized = journal.tags.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+                if (normalized.isNotEmpty()) {
+                    markTagsExplicitChunked(normalized, now)
+                    deleteTagTombstonesLocked(normalized)
+                }
+            }
+        }
     }
 
     override suspend fun hardDeleteJournal(id: String) {
@@ -149,7 +177,6 @@ class JournalRepositoryImpl(
             }
             journalDao.emptyBin()
             journalDao.deleteOrphanedCrossRefs()
-            journalDao.deleteOrphanedTags()
         }
     }
 
@@ -160,7 +187,7 @@ class JournalRepositoryImpl(
     override suspend fun updateJournal(journal: Journal) {
         transactionRunner {
             journalDao.updateJournal(journal.asEntity())
-            replaceJournalTags(journal.id, journal.tags)
+            replaceJournalTags(journal.id, journal.tags, journal.isLocked)
         }
     }
 
@@ -169,7 +196,7 @@ class JournalRepositoryImpl(
         transactionRunner {
             journalDao.updateJournals(journals.map { it.asEntity() })
             journals.forEach { j ->
-                replaceJournalTags(j.id, j.tags)
+                replaceJournalTags(j.id, j.tags, j.isLocked)
             }
         }
     }
@@ -182,11 +209,25 @@ class JournalRepositoryImpl(
      * Orphaned tags are intentionally not pruned here. This runs on every autosave, and
      * [JournalDao.deleteOrphanedTags] is a full scan of the cross reference table.
      */
-    private suspend fun replaceJournalTags(journalId: String, tags: List<String>) {
+    private suspend fun replaceJournalTags(journalId: String, tags: List<String>, isLocked: Boolean) {
         journalDao.deleteTagsForJournal(journalId)
         val normalized = tags.map { it.trim() }.filter { it.isNotBlank() }.distinct()
         if (normalized.isEmpty()) return
-        journalDao.insertTags(normalized.map { TagEntity(name = it) })
+        val now = System.currentTimeMillis()
+        journalDao.insertTags(
+            normalized.map { tagName ->
+                TagEntity(
+                    name = tagName,
+                    category = TagCategory.fromTag(tagName).name,
+                    isExplicit = !isLocked,
+                    updatedAt = if (!isLocked) now else 0L
+                )
+            }
+        )
+        if (!isLocked) {
+            markTagsExplicitChunked(normalized, now)
+            deleteTagTombstonesLocked(normalized)
+        }
         journalDao.insertJournalTagCrossRefs(normalized.map { JournalTagCrossRef(id = journalId, tagName = it) })
     }
 
@@ -205,6 +246,113 @@ class JournalRepositoryImpl(
         }
     }
 
+    override fun observeTags(): Flow<List<Tag>> =
+        journalDao.observeVisibleTagsWithCounts().map { list -> list.map { it.asDomain() } }
+
+    override fun observeTagMetadata(): Flow<List<Tag>> =
+        journalDao.observeAllTagEntities().map { list -> list.map { it.asDomain() } }
+
+    override fun observeTag(name: String): Flow<Tag?> =
+        journalDao.observeTagWithCount(name).map { it?.asDomain() }
+
+    override suspend fun getTagByName(name: String): Tag? =
+        journalDao.getTagByNameSync(name)?.asDomain()
+
+    override suspend fun upsertTag(tag: Tag) {
+        val now = if (tag.updatedAt > 0L) tag.updatedAt else System.currentTimeMillis()
+        transactionRunner {
+            journalDao.upsertTag(tag.copy(isExplicit = true, updatedAt = now).asEntity())
+            journalDao.deleteTagTombstone(tag.name)
+        }
+    }
+
+    override suspend fun updateTagCustomization(
+        name: String,
+        displayName: String?,
+        icon: String?,
+        imageFileName: String?,
+        shape: TagShape?
+    ) {
+        val now = System.currentTimeMillis()
+        transactionRunner {
+            val existing = journalDao.getTagByNameSync(name)
+            val resolvedCategory = TagCategory.fromTag(name)
+            val updated = (existing ?: TagEntity(
+                name = name,
+                category = resolvedCategory.name
+            )).copy(
+                displayName = if (resolvedCategory == TagCategory.Spaces) null else displayName?.trim()?.takeIf { it.isNotBlank() },
+                icon = icon?.trim()?.takeIf { it.isNotBlank() },
+                imageFileName = imageFileName?.trim()?.takeIf { it.isNotBlank() },
+                shape = shape?.name,
+                isExplicit = true,
+                updatedAt = now
+            )
+            journalDao.upsertTag(updated)
+            journalDao.deleteTagTombstone(name)
+        }
+    }
+
+    override suspend fun upsertTagsFromSync(tags: List<Tag>) {
+        if (tags.isEmpty()) return
+        transactionRunner {
+            journalDao.upsertTags(tags.map { it.asEntity() })
+            deleteTagTombstonesLocked(tags.map { it.name })
+        }
+    }
+
+    private suspend fun markTagsExplicitChunked(names: List<String>, updatedAt: Long) {
+        if (names.isEmpty()) return
+        names.chunked(900).forEach { chunk ->
+            journalDao.markTagsExplicit(chunk, updatedAt)
+        }
+    }
+
+    private suspend fun deleteTagTombstonesLocked(names: List<String>) {
+        if (names.isEmpty()) return
+        names.chunked(900).forEach { chunk ->
+            journalDao.deleteTagTombstones(chunk)
+        }
+    }
+
+    override suspend fun getVisibleTagsSync(): List<Tag> =
+        journalDao.getVisibleTagsSync().map { it.asDomain() }
+
+    override suspend fun getAllTagImageFileNames(): Set<String> =
+        journalDao.getAllTagImageFileNamesSync().toSet()
+
+    override suspend fun getAllTagTombstones(): List<DeletedTagTombstone> =
+        journalDao.getAllTagTombstones()
+
+    override suspend fun deleteTagTombstone(name: String) {
+        journalDao.deleteTagTombstone(name)
+    }
+
+    override suspend fun deleteTagTombstones(names: List<String>) {
+        if (names.isEmpty()) return
+        transactionRunner {
+            deleteTagTombstonesLocked(names)
+        }
+    }
+
+    override suspend fun deleteTagFromSync(name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        transactionRunner {
+            val timestamp = System.currentTimeMillis()
+            val affectedJournals = journalDao.getAllJournalsByTagNameSync(trimmed)
+            journalDao.deleteTagCrossRefs(trimmed)
+            journalDao.deleteTag(trimmed)
+            val updatedEntities = affectedJournals.mapNotNull { entity ->
+                val updatedTags = entity.tags.filter { it != trimmed }
+                if (updatedTags != entity.tags) entity.copy(tags = updatedTags, updatedAt = timestamp) else null
+            }
+            if (updatedEntities.isNotEmpty()) {
+                journalDao.updateJournals(updatedEntities)
+            }
+        }
+    }
+
     override suspend fun renameTag(oldName: String, newName: String) {
         val trimmedOld = oldName.trim()
         val trimmedNew = newName.trim()
@@ -213,11 +361,38 @@ class JournalRepositoryImpl(
         transactionRunner {
             val timestamp = System.currentTimeMillis()
             val affectedJournals = journalDao.getAllJournalsByTagNameSync(trimmedOld)
+            val oldEntity = journalDao.getTagByNameSync(trimmedOld)
+            val targetEntity = journalDao.getTagByNameSync(trimmedNew)
 
-            journalDao.insertTag(TagEntity(name = trimmedNew))
+            val targetCategory = TagCategory.fromTag(trimmedNew)
+            val mergedEntity = if (targetEntity != null) {
+                targetEntity.copy(
+                    displayName = if (targetCategory == TagCategory.Spaces) null else (targetEntity.displayName ?: oldEntity?.displayName),
+                    icon = targetEntity.icon ?: oldEntity?.icon,
+                    imageFileName = targetEntity.imageFileName ?: oldEntity?.imageFileName,
+                    shape = targetEntity.shape ?: oldEntity?.shape,
+                    isExplicit = targetEntity.isExplicit || (oldEntity?.isExplicit ?: true),
+                    updatedAt = timestamp
+                )
+            } else {
+                TagEntity(
+                    name = trimmedNew,
+                    category = targetCategory.name,
+                    displayName = if (targetCategory == TagCategory.Spaces) null else oldEntity?.displayName,
+                    icon = oldEntity?.icon,
+                    imageFileName = oldEntity?.imageFileName,
+                    shape = oldEntity?.shape,
+                    isExplicit = oldEntity?.isExplicit ?: true,
+                    updatedAt = timestamp
+                )
+            }
+
+            journalDao.upsertTag(mergedEntity)
             journalDao.copyTagCrossRefs(trimmedOld, trimmedNew)
             journalDao.deleteTagCrossRefs(trimmedOld)
             journalDao.deleteTag(trimmedOld)
+            journalDao.insertTagTombstone(DeletedTagTombstone(trimmedOld, timestamp))
+            journalDao.deleteTagTombstone(trimmedNew)
 
             val updatedEntities = affectedJournals.mapNotNull { entity ->
                 val updatedTags = entity.tags.map { if (it == trimmedOld) trimmedNew else it }.distinct()
@@ -244,6 +419,7 @@ class JournalRepositoryImpl(
 
             journalDao.deleteTagCrossRefs(trimmed)
             journalDao.deleteTag(trimmed)
+            journalDao.insertTagTombstone(DeletedTagTombstone(trimmed, timestamp))
 
             val updatedEntities = affectedJournals.mapNotNull { entity ->
                 val updatedTags = entity.tags.filter { it != trimmed }
@@ -340,6 +516,22 @@ class JournalRepositoryImpl(
 
     override suspend fun hasTombstones(): Boolean {
         return journalDao.hasTombstones()
+    }
+
+    override fun observeMaxExplicitTagUpdatedAt(): Flow<Long> {
+        return journalDao.observeMaxExplicitTagUpdatedAt()
+    }
+
+    override suspend fun getMaxExplicitTagUpdatedAt(): Long {
+        return journalDao.getMaxExplicitTagUpdatedAt()
+    }
+
+    override fun observeHasTagTombstones(): Flow<Boolean> {
+        return journalDao.observeHasTagTombstones()
+    }
+
+    override suspend fun hasTagTombstones(): Boolean {
+        return journalDao.hasTagTombstones()
     }
 
     override fun getLockedJournals(): Flow<List<Journal>> {
