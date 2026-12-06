@@ -18,7 +18,9 @@ data class BackupSummary(
     val totalMedia: Int = 0,
     val totalAudios: Int = 0,
     val totalSongs: Int = 0,
-    val hasSettings: Boolean = false
+    val hasSettings: Boolean = false,
+    val totalTags: Int = 0,
+    val totalTagMedia: Int = 0
 )
 
 data class PreBackupCounts(
@@ -27,6 +29,8 @@ data class PreBackupCounts(
     val totalAudios: Int = 0,
     val totalSongs: Int = 0,
     val hasSettings: Boolean = true,
-    val hasMapKeys: Boolean = false
+    val hasMapKeys: Boolean = false,
+    val totalTags: Int = 0,
+    val totalTagMedia: Int = 0
 )
 

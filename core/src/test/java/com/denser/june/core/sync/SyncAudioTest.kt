@@ -32,7 +32,7 @@ class SyncAudioTest : BaseSyncTest() {
 
         assertTrue(result.isSuccess)
         assertTrue(harness.cloud.allAudioKeys().contains("audio_note_1.m4a"))
-        assertEquals(5, harness.cloud.manifest?.schemaVersion)
+        assertEquals(SyncManifest.CURRENT_SCHEMA_VERSION, harness.cloud.manifest?.schemaVersion)
         assertEquals(1, harness.cloud.manifest?.totalAudio)
         assertNotNull(harness.cloud.manifest?.audioMetadata?.get("audio_note_1.m4a"))
     }

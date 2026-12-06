@@ -1,11 +1,8 @@
 package com.denser.june.core.sync.fakes
 
 import com.denser.june.core.domain.model.Journal
-import com.denser.june.core.domain.sync.CloudProvider
-import com.denser.june.core.domain.sync.RemoteFileMeta
-import com.denser.june.core.domain.sync.SyncManifest
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
+import com.denser.june.core.domain.sync.*
+import kotlinx.coroutines.flow.*
 import java.io.File
 
 /**
@@ -242,5 +239,48 @@ class FakeCloudProvider(override val name: String = "FakeCloud") : CloudProvider
     override suspend fun listAudios(): Result<List<String>> {
         listAudiosCallCount++
         return Result.success(_audios.keys.toList())
+    }
+
+    var remoteTagsPayload: TagsSyncPayload? = null
+    var failNextTagsUpload = false
+    var failNextTagsDownload = false
+    private val _tagMedia = mutableMapOf<String, ByteArray>()
+    val remoteTagMedia get() = _tagMedia
+
+    override suspend fun uploadTagsMetadata(payload: TagsSyncPayload): Result<Unit> {
+        if (failNextTagsUpload) {
+            failNextTagsUpload = false
+            return Result.failure(Exception("Tags metadata upload failed"))
+        }
+        remoteTagsPayload = payload
+        return Result.success(Unit)
+    }
+
+    override suspend fun downloadTagsMetadata(): Result<TagsSyncPayload?> {
+        if (failNextTagsDownload) {
+            failNextTagsDownload = false
+            return Result.failure(Exception("Tags metadata download failed"))
+        }
+        return Result.success(remoteTagsPayload)
+    }
+
+    override suspend fun uploadTagMedia(file: File): Result<String> {
+        _tagMedia[file.name] = file.readBytes()
+        return Result.success(file.name)
+    }
+
+    override suspend fun downloadTagMedia(filename: String, targetFile: File): Result<File> {
+        val bytes = _tagMedia[filename] ?: return Result.failure(Exception("Tag media not found"))
+        targetFile.parentFile?.mkdirs()
+        targetFile.writeBytes(bytes)
+        return Result.success(targetFile)
+    }
+
+    override suspend fun listTagMedia(): Result<List<String>> =
+        Result.success(_tagMedia.keys.toList())
+
+    override suspend fun deleteTagMedia(filename: String): Result<Unit> {
+        _tagMedia.remove(filename)
+        return Result.success(Unit)
     }
 }

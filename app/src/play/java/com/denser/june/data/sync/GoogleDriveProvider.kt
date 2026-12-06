@@ -5,9 +5,7 @@ package com.denser.june.data.sync
 import android.content.Context
 import com.denser.june.core.domain.model.Journal
 import com.denser.june.core.domain.preferences.SyncPreferences
-import com.denser.june.core.domain.sync.CloudProvider
-import com.denser.june.core.domain.sync.RemoteFileMeta
-import com.denser.june.core.domain.sync.SyncManifest
+import com.denser.june.core.domain.sync.*
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
@@ -62,6 +60,8 @@ class GoogleDriveProvider(
     private var mediaFolderId: String? = null
     private var songsFolderId: String? = null
     private var audiosFolderId: String? = null
+    private var tagsFolderId: String? = null
+    private var tagImagesFolderId: String? = null
     private val folderMutex = Mutex()
     private val journalFolderCache = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val folderValidityCache = java.util.concurrent.ConcurrentHashMap<String, Long>()
@@ -157,6 +157,8 @@ class GoogleDriveProvider(
             mediaFolderId = null
             songsFolderId = null
             audiosFolderId = null
+            tagsFolderId = null
+            tagImagesFolderId = null
             journalFolderCache.clear()
             folderValidityCache.clear()
             folderFilesCache.clear()
@@ -194,6 +196,8 @@ class GoogleDriveProvider(
             mediaFolderId = null
             songsFolderId = null
             audiosFolderId = null
+            tagsFolderId = null
+            tagImagesFolderId = null
             journalFolderCache.clear()
             folderValidityCache.clear()
             folderFilesCache.clear()
@@ -204,6 +208,8 @@ class GoogleDriveProvider(
             syncPrefs.setGoogleDriveMediaFolderId(null)
             syncPrefs.setGoogleDriveSongsFolderId(null)
             syncPrefs.setGoogleDriveAudiosFolderId(null)
+            syncPrefs.setGoogleDriveTagsFolderId(null)
+            syncPrefs.setGoogleDriveTagImagesFolderId(null)
             getOrCreateSyncFolderLocked().map { Unit }
         }
     }
@@ -284,18 +290,21 @@ class GoogleDriveProvider(
         if (normalizedName == "media" && mediaFolderId != null && !isFolderTrashed(mediaFolderId!!)) return@withContext Result.success(mediaFolderId!!)
         if (normalizedName == "songs" && songsFolderId != null && !isFolderTrashed(songsFolderId!!)) return@withContext Result.success(songsFolderId!!)
         if (normalizedName == "audios" && audiosFolderId != null && !isFolderTrashed(audiosFolderId!!)) return@withContext Result.success(audiosFolderId!!)
+        if (normalizedName == "tags" && tagsFolderId != null && !isFolderTrashed(tagsFolderId!!)) return@withContext Result.success(tagsFolderId!!)
 
         folderMutex.withLock {
             if (normalizedName == "journals" && journalsFolderId != null && !isFolderTrashed(journalsFolderId!!)) return@withLock Result.success(journalsFolderId!!)
             if (normalizedName == "media" && mediaFolderId != null && !isFolderTrashed(mediaFolderId!!)) return@withLock Result.success(mediaFolderId!!)
             if (normalizedName == "songs" && songsFolderId != null && !isFolderTrashed(songsFolderId!!)) return@withLock Result.success(songsFolderId!!)
             if (normalizedName == "audios" && audiosFolderId != null && !isFolderTrashed(audiosFolderId!!)) return@withLock Result.success(audiosFolderId!!)
+            if (normalizedName == "tags" && tagsFolderId != null && !isFolderTrashed(tagsFolderId!!)) return@withLock Result.success(tagsFolderId!!)
 
             val cachedId = when (normalizedName) {
                 "journals" -> syncPrefs.getGoogleDriveJournalsFolderId().first()
                 "media" -> syncPrefs.getGoogleDriveMediaFolderId().first()
                 "songs" -> syncPrefs.getGoogleDriveSongsFolderId().first()
                 "audios" -> syncPrefs.getGoogleDriveAudiosFolderId().first()
+                "tags" -> syncPrefs.getGoogleDriveTagsFolderId().first()
                 else -> null
             }
             if (cachedId != null && !isFolderTrashed(cachedId)) {
@@ -304,6 +313,7 @@ class GoogleDriveProvider(
                     "media" -> mediaFolderId = cachedId
                     "songs" -> songsFolderId = cachedId
                     "audios" -> audiosFolderId = cachedId
+                    "tags" -> tagsFolderId = cachedId
                 }
                 return@withLock Result.success(cachedId)
             }
@@ -353,6 +363,10 @@ class GoogleDriveProvider(
                             audiosFolderId = folderId
                             syncPrefs.setGoogleDriveAudiosFolderId(folderId)
                         }
+                        "tags" -> {
+                            tagsFolderId = folderId
+                            syncPrefs.setGoogleDriveTagsFolderId(folderId)
+                        }
                     }
                     return@withLock Result.success(folderId)
                 }
@@ -380,6 +394,10 @@ class GoogleDriveProvider(
                     "audios" -> {
                         audiosFolderId = createdId
                         syncPrefs.setGoogleDriveAudiosFolderId(createdId)
+                    }
+                    "tags" -> {
+                        tagsFolderId = createdId
+                        syncPrefs.setGoogleDriveTagsFolderId(createdId)
                     }
                 }
                 Result.success(createdId)
@@ -589,7 +607,7 @@ class GoogleDriveProvider(
             val jsonStr = String(bytes, Charsets.UTF_8)
             val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; coerceInputValues = true }
             json.decodeFromString<SyncManifest>(jsonStr)
-        }.recover { exception ->
+        }.recoverCatching { exception ->
             if (exception.message?.contains("File not found") == true) {
                 null
             } else {
@@ -797,6 +815,106 @@ class GoogleDriveProvider(
         }.onFailure {
             AppLogger.e(AppLogger.Category.SYNC, "GoogleDriveProvider", "Failed to delete journal $cloudId", it)
         }
+    }
+
+    private suspend fun getOrCreateTagImagesFolder(): Result<String> = withContext(Dispatchers.IO) {
+        if (tagImagesFolderId != null && !isFolderTrashed(tagImagesFolderId!!)) {
+            return@withContext Result.success(tagImagesFolderId!!)
+        }
+        val parentTagsId = getOrCreateSubfolder("tags").getOrElse { return@withContext Result.failure(it) }
+        folderMutex.withLock {
+            if (tagImagesFolderId != null && !isFolderTrashed(tagImagesFolderId!!)) {
+                return@withLock Result.success(tagImagesFolderId!!)
+            }
+            val cachedId = syncPrefs.getGoogleDriveTagImagesFolderId().first()
+            if (cachedId != null && !isFolderTrashed(cachedId)) {
+                tagImagesFolderId = cachedId
+                return@withLock Result.success(cachedId)
+            }
+            val service = getDriveService() ?: return@withLock Result.failure(Exception("Not authenticated"))
+            try {
+                val result = service.files().list()
+                    .setQ("mimeType = 'application/vnd.google-apps.folder' and '$parentTagsId' in parents and name = 'images' and trashed = false")
+                    .setFields("files(id)")
+                    .execute()
+                val existingId = result.files?.firstOrNull()?.id
+                if (existingId != null) {
+                    tagImagesFolderId = existingId
+                    syncPrefs.setGoogleDriveTagImagesFolderId(existingId)
+                    return@withLock Result.success(existingId)
+                }
+                val metadata = DriveFile().apply {
+                    name = "images"
+                    mimeType = "application/vnd.google-apps.folder"
+                    parents = listOf(parentTagsId)
+                }
+                val createdId = service.files().create(metadata).setFields("id").execute().id
+                    ?: throw Exception("Folder creation returned empty ID for tags/images")
+                tagImagesFolderId = createdId
+                syncPrefs.setGoogleDriveTagImagesFolderId(createdId)
+                Result.success(createdId)
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+    }
+
+    override suspend fun uploadTagsMetadata(payload: TagsSyncPayload): Result<Unit> {
+        val rootId = getOrCreateSyncFolder().getOrElse { return Result.failure(it) }
+        return uploadFile("tags.json", "application/json", payload.serialize().toByteArray(Charsets.UTF_8), rootId).map { Unit }
+    }
+
+    override suspend fun downloadTagsMetadata(): Result<TagsSyncPayload?> = withContext(Dispatchers.IO) {
+        val rootId = getOrCreateSyncFolder().getOrElse { return@withContext Result.failure(it) }
+        downloadFileContent("tags.json", rootId).map { bytes ->
+            String(bytes, Charsets.UTF_8).deserializeTagsPayload()
+        }.recoverCatching { exception ->
+            if (exception.message?.contains("File not found") == true) null else throw exception
+        }
+    }
+
+    override suspend fun uploadTagMedia(file: File): Result<String> {
+        val folderId = getOrCreateTagImagesFolder().getOrElse { return Result.failure(it) }
+        return uploadFile(file.name, "image/jpeg", file, folderId)
+    }
+
+    override suspend fun downloadTagMedia(filename: String, targetFile: File): Result<File> = withContext(Dispatchers.IO) {
+        val folderId = getOrCreateTagImagesFolder().getOrElse { return@withContext Result.failure(it) }
+        downloadFileTo(filename, folderId, targetFile)
+    }
+
+    override suspend fun listTagMedia(): Result<List<String>> = withContext(Dispatchers.IO) {
+        val service = getDriveService() ?: return@withContext Result.failure(Exception("Not authenticated"))
+        val folderId = getOrCreateTagImagesFolder().getOrElse { return@withContext Result.failure(it) }
+        try {
+            val list = mutableListOf<String>()
+            val cache = folderFilesCache.getOrPut(folderId) { java.util.concurrent.ConcurrentHashMap() }
+            var pageToken: String? = null
+            do {
+                val result = service.files().list()
+                    .setQ("'$folderId' in parents and mimeType != 'application/vnd.google-apps.folder' and trashed = false")
+                    .setFields("nextPageToken, files(id, name)")
+                    .setPageSize(1000)
+                    .setPageToken(pageToken)
+                    .execute()
+                result.files?.forEach { file ->
+                    if (file.name != null) {
+                        if (file.id != null) cache[file.name] = file.id
+                        list.add(file.name)
+                    }
+                }
+                pageToken = result.nextPageToken
+            } while (pageToken != null)
+            indexedFolders.add(folderId)
+            Result.success(list)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun deleteTagMedia(filename: String): Result<Unit> {
+        val folderId = getOrCreateTagImagesFolder().getOrElse { return Result.failure(it) }
+        return deleteFileByName(filename, folderId)
     }
 }
 

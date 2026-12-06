@@ -11,8 +11,10 @@ import com.denser.june.core.domain.backup.RestoreException
 import com.denser.june.core.domain.backup.RestoreRepo
 import com.denser.june.core.domain.backup.SettingsBackupRepo
 import com.denser.june.core.domain.logging.AppLogger
-import com.denser.june.core.domain.model.Journal
+import com.denser.june.core.domain.model.*
 import com.denser.june.core.domain.repository.JournalRepository
+import com.denser.june.core.domain.sync.*
+import com.denser.june.core.media.storage.TagMediaStorage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
@@ -20,6 +22,7 @@ import kotlinx.serialization.json.Json
 import com.denser.june.core.domain.sync.SyncGate
 import java.io.File
 import java.io.FileOutputStream
+import java.io.InputStream
 import java.util.zip.ZipInputStream
 
 class RestoreImpl(
@@ -30,30 +33,65 @@ class RestoreImpl(
     private val syncGate: SyncGate = SyncGate()
 ) : RestoreRepo {
 
-    companion object {
-        private const val TAG = "RestoreImpl"
-        private const val MEDIA_FOLDER = "media"
+    private val delegate by lazy {
+        BackupRestorer(
+            journalRepo = journalRepo,
+            songLibraryDao = songLibraryDao,
+            settingsBackupRepo = settingsBackupRepo,
+            filesDir = context.filesDir,
+            syncGate = syncGate,
+            openInputStream = { path ->
+                val directFile = File(path)
+                if (directFile.exists() && directFile.isFile) {
+                    directFile.inputStream()
+                } else {
+                    context.contentResolver.openInputStream(path.toUri())
+                }
+            }
+        )
     }
 
     override suspend fun restoreData(
         path: String,
         onProgress: ((BackupOperationStatus.InProgress) -> Unit)?
+    ): Result<BackupSummary> = delegate.restoreData(path, onProgress)
+}
+
+internal class BackupRestorer(
+    private val journalRepo: JournalRepository,
+    private val songLibraryDao: SongLibraryDao,
+    private val settingsBackupRepo: SettingsBackupRepo,
+    private val filesDir: File,
+    private val syncGate: SyncGate = SyncGate(),
+    private val openInputStream: (String) -> InputStream?
+) {
+
+    companion object {
+        private const val TAG = "RestoreImpl"
+        private const val MEDIA_FOLDER = "media"
+    }
+
+    suspend fun restoreData(
+        path: String,
+        onProgress: ((BackupOperationStatus.InProgress) -> Unit)? = null
     ): Result<BackupSummary> =
         withContext(Dispatchers.IO) {
             syncGate.holdWhile {
                 try {
-                val mediaDir = File(context.filesDir, MEDIA_FOLDER).apply { if (!exists()) mkdirs() }
-                val audioDir = File(context.filesDir, "audios").apply { if (!exists()) mkdirs() }
-                val songLibraryDir = File(context.filesDir, "songs/library").apply { if (!exists()) mkdirs() }
-                val songArtDir = File(context.filesDir, "songs/art").apply { if (!exists()) mkdirs() }
+                val mediaDir = File(filesDir, MEDIA_FOLDER).apply { if (!exists()) mkdirs() }
+                val audioDir = File(filesDir, "audios").apply { if (!exists()) mkdirs() }
+                val songLibraryDir = File(filesDir, "songs/library").apply { if (!exists()) mkdirs() }
+                val songArtDir = File(filesDir, "songs/art").apply { if (!exists()) mkdirs() }
+                val tagImagesDir = TagMediaStorage.getTagImagesDir(filesDir)
                 val journalsList = mutableListOf<Journal>()
+                var restoredTagsPayload: TagsSyncPayload? = null
                 var settingsJson: String? = null
                 var isLegacy = false
                 var isMarkdown = false
 
                 AppLogger.d(AppLogger.Category.BACKUP, TAG, "Starting restore from provided backup path")
 
-                context.contentResolver.openInputStream(path.toUri())?.use { inputStream ->
+                openInputStream(path)?.use { inputStream ->
                     ZipInputStream(inputStream).use { zis ->
                         var entry = zis.nextEntry
                         while (entry != null) {
@@ -74,8 +112,9 @@ class RestoreImpl(
                 var extractedMediaCount = 0
                 var extractedAudioCount = 0
                 var extractedSongCount = 0
+                var extractedTagMediaCount = 0
 
-                context.contentResolver.openInputStream(path.toUri())?.use { inputStream ->
+                openInputStream(path)?.use { inputStream ->
                     ZipInputStream(inputStream).use { zis ->
                         var entry = zis.nextEntry
                         while (entry != null) {
@@ -129,6 +168,21 @@ class RestoreImpl(
                                     if (entryName == "settings.json" || entryName == "settings/settings.json") {
                                         settingsJson = String(zis.readBytes(), Charsets.UTF_8)
                                         AppLogger.d(AppLogger.Category.BACKUP, TAG, "Detected settings.json in backup archive")
+                                    } else if (entryName == "tags.json") {
+                                        val jsonString = String(zis.readBytes(), Charsets.UTF_8)
+                                        restoredTagsPayload = jsonString.deserializeTagsPayload()
+                                    } else if (entryName.startsWith("tags/images/") && !entry.isDirectory) {
+                                        val fileName = File(entryName).name
+                                        if (fileName.isNotBlank()) {
+                                            val targetFile = File(tagImagesDir, fileName)
+                                            FileOutputStream(targetFile).use { fos ->
+                                                zis.copyTo(fos)
+                                            }
+                                            if (targetFile.exists() && targetFile.length() > 0L) {
+                                                TagMediaStorage.markTagImagePresent(fileName)
+                                            }
+                                            extractedTagMediaCount++
+                                        }
                                     } else if (entryName.startsWith("journals/") && entryName.endsWith(".json")) {
                                         val jsonString = String(zis.readBytes(), Charsets.UTF_8)
                                         val json = Json { ignoreUnknownKeys = true }
@@ -183,10 +237,17 @@ class RestoreImpl(
                     }
                 }
 
-                if (journalsList.isEmpty() && !settingsRestored) {
-                    AppLogger.e(AppLogger.Category.BACKUP, TAG, "No journals or settings found in backup file to restore")
+                if (journalsList.isEmpty() && !settingsRestored && restoredTagsPayload == null) {
+                    AppLogger.e(AppLogger.Category.BACKUP, TAG, "No journals, tags, or settings found in backup file to restore")
                     return@holdWhile Result.failure(RestoreException.InvalidFile)
                 }
+
+                val preExistingTagsByName = restoredTagsPayload?.let { payload ->
+                    val names = (payload.tags.map { it.name } + payload.deletedTags.map { it.name }).distinct()
+                    names.mapNotNull { name ->
+                        journalRepo.getTagByName(name)?.let { name to it }
+                    }.toMap()
+                } ?: emptyMap()
 
                 val totalJournals = journalsList.size
                 if (totalJournals > 0) {
@@ -243,12 +304,48 @@ class RestoreImpl(
                     }
                 }
 
+                restoredTagsPayload?.let { payload ->
+                    val tombstoneMap = payload.deletedTags.associate { it.name to it.deletedAt }
+                    val tagsToUpsert = mutableListOf<Tag>()
+
+                    payload.tags.forEach { record ->
+                        val incoming = record.toDomain()
+                        val preExisting = preExistingTagsByName[incoming.name]
+                        val tombstoneDeletedAt = tombstoneMap[incoming.name]
+                        val latestEdit = maxOf(preExisting?.updatedAt ?: 0L, incoming.updatedAt)
+
+                        if (tombstoneDeletedAt != null && tombstoneDeletedAt > latestEdit) {
+                            if (preExisting != null || journalRepo.getTagByName(incoming.name) != null) {
+                                journalRepo.deleteTagFromSync(incoming.name)
+                            }
+                        } else if (preExisting == null || incoming.updatedAt >= preExisting.updatedAt) {
+                            tagsToUpsert.add(incoming)
+                        }
+                    }
+
+                    payload.deletedTags.forEach { tombstone ->
+                        if (payload.tags.none { it.name == tombstone.name }) {
+                            val preExisting = preExistingTagsByName[tombstone.name]
+                            val currentLocal = preExisting ?: journalRepo.getTagByName(tombstone.name)
+                            if (currentLocal != null && tombstone.deletedAt > (preExisting?.updatedAt ?: 0L)) {
+                                journalRepo.deleteTagFromSync(tombstone.name)
+                            }
+                        }
+                    }
+
+                    if (tagsToUpsert.isNotEmpty()) {
+                        journalRepo.upsertTagsFromSync(tagsToUpsert)
+                    }
+                }
+
                 val summary = BackupSummary(
                     totalJournals = journalsList.size,
                     totalMedia = extractedMediaCount,
                     totalAudios = extractedAudioCount,
                     totalSongs = extractedSongCount,
-                    hasSettings = settingsRestored
+                    hasSettings = settingsRestored,
+                    totalTags = restoredTagsPayload?.tags?.size ?: 0,
+                    totalTagMedia = extractedTagMediaCount
                 )
 
                 AppLogger.d(AppLogger.Category.BACKUP, TAG, "Restore completed successfully. Summary: $summary")
