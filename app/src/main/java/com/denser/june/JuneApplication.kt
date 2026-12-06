@@ -58,6 +58,7 @@ class JuneApplication : Application(), ImageLoaderFactory {
                     allJournals.mapNotNull { it.songDetails?.localThumbnailPath } +
                     librarySongs.mapNotNull { it.localThumbnailPath }
                 MediaStorageManager.cleanOrphanedFiles(applicationContext, activePaths)
+                MediaStorageManager.cleanStaleCacheFiles(applicationContext, activePaths)
                 val activeAudioPaths = allJournals.flatMap { journal -> journal.audios.map { it.path } }.filter { it.isNotBlank() }
                 AudioStorageManager.cleanOrphanedAudioFiles(applicationContext, activeAudioPaths)
                 songRepo.cleanupUnreferencedSongMedia(allJournals)

@@ -32,15 +32,8 @@ import com.denser.june.core.domain.model.enums.LockType
 import com.denser.june.core.domain.model.enums.FontType
 import java.time.DayOfWeek
 import com.materialkolor.PaletteStyle
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
 import com.denser.june.core.domain.billing.BillingHandler
 
 class SettingsVM(
@@ -298,6 +291,7 @@ class SettingsVM(
                     it.copy(appImportState = AsyncOp.Idle)
                 }
                 SettingsAction.ResetBackup -> {
+                    cleanupPendingExportFiles()
                     backupCoordinator.resetBackupStatus()
                     backupCoordinator.resetRestoreStatus()
                     _localState.update {
@@ -435,6 +429,25 @@ class SettingsVM(
                         autoBackupManager.performAutoBackup(ignoreEnabledCheck = true)
                     }
                 }
+            }
+        }
+    }
+
+    override fun onCleared() {
+        cleanupPendingExportFiles()
+        super.onCleared()
+    }
+
+    private fun cleanupPendingExportFiles() {
+        val currentState = _localState.value
+        val files = listOfNotNull(
+            (currentState.exportState as? AsyncOp.Success)?.data,
+            (currentState.exportMarkdownState as? AsyncOp.Success)?.data
+        )
+        if (files.isEmpty()) return
+        CoroutineScope(Dispatchers.IO).launch {
+            files.forEach { file ->
+                if (file.exists()) file.delete()
             }
         }
     }
