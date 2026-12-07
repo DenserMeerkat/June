@@ -140,6 +140,12 @@ class EditorVM(
             }
         }
 
+        viewModelScope.launch {
+            journalRepo.observeTagMetadata().collect { tags ->
+                _state.update { it.copy(availableTags = tags) }
+            }
+        }
+
         if (journalId != null) {
             loadJournal(journalId)
         }
@@ -239,6 +245,40 @@ class EditorVM(
                 searchTagsJob = viewModelScope.launch {
                     journalRepo.getTagSuggestions(action.query).collect { suggestions ->
                         _state.update { it.copy(tagSuggestions = suggestions) }
+                    }
+                }
+            }
+            is EditorAction.SaveTagCustomization -> {
+                viewModelScope.launch {
+                    val existing = action.existingTag
+                    if (existing != null) {
+                        if (existing.name != action.canonicalName) {
+                            journalRepo.renameTag(existing.name, action.canonicalName)
+                            val updatedLocal = _state.value.tags.map {
+                                if (it == existing.name) action.canonicalName else it
+                            }.distinct()
+                            if (updatedLocal != _state.value.tags) {
+                                updateState { it.copy(tags = updatedLocal) }
+                            }
+                        }
+                        journalRepo.updateTagCustomization(
+                            name = action.canonicalName,
+                            displayName = action.displayName,
+                            icon = action.icon,
+                            imageFileName = action.imageFileName,
+                            shape = action.shape
+                        )
+                    } else {
+                        journalRepo.upsertTag(
+                            Tag(
+                                name = action.canonicalName,
+                                category = action.category,
+                                displayName = action.displayName,
+                                icon = action.icon,
+                                imageFileName = action.imageFileName,
+                                shape = action.shape
+                            )
+                        )
                     }
                 }
             }

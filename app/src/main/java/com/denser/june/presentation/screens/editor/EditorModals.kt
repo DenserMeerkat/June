@@ -22,7 +22,8 @@ import com.denser.june.presentation.components.journal.*
 import com.denser.june.presentation.navigation.*
 import com.denser.june.presentation.plus.*
 import com.denser.june.presentation.screens.editor.components.dialogs.*
-import com.denser.june.presentation.screens.editor.components.emoji.JournalEmojiPickerSheet
+import com.denser.june.presentation.screens.editor.components.tags.JournalTagsSheet
+import com.denser.june.presentation.components.pickers.emoji.EmojiPickerSheet
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import org.koin.compose.koinInject
@@ -291,7 +292,7 @@ fun EditorModals(
     }
 
     if (dialogState.showEmojiPicker) {
-        JournalEmojiPickerSheet(
+        EmojiPickerSheet(
             initialEmoji = editorState.emoji,
             onEmojiSelected = { emoji ->
                 onAction(EditorAction.ChangeEmoji(emoji))
@@ -302,11 +303,23 @@ fun EditorModals(
     }
 
     if (dialogState.showTagsDialog) {
-        JournalTagsDialog(
+        JournalTagsSheet(
             tags = editorState.tags,
-            suggestions = editorState.tagSuggestions,
+            availableTags = editorState.availableTags,
             onSaveTags = { newTags -> onAction(EditorAction.UpdateTags(newTags)) },
-            onSearchTags = { onAction(EditorAction.SearchTags(it)) },
+            onSaveTagCustomization = { existing, canonical, cat, display, icon, image, shape ->
+                onAction(
+                    EditorAction.SaveTagCustomization(
+                        existingTag = existing,
+                        canonicalName = canonical,
+                        category = cat,
+                        displayName = display,
+                        icon = icon,
+                        imageFileName = image,
+                        shape = shape
+                    )
+                )
+            },
             onDismiss = { dialogState.showTagsDialog = false }
         )
     }
