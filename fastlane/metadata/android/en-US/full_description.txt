@@ -4,7 +4,7 @@ Features:
 
 * Multimedia Capsules: Attach photos, videos, and precise locations to entries.
 * Voice Audio Recordings: Record audio notes with a live waveform visualizer and inline playback cards.
-* Tagging Groups: Categorize entries using Spaces, People, and Topics tag groups.
+* Tagging Groups: Categorize entries using Spaces, People, and Topics with customizable shapes, icons, images, and quick selection.
 * Soundtrack Support: Paste links from major streaming platforms to fetch cover art and details.
 * Mood Tracking: Tag entries with emojis to log your emotional journey.
 * Rich Text Editor: Style text with bold, italics, underline, highlight, and tag autocompletion.

@@ -1,0 +1,6 @@
+- Customizable tags with shapes, icons, images, and display names.
+- Redesigned tag browsing and quicker tag selection in the editor.
+- Yearly calendar view in the timeline.
+- Adaptive split-pane layouts for tablets and large screens.
+- Added and updated translations.
+- Feed performance improvements and bug fixes.

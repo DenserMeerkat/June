@@ -58,7 +58,7 @@
 
 - **Multimedia Capsules:** Attach photos, videos, and precise locations, complete with full-screen media viewer, EXIF inspection, and built-in compression.
 - **Voice Audio Recordings:** Record voice memos with a live waveform visualizer and inline playback cards in entries.
-- **Smart Organization:** Categorize entries using three distinct tag groups: Spaces, People (`@`), and Topics (`#`).
+- **Smart Organization:** Categorize entries using Spaces, People (`@`), and Topics (`#`) with customizable shapes, icons, images, and a dedicated tag directory.
 - **Soundtracks & Song Library:** Attach streaming music links or import local audio files with built-in waveform scrubbing and trimming.
 - **Variable Typography:** Fine-tune bundled variable fonts (Google Sans Flex, Roboto Flex, Recursive, Shantell Sans) with real-time sliders for weight, optical size, and slant.
 - **Per-Journal Styling:** Customize individual entry cards with bespoke fonts and extract dynamic color palettes directly from attached photos.
