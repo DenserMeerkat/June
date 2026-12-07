@@ -145,8 +145,12 @@ fun calculateSplitPartitionGeometry(
     )
 }
 
-fun shouldUseSideBySideOverlay(width: Dp, height: Dp): Boolean =
-    width >= UiUtils.BREAKPOINT_EXPANDED && width > height
+fun shouldUseSideBySideOverlay(
+    width: Dp,
+    height: Dp,
+    minWidth: Dp = UiUtils.BREAKPOINT_EXPANDED,
+    isSplitLayoutActive: Boolean = false
+): Boolean = !isSplitLayoutActive && width >= minWidth && width > height
 
 @Composable
 fun Modifier.consumePaneEdgeInsets(side: WindowInsetsSides): Modifier {

@@ -1,5 +1,7 @@
 package com.denser.june.presentation.components
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -192,5 +194,43 @@ fun JuneMoreOptionsButton(
                 modifier = Modifier.size(20.dp)
             )
         }
+    }
+}
+
+@Composable
+fun JuneTopBarConfirmButton(
+    @DrawableRes iconRes: Int,
+    @StringRes labelRes: Int,
+    isPrimary: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val content: @Composable RowScope.() -> Unit = {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(stringResource(labelRes))
+    }
+
+    if (isPrimary) {
+        Button(
+            onClick = onClick,
+            enabled = enabled,
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+            modifier = modifier.padding(end = 8.dp),
+            content = content
+        )
+    } else {
+        OutlinedButton(
+            onClick = onClick,
+            enabled = enabled,
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+            modifier = modifier.padding(end = 8.dp),
+            content = content
+        )
     }
 }

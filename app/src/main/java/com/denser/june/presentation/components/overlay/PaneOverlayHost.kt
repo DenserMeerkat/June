@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -32,12 +33,15 @@ class PaneOverlayController {
 
     internal class OverlayEntry(
         val id: Any,
-        var compositionLocals: CompositionLocalContext,
+        compositionLocals: CompositionLocalContext,
         val visibleState: MutableTransitionState<Boolean>,
         var dismissOnBackPress: Boolean,
         var onDismissed: () -> Unit,
-        var content: @Composable (isVisible: Boolean, onRequestDismiss: () -> Unit) -> Unit
-    )
+        content: @Composable (isVisible: Boolean, onRequestDismiss: () -> Unit) -> Unit
+    ) {
+        var compositionLocals by mutableStateOf(compositionLocals)
+        var content by mutableStateOf(content)
+    }
 
     internal fun upsert(
         id: Any,

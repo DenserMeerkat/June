@@ -3,10 +3,8 @@ package com.denser.june.presentation.components.color
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.colorResource
@@ -16,8 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.denser.june.core.R
 import com.denser.june.core.domain.model.JournalTheme
 import com.denser.june.core.domain.model.enums.ThemeMode
-import com.denser.june.presentation.components.JuneFloatingAction
-import com.denser.june.presentation.components.JuneFloatingActionBar
+import com.denser.june.presentation.components.JuneTabbedPanel
 import com.denser.june.presentation.theme.LocalAppTheme
 import com.denser.june.core.media.color.ExtractedMediaColor
 import com.denser.june.core.media.color.ExtractedMediaTheme
@@ -52,7 +49,6 @@ fun ThemePanel(
     }
 
     val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val floatingBarBottomInset = 76.dp + navBottomPadding
     val totalHeight = contentHeight + 16.dp + navBottomPadding
 
     val appTheme = LocalAppTheme.current
@@ -158,7 +154,7 @@ fun ThemePanel(
         )
     }
 
-    LaunchedEffect(journalTheme) {
+    LaunchedEffect(journalTheme, appDefaultSeedColor) {
         if (journalTheme == null) {
             activeColorSource = ColorSource.App
             selectedSeedColor = appDefaultSeedColor
@@ -213,38 +209,90 @@ fun ThemePanel(
         }
     }
 
-    Box(
+    JuneTabbedPanel(
+        tabs = ColorTab.entries,
+        selectedTab = currentTab,
+        onTabSelect = handleTabSelect,
+        tabEnabled = { tab ->
+            when (tab) {
+                ColorTab.COLOR -> true
+                ColorTab.PALETTE -> isPaletteActive
+            }
+        },
+        tabLabel = { tab ->
+            when (tab) {
+                ColorTab.COLOR -> "Color"
+                ColorTab.PALETTE -> "Palette"
+            }
+        },
+        tabIcon = { tab, _ ->
+            val iconRes = when (tab) {
+                ColorTab.COLOR -> R.drawable.colors_24px
+                ColorTab.PALETTE -> R.drawable.palette_24px
+            }
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+        },
+        floatingBarBottomPadding = 8.dp,
+        floatingBarBaseClearance = 76.dp,
         modifier = modifier
             .fillMaxWidth()
             .height(totalHeight)
-    ) {
-        val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            shape = sheetShape,
-            color = MaterialTheme.colorScheme.surfaceContainerLowest
+    ) { tab, bottomClearance ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = 16.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = 16.dp)
-            ) {
-                when (currentTab) {
-                    ColorTab.COLOR -> {
-                        ColorTabContent(
-                            isCustomActive = isCustomActive,
-                            activeColorSource = activeColorSource,
-                            availableMediaSources = availableMediaSources,
-                            effectiveSeedColor = effectiveSeedColor,
-                            currentPaletteStyle = currentPaletteStyle,
-                            extractedMediaColors = extractedMediaColors,
-                            activeJournalTheme = journalTheme,
-                            extractedMediaThemes = extractedMediaThemes,
-                            isDark = isDarkTheme,
-                            isAmoled = appTheme.withAmoled,
-                            onToggleCustom = { enabled ->
-                                if (enabled) {
-                                    activeColorSource = ColorSource.Custom
+            when (tab) {
+                ColorTab.COLOR -> {
+                    ColorTabContent(
+                        isCustomActive = isCustomActive,
+                        activeColorSource = activeColorSource,
+                        availableMediaSources = availableMediaSources,
+                        effectiveSeedColor = effectiveSeedColor,
+                        currentPaletteStyle = currentPaletteStyle,
+                        extractedMediaColors = extractedMediaColors,
+                        activeJournalTheme = journalTheme,
+                        extractedMediaThemes = extractedMediaThemes,
+                        isDark = isDarkTheme,
+                        isAmoled = appTheme.withAmoled,
+                        onToggleCustom = { enabled ->
+                            if (enabled) {
+                                activeColorSource = ColorSource.Custom
+                                selectedSeedColor = appDefaultSeedColor
+                                onThemeChange(
+                                    JournalTheme(
+                                        primaryColor = appDefaultSeedColor,
+                                        style = lastSelectedStyle.name
+                                    )
+                                )
+                            } else {
+                                activeColorSource = ColorSource.App
+                                selectedSeedColor = appDefaultSeedColor
+                                onThemeChange(null)
+                            }
+                        },
+                        onSourceSelect = { source ->
+                            activeColorSource = source
+                            when (source) {
+                                ColorSource.App -> {
+                                    selectedSeedColor = appDefaultSeedColor
+                                    onThemeChange(null)
+                                }
+                                is ColorSource.Media -> {
+                                    selectedSeedColor = source.seedColor
+                                    onThemeChange(
+                                        JournalTheme(
+                                            primaryColor = source.seedColor,
+                                            style = lastSelectedStyle.name
+                                        )
+                                    )
+                                }
+                                ColorSource.Custom -> {
                                     selectedSeedColor = appDefaultSeedColor
                                     onThemeChange(
                                         JournalTheme(
@@ -252,139 +300,68 @@ fun ThemePanel(
                                             style = lastSelectedStyle.name
                                         )
                                     )
-                                } else {
-                                    activeColorSource = ColorSource.App
-                                    selectedSeedColor = appDefaultSeedColor
-                                    onThemeChange(null)
                                 }
-                            },
-                            onSourceSelect = { source ->
-                                activeColorSource = source
-                                when (source) {
-                                    ColorSource.App -> {
-                                        selectedSeedColor = appDefaultSeedColor
-                                        onThemeChange(null)
-                                    }
-                                    is ColorSource.Media -> {
-                                        selectedSeedColor = source.seedColor
-                                        onThemeChange(
-                                            JournalTheme(
-                                                primaryColor = source.seedColor,
-                                                style = lastSelectedStyle.name
-                                            )
-                                        )
-                                    }
-                                    ColorSource.Custom -> {
-                                        selectedSeedColor = appDefaultSeedColor
-                                        onThemeChange(
-                                            JournalTheme(
-                                                primaryColor = appDefaultSeedColor,
-                                                style = lastSelectedStyle.name
-                                            )
-                                        )
-                                    }
-                                }
-                            },
-                            onThemeChange = onThemeChange,
-                            bottomPadding = floatingBarBottomInset,
-                            modifier = Modifier.fillMaxSize(),
-                            toggleTitle = toggleTitle,
-                            toggleChecked = toggleChecked ?: isCustomActive,
-                            onToggleChange = onToggleChange
-                        )
-                    }
-                    ColorTab.PALETTE -> {
-                        PaletteTabContent(
-                            activeColorSource = activeColorSource,
-                            effectiveSeedColor = effectiveSeedColor,
-                            isDark = isDarkTheme,
-                            isAmoled = appTheme.withAmoled,
-                            currentStyle = currentPaletteStyle,
-                            appDefaultStyle = appTheme.style,
-                            activeJournalTheme = journalTheme,
-                            extractedMediaThemes = extractedMediaThemes,
-                            onMediaThemeSelect = { mediaTheme ->
-                                val matchedMedia = availableMediaSources.firstOrNull { media ->
-                                    extractedMediaThemes.any { mt ->
-                                        (mt.mediaUri == media.mediaUri || mt.sourceLabel == media.sourceLabel) &&
-                                        mt.theme == mediaTheme
-                                    }
-                                }
-                                if (matchedMedia != null) {
-                                    val isDifferentMedia = activeColorSource is ColorSource.Media && (
-                                        (activeColorSource as ColorSource.Media).mediaUri != matchedMedia.mediaUri ||
-                                        (activeColorSource as ColorSource.Media).sourceLabel != matchedMedia.sourceLabel
-                                    )
-                                    if (activeColorSource !is ColorSource.Media || isDifferentMedia) {
-                                        selectedSeedColor = matchedMedia.seedColor
-                                    }
-                                    activeColorSource = matchedMedia
-                                }
-                                onThemeChange(mediaTheme)
-                            },
-                            onStyleSelect = { style ->
-                                lastSelectedStyle = style
-                                val seed = selectedSeedColor
-                                val isDefaultAppSeed = seed == appDefaultSeedColor
-                                val isDefaultAppStyle = style == appTheme.style
-                                if (activeColorSource is ColorSource.App && isDefaultAppStyle && isDefaultAppSeed) {
-                                    onThemeChange(null)
-                                } else {
-                                    val updated = JournalTheme(
-                                        primaryColor = seed,
-                                        style = style.name,
-                                        secondaryColor = null,
-                                        tertiaryColor = null,
-                                        neutralColor = null
-                                    )
-                                    onThemeChange(updated)
-                                }
-                            },
-                            bottomPadding = floatingBarBottomInset,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
+                            }
+                        },
+                        onThemeChange = onThemeChange,
+                        bottomPadding = bottomClearance,
+                        modifier = Modifier.fillMaxSize(),
+                        toggleTitle = toggleTitle,
+                        toggleChecked = toggleChecked ?: isCustomActive,
+                        onToggleChange = onToggleChange
+                    )
                 }
-            }
-        }
-
-        JuneFloatingActionBar(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = 8.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        ) {
-            ColorTab.entries.forEach { tab ->
-                val isSelected = currentTab == tab
-                val isTabEnabled = when (tab) {
-                    ColorTab.COLOR -> true
-                    ColorTab.PALETTE -> isPaletteActive
+                ColorTab.PALETTE -> {
+                    PaletteTabContent(
+                        activeColorSource = activeColorSource,
+                        effectiveSeedColor = effectiveSeedColor,
+                        isDark = isDarkTheme,
+                        isAmoled = appTheme.withAmoled,
+                        currentStyle = currentPaletteStyle,
+                        appDefaultStyle = appTheme.style,
+                        activeJournalTheme = journalTheme,
+                        extractedMediaThemes = extractedMediaThemes,
+                        onMediaThemeSelect = { mediaTheme ->
+                            val matchedMedia = availableMediaSources.firstOrNull { media ->
+                                extractedMediaThemes.any { mt ->
+                                    (mt.mediaUri == media.mediaUri || mt.sourceLabel == media.sourceLabel) &&
+                                    mt.theme == mediaTheme
+                                }
+                            }
+                            if (matchedMedia != null) {
+                                val isDifferentMedia = activeColorSource is ColorSource.Media && (
+                                    (activeColorSource as ColorSource.Media).mediaUri != matchedMedia.mediaUri ||
+                                    (activeColorSource as ColorSource.Media).sourceLabel != matchedMedia.sourceLabel
+                                )
+                                if (activeColorSource !is ColorSource.Media || isDifferentMedia) {
+                                    selectedSeedColor = matchedMedia.seedColor
+                                }
+                                activeColorSource = matchedMedia
+                            }
+                            onThemeChange(mediaTheme)
+                        },
+                        onStyleSelect = { style ->
+                            lastSelectedStyle = style
+                            val seed = selectedSeedColor
+                            val isDefaultAppSeed = seed == appDefaultSeedColor
+                            val isDefaultAppStyle = style == appTheme.style
+                            if (activeColorSource is ColorSource.App && isDefaultAppStyle && isDefaultAppSeed) {
+                                onThemeChange(null)
+                            } else {
+                                val updated = JournalTheme(
+                                    primaryColor = seed,
+                                    style = style.name,
+                                    secondaryColor = null,
+                                    tertiaryColor = null,
+                                    neutralColor = null
+                                )
+                                onThemeChange(updated)
+                            }
+                        },
+                        bottomPadding = bottomClearance,
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
-                val label = when (tab) {
-                    ColorTab.COLOR -> "Color"
-                    ColorTab.PALETTE -> "Palette"
-                }
-                val iconRes = when (tab) {
-                    ColorTab.COLOR -> R.drawable.colors_24px
-                    ColorTab.PALETTE -> R.drawable.palette_24px
-                }
-
-                JuneFloatingAction(
-                    selected = isSelected,
-                    enabled = isTabEnabled,
-                    onClick = { if (isTabEnabled) handleTabSelect(tab) },
-                    label = label,
-                    icon = if (isSelected) {
-                        {
-                            Icon(
-                                painter = painterResource(iconRes),
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    } else null
-                )
             }
         }
     }

@@ -1,38 +1,26 @@
 package com.denser.june.presentation.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.KeyboardActionHandler
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.TextObfuscationMode
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedSecureTextField
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextFieldColors
-import androidx.compose.runtime.Composable
+import androidx.compose.foundation.text.*
+import androidx.compose.foundation.text.input.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.*
+import com.denser.june.core.R
 
 @Composable
 private fun JuneInputContainer(
@@ -112,44 +100,116 @@ private fun createLeadingIcon(
 }
 
 @Composable
+fun JuneClearIconButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    buttonSize: Dp = 24.dp,
+    iconSize: Dp = 16.dp
+) {
+    Box(
+        modifier = modifier
+            .size(buttonSize)
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.close_24px),
+            contentDescription = stringResource(R.string.action_clear),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(iconSize)
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun JuneTextField(
     value: String,
     onValueChange: (String) -> Unit,
-    label: String,
+    label: String = "",
     modifier: Modifier = Modifier,
     leadingIcon: Int? = null,
+    prefix: @Composable (() -> Unit)? = null,
     placeholder: String = "",
     placeholderStyle: TextStyle = MaterialTheme.typography.bodyLarge,
+    textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
     enabled: Boolean = true,
+    isError: Boolean = false,
     errorText: String? = null,
+    supportingText: @Composable (() -> Unit)? = null,
     keyboardType: KeyboardType = KeyboardType.Text,
+    imeAction: ImeAction = ImeAction.Done,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     shape: Shape = RoundedCornerShape(12.dp),
     interactionSource: MutableInteractionSource? = null,
     colors: TextFieldColors = defaultJuneTextFieldColors(),
+    contentPadding: PaddingValues? = null,
+    minHeight: Dp? = null,
     trailingIcon: @Composable (() -> Unit)? = null
 ) {
+    val hasError = isError || errorText != null
+    val effectiveInteractionSource = interactionSource ?: remember { MutableInteractionSource() }
+    val textColor = when {
+        !enabled -> colors.disabledTextColor
+        hasError -> colors.errorTextColor
+        else -> colors.unfocusedTextColor
+    }
+    val cursorColor = if (hasError) colors.errorCursorColor else colors.cursorColor
+
     JuneInputContainer(
         modifier = modifier,
         label = label,
         errorText = errorText
     ) {
-        OutlinedTextField(
+        BasicTextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (minHeight != null) Modifier.height(minHeight)
+                    else Modifier.defaultMinSize(
+                        minWidth = OutlinedTextFieldDefaults.MinWidth,
+                        minHeight = OutlinedTextFieldDefaults.MinHeight
+                    )
+                ),
             enabled = enabled,
-            isError = errorText != null,
-            interactionSource = interactionSource,
-            placeholder = createPlaceholder(placeholder, placeholderStyle),
-            leadingIcon = createLeadingIcon(leadingIcon, errorText != null),
-            trailingIcon = trailingIcon,
             singleLine = true,
-            textStyle = MaterialTheme.typography.bodyLarge,
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+            textStyle = textStyle.merge(TextStyle(color = textColor)),
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+            keyboardActions = keyboardActions,
             visualTransformation = visualTransformation,
-            shape = shape,
-            colors = colors
+            interactionSource = effectiveInteractionSource,
+            cursorBrush = SolidColor(cursorColor),
+            decorationBox = { innerTextField ->
+                OutlinedTextFieldDefaults.DecorationBox(
+                    value = value,
+                    innerTextField = innerTextField,
+                    enabled = enabled,
+                    singleLine = true,
+                    visualTransformation = visualTransformation,
+                    interactionSource = effectiveInteractionSource,
+                    isError = hasError,
+                    placeholder = createPlaceholder(placeholder, placeholderStyle),
+                    leadingIcon = createLeadingIcon(leadingIcon, hasError),
+                    prefix = prefix,
+                    trailingIcon = trailingIcon,
+                    supportingText = supportingText,
+                    colors = colors,
+                    contentPadding = contentPadding ?: OutlinedTextFieldDefaults.contentPadding(),
+                    container = {
+                        OutlinedTextFieldDefaults.Container(
+                            enabled = enabled,
+                            isError = hasError,
+                            interactionSource = effectiveInteractionSource,
+                            colors = colors,
+                            shape = shape
+                        )
+                    }
+                )
+            }
         )
     }
 }

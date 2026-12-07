@@ -110,7 +110,7 @@ fun JuneDateTimePicker(
                 .safeHorizontalInsetsPadding()
                 .navigationBarsPadding()
                 .imePadding(),
-            contentAlignment = Alignment.Center
+            contentAlignment = Alignment.TopCenter
         ) {
         Column(
             modifier = Modifier

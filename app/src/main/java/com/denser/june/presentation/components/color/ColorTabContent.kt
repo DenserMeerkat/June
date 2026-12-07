@@ -22,13 +22,11 @@ import androidx.core.graphics.ColorUtils
 import coil.compose.AsyncImage
 import com.denser.june.core.R
 import com.denser.june.core.domain.model.JournalTheme
-import com.denser.june.presentation.components.JuneConnectedItem
 import com.denser.june.presentation.components.JuneSliderTile
 import com.denser.june.core.media.color.ExtractedMediaColor
 import com.denser.june.core.media.color.ExtractedMediaTheme
-import com.denser.june.presentation.components.plus.PlusLeadingIconContainer
+import com.denser.june.presentation.components.plus.PlusFeatureSwitchTile
 import com.denser.june.presentation.plus.LocalIsPlus
-import com.denser.june.presentation.utils.UiUtils
 import com.materialkolor.PaletteStyle
 import com.materialkolor.rememberDynamicColorScheme
 import kotlinx.coroutines.delay
@@ -113,40 +111,17 @@ fun ColorTabContent(
     ) {
         val isPlus = LocalIsPlus.current
         val showProLeading = toggleTitle == null && !isPlus
-        JuneConnectedItem(
+        PlusFeatureSwitchTile(
             title = toggleTitle ?: if (isCustomActive) {
                 stringResource(R.string.custom_theme)
             } else {
                 stringResource(R.string.default_theme)
             },
-            shape = CircleShape,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            contentPadding = PaddingValues(
-                start = if (showProLeading) 16.dp else 24.dp,
-                end = 16.dp,
-                top = 6.dp,
-                bottom = 6.dp
-            ),
-            modifier = Modifier.padding(horizontal = 20.dp),
-            leadingContent = if (showProLeading) {
-                {
-                    PlusLeadingIconContainer {
-                        Icon(
-                            painter = painterResource(UiUtils.PLUS_ICON_RES),
-                            contentDescription = null,
-                            tint = UiUtils.plusContentColor,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-            } else null,
-            onClick = { effectiveOnToggle(!effectiveToggleChecked) },
-            trailingContent = {
-                Switch(
-                    checked = effectiveToggleChecked,
-                    onCheckedChange = { effectiveOnToggle(it) }
-                )
-            }
+            checked = effectiveToggleChecked,
+            onCheckedChange = effectiveOnToggle,
+            showPlusLeading = showProLeading,
+            defaultStartPadding = 24.dp,
+            modifier = Modifier.padding(horizontal = 20.dp)
         )
 
         val controlsAlpha = if (isCustomActive) 1f else 0.38f

@@ -27,6 +27,7 @@ import coil.compose.AsyncImage
 import com.denser.june.core.R
 import com.denser.june.core.domain.model.JournalTheme
 import com.denser.june.core.media.color.ExtractedMediaTheme
+import com.denser.june.presentation.components.AdaptiveRowGrid
 import com.materialkolor.PaletteStyle
 import com.materialkolor.rememberDynamicColorScheme
 
@@ -124,62 +125,50 @@ fun PaletteTabContent(
                         }
                     }
 
-                    val themePairs = remember(themesForSource) { themesForSource.chunked(2) }
+                    AdaptiveRowGrid(
+                        items = themesForSource,
+                        key = { "${it.sourceLabel}_${it.variantLabel}_${it.theme.primaryColor}" },
+                        columnsForWidth = { 2 },
+                        horizontalSpacing = 4.dp,
+                        verticalSpacing = 4.dp
+                    ) { mediaThemeItem, itemModifier ->
+                        val mediaTheme = mediaThemeItem.theme
+                        val scheme = rememberDynamicColorScheme(
+                            primary = Color(mediaTheme.primaryColor),
+                            secondary = mediaTheme.secondaryColor?.let { Color(it) },
+                            tertiary = mediaTheme.tertiaryColor?.let { Color(it) },
+                            neutral = mediaTheme.neutralColor?.let { Color(it) },
+                            style = PaletteStyle.Content,
+                            isDark = isDark,
+                            isAmoled = isAmoled
+                        )
 
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        themePairs.forEach { pair ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                            pair.forEach { mediaThemeItem ->
-                                val mediaTheme = mediaThemeItem.theme
-                                val scheme = rememberDynamicColorScheme(
-                                    primary = Color(mediaTheme.primaryColor),
-                                    secondary = mediaTheme.secondaryColor?.let { Color(it) },
-                                    tertiary = mediaTheme.tertiaryColor?.let { Color(it) },
-                                    neutral = mediaTheme.neutralColor?.let { Color(it) },
-                                    style = PaletteStyle.Content,
-                                    isDark = isDark,
-                                    isAmoled = isAmoled
-                                )
+                        val isSelected = isThemeMatching(activeJournalTheme, mediaTheme)
 
-                                val isSelected = isThemeMatching(activeJournalTheme, mediaTheme)
+                        val paletteColors = listOf(
+                            scheme.primary,
+                            scheme.primaryContainer,
+                            scheme.secondary,
+                            scheme.secondaryContainer,
+                            scheme.tertiary,
+                            scheme.tertiaryContainer,
+                            scheme.surfaceContainerHighest
+                        )
 
-                                val paletteColors = listOf(
-                                    scheme.primary,
-                                    scheme.primaryContainer,
-                                    scheme.secondary,
-                                    scheme.secondaryContainer,
-                                    scheme.tertiary,
-                                    scheme.tertiaryContainer,
-                                    scheme.surfaceContainerHighest
-                                )
-
-                                val label = if (mediaThemeItem.variantLabel.isNotBlank()) {
-                                    mediaThemeItem.variantLabel
-                                } else {
-                                    mediaThemeItem.sourceLabel
-                                }
-
-                                PaletteCard(
-                                    name = label,
-                                    colors = paletteColors,
-                                    isSelected = isSelected,
-                                    onClick = { onMediaThemeSelect(mediaTheme) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-
-                            if (pair.size == 1) {
-                                Spacer(modifier = Modifier.weight(1f))
-                            }
+                        val label = if (mediaThemeItem.variantLabel.isNotBlank()) {
+                            mediaThemeItem.variantLabel
+                        } else {
+                            mediaThemeItem.sourceLabel
                         }
+
+                        PaletteCard(
+                            name = label,
+                            colors = paletteColors,
+                            isSelected = isSelected,
+                            onClick = { onMediaThemeSelect(mediaTheme) },
+                            modifier = itemModifier
+                        )
                     }
-                }
             }
         }
         }
@@ -227,55 +216,43 @@ private fun NormalPalettesSection(
                 .padding(bottom = 2.dp)
         )
 
-        val stylePairs = remember { PaletteStyle.entries.chunked(2) }
+        AdaptiveRowGrid(
+            items = PaletteStyle.entries,
+            key = { it.name },
+            columnsForWidth = { 2 },
+            horizontalSpacing = 4.dp,
+            verticalSpacing = 4.dp
+        ) { style, itemModifier ->
+            val effectiveSeed = if (style == PaletteStyle.Monochrome) Color.Gray else Color(seedColor)
+            val scheme = rememberDynamicColorScheme(
+                seedColor = effectiveSeed,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                style = style
+            )
 
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            stylePairs.forEach { pair ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    pair.forEach { style ->
-                        val effectiveSeed = if (style == PaletteStyle.Monochrome) Color.Gray else Color(seedColor)
-                        val scheme = rememberDynamicColorScheme(
-                            seedColor = effectiveSeed,
-                            isDark = isDark,
-                            isAmoled = isAmoled,
-                            style = style
-                        )
+            val selected = isSelected(style)
+            val paletteColors = listOf(
+                scheme.primary,
+                scheme.primaryContainer,
+                scheme.secondary,
+                scheme.secondaryContainer,
+                scheme.tertiary,
+                scheme.tertiaryContainer,
+                scheme.surfaceContainerHighest
+            )
 
-                        val selected = isSelected(style)
-                        val paletteColors = listOf(
-                            scheme.primary,
-                            scheme.primaryContainer,
-                            scheme.secondary,
-                            scheme.secondaryContainer,
-                            scheme.tertiary,
-                            scheme.tertiaryContainer,
-                            scheme.surfaceContainerHighest
-                        )
-
-                        val displayName = remember(style) {
-                            style.name.replace(Regex("(?<=[a-z])(?=[A-Z])"), " ")
-                        }
-
-                        PaletteCard(
-                            name = displayName,
-                            colors = paletteColors,
-                            isSelected = selected,
-                            onClick = { onStyleSelect(style) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    if (pair.size == 1) {
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
-                }
+            val displayName = remember(style) {
+                style.name.replace(Regex("(?<=[a-z])(?=[A-Z])"), " ")
             }
+
+            PaletteCard(
+                name = displayName,
+                colors = paletteColors,
+                isSelected = selected,
+                onClick = { onStyleSelect(style) },
+                modifier = itemModifier
+            )
         }
     }
 }
