@@ -1,46 +1,40 @@
-package com.denser.june.presentation.screens.editor.components.emoji
+package com.denser.june.presentation.components.pickers.emoji
 
-import androidx.compose.animation.*
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.lazy.grid.*
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.denser.june.core.R
 import com.denser.june.core.domain.preferences.EmojiPreferences
 import com.denser.june.presentation.components.JuneFloatingAction
 import com.denser.june.presentation.components.JuneFloatingActionBar
-import com.denser.june.presentation.components.overlay.JuneBottomSheet
+import com.denser.june.presentation.components.overlay.*
+import com.denser.june.presentation.components.pickers.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 private val SearchBarSquircle = RoundedCornerShape(14.dp)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun JournalEmojiPickerSheet(
+fun EmojiPickerSheet(
     initialEmoji: String? = null,
     onEmojiSelected: (String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
-    val focusManager = LocalFocusManager.current
     val emojiPreferences = koinInject<EmojiPreferences>()
 
     var stagedEmoji by rememberSaveable(initialEmoji) { mutableStateOf(initialEmoji) }
@@ -59,6 +53,14 @@ fun JournalEmojiPickerSheet(
         }
     }
 
+    LaunchedEffect(emojiAssets) {
+        val loaded = emojiAssets ?: return@LaunchedEffect
+        delay(120L)
+        withContext(Dispatchers.Default) {
+            loaded.searchCorpus
+        }
+    }
+
     val recentEmojis = remember {
         mutableStateListOf<String>().apply {
             addAll(emojiPreferences.getRecentEmojis())
@@ -66,17 +68,7 @@ fun JournalEmojiPickerSheet(
     }
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    var debouncedQuery by rememberSaveable { mutableStateOf("") }
-
-    LaunchedEffect(searchQuery) {
-        val trimmed = searchQuery.trim()
-        if (trimmed.isEmpty()) {
-            debouncedQuery = ""
-        } else {
-            delay(250L)
-            debouncedQuery = trimmed
-        }
-    }
+    val debouncedQuery = rememberDebouncedQuery(searchQuery, delayMillis = 250L)
 
     val recentDisplayEntries = remember(recentEmojis, emojiAssets) {
         val assets = emojiAssets ?: return@remember emptyList()
@@ -113,7 +105,13 @@ fun JournalEmojiPickerSheet(
     }
 
     var selectedCategoryKey by rememberSaveable { mutableStateOf(EmojiCategory.SMILEYS_AND_EMOTIONS.key) }
-    val categoryRowState = rememberLazyListState()
+    val categoryScrollState = rememberScrollState()
+
+    LaunchedEffect(recentDisplayEntries.isEmpty(), selectedCategoryKey) {
+        if (selectedCategoryKey == EmojiCategory.RECENT.key && recentDisplayEntries.isEmpty()) {
+            selectedCategoryKey = EmojiCategory.SMILEYS_AND_EMOTIONS.key
+        }
+    }
 
     val currentEntries = remember(selectedCategoryKey, emojiAssets, recentDisplayEntries) {
         if (selectedCategoryKey == EmojiCategory.RECENT.key) {
@@ -125,17 +123,22 @@ fun JournalEmojiPickerSheet(
         }
     }
 
-    val searchResults = remember(emojiAssets, debouncedQuery) {
-        val assets = emojiAssets ?: return@remember emptyList()
-        if (debouncedQuery.isEmpty()) {
+    val searchResults by produceState<List<EmojiDisplayEntry>>(
+        initialValue = emptyList(),
+        emojiAssets,
+        debouncedQuery,
+    ) {
+        val assets = emojiAssets
+        value = if (assets == null || debouncedQuery.isEmpty()) {
             emptyList()
         } else {
-            val ranked = searchAndRankEmojis(
-                emojis = assets.emojis,
-                selectedCategoryKey = "",
-                rawQuery = debouncedQuery,
-            )
-            collapseEmojiSkinToneVariants(ranked, assets.skinToneIndex)
+            withContext(Dispatchers.Default) {
+                val ranked = searchEmojiCorpus(
+                    corpus = assets.searchCorpus,
+                    rawQuery = debouncedQuery,
+                )
+                collapseEmojiSkinToneVariants(ranked, assets.skinToneIndex)
+            }
         }
     }
 
@@ -153,16 +156,7 @@ fun JournalEmojiPickerSheet(
                 modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Box(
-                    modifier = Modifier
-                        .padding(top = 16.dp, bottom = 12.dp)
-                        .width(36.dp)
-                        .height(4.dp)
-                        .background(
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                            shape = CircleShape,
-                        )
-                )
+                JuneDragHandle()
 
                 Row(
                     modifier = Modifier
@@ -195,95 +189,38 @@ fun JournalEmojiPickerSheet(
                         }
                     }
 
-                    Surface(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp),
-                        shape = SearchBarSquircle,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.search_24px),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            BasicTextField(
-                                value = searchQuery,
-                                onValueChange = { searchQuery = it },
-                                textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                ),
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                decorationBox = { innerTextField ->
-                                    Box(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        contentAlignment = Alignment.CenterStart,
-                                    ) {
-                                        if (searchQuery.isEmpty()) {
-                                            Text(
-                                                text = stringResource(R.string.search_emojis),
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                            )
-                                        }
-                                        innerTextField()
-                                    }
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(
-                                    onClick = { searchQuery = "" },
-                                    modifier = Modifier.size(32.dp),
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.close_24px),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    PickerSearchBar(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        placeholder = stringResource(R.string.search_emojis),
+                        modifier = Modifier.weight(1f),
+                        height = 48.dp
+                    )
                 }
 
-                AnimatedVisibility(
-                    visible = debouncedQuery.isEmpty(),
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically(),
-                ) {
-                    CategoryIconBar(
+                if (debouncedQuery.isEmpty()) {
+                    PickerCategoryBar(
                         categories = visibleCategories,
                         selectedCategoryKey = selectedCategoryKey,
+                        categoryKey = { it.key },
+                        iconRes = { category, isSelected ->
+                            if (isSelected) category.iconFilledRes else category.iconRes
+                        },
+                        label = { stringResource(it.labelRes) },
                         onCategoryClick = { category ->
                             selectedCategoryKey = category.key
                         },
-                        rowState = categoryRowState,
+                        scrollState = categoryScrollState,
+                        buttonWidth = 44.dp
                     )
                 }
 
                 if (emojiAssets == null) {
-                    Box(
+                    PickerLoadingBox(
                         modifier = Modifier
-                            .fillMaxWidth()
                             .weight(1f)
-                            .padding(horizontal = 10.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        ContainedLoadingIndicator()
-                    }
+                            .padding(horizontal = 10.dp)
+                    )
                 } else if (debouncedQuery.isNotEmpty()) {
                     EmojiGridView(
                         entries = searchResults,
@@ -294,29 +231,7 @@ fun JournalEmojiPickerSheet(
                         keyPrefix = "search",
                         modifier = Modifier.weight(1f),
                         emptyContent = {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(32.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.search_24px),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                        modifier = Modifier.size(40.dp),
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.no_emojis_found),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
+                            PickerEmptyState(message = stringResource(R.string.no_emojis_found))
                         },
                     )
                 } else {
@@ -377,67 +292,6 @@ fun JournalEmojiPickerSheet(
                     },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
-                )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun CategoryIconBar(
-    categories: List<EmojiCategory>,
-    selectedCategoryKey: String,
-    onCategoryClick: (EmojiCategory) -> Unit,
-    rowState: LazyListState,
-    modifier: Modifier = Modifier,
-) {
-    LaunchedEffect(selectedCategoryKey) {
-        val index = categories.indexOfFirst { it.key == selectedCategoryKey }
-        if (index >= 0) {
-            val isVisible = rowState.layoutInfo.visibleItemsInfo.any { it.index == index }
-            if (!isVisible) {
-                rowState.animateScrollToItem(index)
-            }
-        }
-    }
-
-    LazyRow(
-        state = rowState,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        itemsIndexed(categories, key = { _, category -> category.key }) { index, category ->
-            val isSelected = category.key == selectedCategoryKey
-            val shapes = when (index) {
-                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                categories.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-            }
-
-            ToggleButton(
-                checked = isSelected,
-                onCheckedChange = { onCategoryClick(category) },
-                shapes = shapes,
-                colors = ToggleButtonDefaults.toggleButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    checkedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    checkedContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                ),
-                contentPadding = PaddingValues(0.dp),
-                modifier = Modifier
-                    .height(36.dp)
-                    .width(44.dp),
-            ) {
-                Icon(
-                    painter = painterResource(if (isSelected) category.iconFilledRes else category.iconRes),
-                    contentDescription = stringResource(category.labelRes),
-                    modifier = Modifier.size(20.dp),
                 )
             }
         }

@@ -5,8 +5,7 @@ import android.content.Context
 import android.util.Base64
 import com.denser.june.core.domain.model.Journal
 import com.denser.june.core.domain.preferences.SyncPreferences
-import com.denser.june.core.domain.sync.CloudProvider
-import com.denser.june.core.domain.sync.SyncManifest
+import com.denser.june.core.domain.sync.*
 import com.denser.june.core.domain.logging.AppLogger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -55,6 +54,7 @@ class WebDAVProvider(
 
     @Volatile
     private var cachedAuth: WebDavAuth? = null
+    private val verifiedRemoteFolders = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     private val userAgent: String by lazy {
         val versionName = try {
@@ -153,7 +153,19 @@ class WebDAVProvider(
             val result = createRemoteFolder(audiosFolder, authInfo.auth)
             if (result.isFailure) return result
         }
-        
+
+        val tagsFolder = juneFolder + "tags/"
+        if (!checkRemoteResourceExists(tagsFolder, authInfo.auth)) {
+            val result = createRemoteFolder(tagsFolder, authInfo.auth)
+            if (result.isFailure) return result
+        }
+
+        val tagImagesFolder = tagsFolder + "images/"
+        if (!checkRemoteResourceExists(tagImagesFolder, authInfo.auth)) {
+            val result = createRemoteFolder(tagImagesFolder, authInfo.auth)
+            if (result.isFailure) return result
+        }
+
         return Result.success(Unit)
     }
 
@@ -902,6 +914,181 @@ class WebDAVProvider(
             }
         } catch (e: Exception) {
             AppLogger.e(AppLogger.Category.SYNC, "WebDAVProvider", "Exception deleting audio $filename", e)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun uploadTagsMetadata(payload: TagsSyncPayload): Result<Unit> = withContext(Dispatchers.IO) {
+        val authInfo = getAuth() ?: return@withContext Result.failure(Exception("Missing WebDAV credentials"))
+        val request = Request.Builder()
+            .url("${authInfo.baseUrl.trimEnd('/')}/June/tags.json")
+            .put(payload.serialize().toRequestBody("application/json".toMediaType()))
+            .webDavHeaders(authInfo.auth, depth = null)
+            .build()
+
+        try {
+            client.newCall(request).execute().use { response ->
+                if (response.isSuccessful) Result.success(Unit)
+                else Result.failure(Exception("Tags metadata upload failed: ${response.code}"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun downloadTagsMetadata(): Result<TagsSyncPayload?> = withContext(Dispatchers.IO) {
+        val authInfo = getAuth() ?: return@withContext Result.failure(Exception("Missing WebDAV credentials"))
+        val request = Request.Builder()
+            .url("${authInfo.baseUrl.trimEnd('/')}/June/tags.json")
+            .webDavHeaders(authInfo.auth, depth = null)
+            .get()
+            .build()
+
+        try {
+            client.newCall(request).execute().use { response ->
+                if (response.isSuccessful) {
+                    val body = response.body?.string() ?: return@use Result.success(null)
+                    Result.success(body.deserializeTagsPayload())
+                } else if (response.code == 404) {
+                    Result.success(null)
+                } else {
+                    Result.failure(Exception("Tags metadata download failed: ${response.code}"))
+                }
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun uploadTagMedia(file: File): Result<String> = withContext(Dispatchers.IO) {
+        val authInfo = getAuth() ?: return@withContext Result.failure(Exception("Missing WebDAV credentials"))
+        val tagsFolder = "${authInfo.baseUrl.trimEnd('/')}/June/tags/"
+        val imagesFolder = "${tagsFolder}images/"
+        if (imagesFolder !in verifiedRemoteFolders) {
+            if (tagsFolder !in verifiedRemoteFolders) {
+                if (!checkRemoteResourceExists(tagsFolder, authInfo.auth)) {
+                    createRemoteFolder(tagsFolder, authInfo.auth).onFailure { return@withContext Result.failure(it) }
+                }
+                verifiedRemoteFolders.add(tagsFolder)
+            }
+            if (!checkRemoteResourceExists(imagesFolder, authInfo.auth)) {
+                createRemoteFolder(imagesFolder, authInfo.auth).onFailure { return@withContext Result.failure(it) }
+            }
+            verifiedRemoteFolders.add(imagesFolder)
+        }
+
+        val targetUrl = "$imagesFolder${file.name}"
+        val request = Request.Builder()
+            .url(targetUrl)
+            .put(file.asRequestBody("image/jpeg".toMediaType()))
+            .webDavHeaders(authInfo.auth, depth = null)
+            .build()
+
+        try {
+            client.newCall(request).execute().use { response ->
+                if (response.isSuccessful) {
+                    Result.success(file.name)
+                } else if (response.code == 404 || response.code == 409) {
+                    verifiedRemoteFolders.remove(tagsFolder)
+                    verifiedRemoteFolders.remove(imagesFolder)
+                    if (!checkRemoteResourceExists(tagsFolder, authInfo.auth)) {
+                        createRemoteFolder(tagsFolder, authInfo.auth).onFailure { return@withContext Result.failure(it) }
+                    }
+                    verifiedRemoteFolders.add(tagsFolder)
+                    if (!checkRemoteResourceExists(imagesFolder, authInfo.auth)) {
+                        createRemoteFolder(imagesFolder, authInfo.auth).onFailure { return@withContext Result.failure(it) }
+                    }
+                    verifiedRemoteFolders.add(imagesFolder)
+                    val retryRequest = Request.Builder()
+                        .url(targetUrl)
+                        .put(file.asRequestBody("image/jpeg".toMediaType()))
+                        .webDavHeaders(authInfo.auth, depth = null)
+                        .build()
+                    client.newCall(retryRequest).execute().use { retryResponse ->
+                        if (retryResponse.isSuccessful) Result.success(file.name)
+                        else Result.failure(Exception("Tag image upload failed: ${retryResponse.code}"))
+                    }
+                } else {
+                    Result.failure(Exception("Tag image upload failed: ${response.code}"))
+                }
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun downloadTagMedia(filename: String, targetFile: File): Result<File> = withContext(Dispatchers.IO) {
+        val authInfo = getAuth() ?: return@withContext Result.failure(Exception("Missing WebDAV credentials"))
+        val request = Request.Builder()
+            .url("${authInfo.baseUrl.trimEnd('/')}/June/tags/images/$filename")
+            .webDavHeaders(authInfo.auth, depth = null)
+            .get()
+            .build()
+
+        try {
+            client.newCall(request).execute().use { response ->
+                if (response.isSuccessful) {
+                    response.body?.source()?.let { source ->
+                        targetFile.parentFile?.mkdirs()
+                        targetFile.sink().buffer().use { it.writeAll(source) }
+                        Result.success(targetFile)
+                    } ?: Result.failure(Exception("Empty tag image response body"))
+                } else {
+                    Result.failure(Exception("Tag image download failed: ${response.code}"))
+                }
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun listTagMedia(): Result<List<String>> = withContext(Dispatchers.IO) {
+        val authInfo = getAuth() ?: return@withContext Result.failure(Exception("Missing WebDAV credentials"))
+        val folderPath = "${authInfo.baseUrl.trimEnd('/')}/June/tags/images/"
+        val request = Request.Builder()
+            .url(folderPath)
+            .method("PROPFIND", XML_PROPFIND_BODY.trimIndent().toRequestBody("application/xml; charset=utf-8".toMediaType()))
+            .webDavHeaders(authInfo.auth, depth = "1")
+            .header("Accept", "application/xml")
+            .build()
+
+        return@withContext try {
+            client.newCall(request).execute().use { response ->
+                if (response.isSuccessful) {
+                    val body = response.body?.string() ?: ""
+                    val list = parseWebDavPropfind(body).mapNotNull { (href, _) ->
+                        val decodedHref = try {
+                            java.net.URLDecoder.decode(href, "UTF-8")
+                        } catch (_: Exception) {
+                            href
+                        }
+                        val name = File(decodedHref.trimEnd('/')).name
+                        if (name.isNotBlank() && !name.equals("images", ignoreCase = true) && name.contains(".")) name else null
+                    }.distinct()
+                    Result.success(list)
+                } else {
+                    Result.success(emptyList())
+                }
+            }
+        } catch (_: Exception) {
+            Result.success(emptyList())
+        }
+    }
+
+    override suspend fun deleteTagMedia(filename: String): Result<Unit> = withContext(Dispatchers.IO) {
+        val authInfo = getAuth() ?: return@withContext Result.failure(Exception("Missing WebDAV credentials"))
+        val request = Request.Builder()
+            .url("${authInfo.baseUrl.trimEnd('/')}/June/tags/images/$filename")
+            .delete()
+            .webDavHeaders(authInfo.auth, depth = null)
+            .build()
+
+        try {
+            client.newCall(request).execute().use { response ->
+                if (response.isSuccessful || response.code == 404) Result.success(Unit)
+                else Result.failure(Exception("Delete tag image failed: ${response.code}"))
+            }
+        } catch (e: Exception) {
             Result.failure(e)
         }
     }

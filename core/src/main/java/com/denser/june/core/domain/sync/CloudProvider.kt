@@ -1,6 +1,7 @@
 package com.denser.june.core.domain.sync
 
-import com.denser.june.core.domain.model.Journal
+import com.denser.june.core.domain.model.*
+import com.denser.june.core.domain.model.enums.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -19,6 +20,61 @@ fun String.deserializeJournal(): Journal {
 fun SyncManifest.serialize(): String {
     return sharedJson.encodeToString(SyncManifest.serializer(), this)
 }
+
+fun TagsSyncPayload.serialize(): String {
+    return sharedJson.encodeToString(TagsSyncPayload.serializer(), this)
+}
+
+fun String.deserializeTagsPayload(): TagsSyncPayload {
+    return sharedJson.decodeFromString(TagsSyncPayload.serializer(), this)
+}
+
+@Serializable
+data class TagSyncRecord(
+    val name: String,
+    val category: String = TagCategory.Spaces.name,
+    val displayName: String? = null,
+    val icon: String? = null,
+    val imageFileName: String? = null,
+    val shape: String? = null,
+    val isExplicit: Boolean = true,
+    val updatedAt: Long = 0L
+)
+
+@Serializable
+data class TagTombstoneRecord(
+    val name: String,
+    val deletedAt: Long = 0L
+)
+
+@Serializable
+data class TagsSyncPayload(
+    val schemaVersion: Int = 1,
+    val tags: List<TagSyncRecord> = emptyList(),
+    val deletedTags: List<TagTombstoneRecord> = emptyList()
+)
+
+fun Tag.toSyncRecord(): TagSyncRecord = TagSyncRecord(
+    name = name,
+    category = category.name,
+    displayName = displayName,
+    icon = icon,
+    imageFileName = imageFileName,
+    shape = shape?.name,
+    isExplicit = isExplicit,
+    updatedAt = updatedAt
+)
+
+fun TagSyncRecord.toDomain(): Tag = Tag(
+    name = name,
+    category = TagCategory.fromName(category, name),
+    displayName = displayName,
+    icon = icon,
+    imageFileName = imageFileName,
+    shape = TagShape.fromName(shape),
+    isExplicit = isExplicit,
+    updatedAt = updatedAt
+)
 
 @Serializable
 data class RemoteFileMeta(
@@ -146,6 +202,18 @@ interface CloudProvider {
      */
     suspend fun deleteAudio(filename: String): Result<Unit>
 
+    suspend fun uploadTagsMetadata(payload: TagsSyncPayload): Result<Unit>
+
+    suspend fun downloadTagsMetadata(): Result<TagsSyncPayload?>
+
+    suspend fun uploadTagMedia(file: File): Result<String>
+
+    suspend fun downloadTagMedia(filename: String, targetFile: File): Result<File>
+
+    suspend fun listTagMedia(): Result<List<String>>
+
+    suspend fun deleteTagMedia(filename: String): Result<Unit>
+
     /**
      * Flow of the remote folder URL (e.g., Google Drive folder web link) if supported.
      */
@@ -167,13 +235,16 @@ data class SyncManifest(
     val totalMedia: Int = 0,
     val totalSongMedia: Int = 0,
     val totalAudio: Int = 0,
+    val totalTagMedia: Int = 0,
     val deletedIds: List<String> = emptyList(),
+    val deletedTags: List<String> = emptyList(),
     val journalMetadata: Map<String, JournalSyncMeta> = emptyMap(),
     val mediaMetadata: Map<String, MediaSyncMeta> = emptyMap(),
     val songMediaMetadata: Map<String, MediaSyncMeta> = emptyMap(),
-    val audioMetadata: Map<String, MediaSyncMeta> = emptyMap()
+    val audioMetadata: Map<String, MediaSyncMeta> = emptyMap(),
+    val tagMediaMetadata: Map<String, MediaSyncMeta> = emptyMap()
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 5
+        const val CURRENT_SCHEMA_VERSION = 6
     }
 }

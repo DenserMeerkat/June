@@ -1,9 +1,7 @@
 package com.denser.june.presentation.screens.settings.components.sheets
 
 import android.os.Build
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,6 +17,7 @@ import com.denser.june.presentation.components.color.ThemePanel
 import com.denser.june.presentation.screens.settings.SettingsAction
 import com.denser.june.presentation.screens.settings.SettingsVM
 import com.denser.june.presentation.components.overlay.JuneBottomSheet
+import com.denser.june.presentation.components.overlay.JuneDragHandle
 import com.materialkolor.PaletteStyle
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -49,16 +48,7 @@ fun ThemeCustomizationSheet(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(
-                modifier = Modifier
-                    .padding(top = 16.dp, bottom = 12.dp)
-                    .width(36.dp)
-                    .height(4.dp)
-                    .background(
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                        shape = CircleShape
-                    )
-            )
+            JuneDragHandle()
 
             ThemePanel(
                 journalTheme = currentJournalTheme,

@@ -44,6 +44,7 @@ import kotlin.math.abs
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TimelinePage(
+    isActive: Boolean = true,
     viewModel: TimelineVM = koinViewModel()
 ) {
     val navigator = koinInject<AppNavigator>()
@@ -65,7 +66,7 @@ fun TimelinePage(
     val monthStripState = rememberLazyListState()
     val yearTextCache = rememberYearCalendarTextCache(startOfWeek)
 
-    BackHandler(enabled = isYearView) {
+    BackHandler(enabled = isActive && isYearView) {
         viewModel.closeYearView()
     }
 

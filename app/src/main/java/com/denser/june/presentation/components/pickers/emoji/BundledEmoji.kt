@@ -1,16 +1,23 @@
 // Adapted from https://github.com/bikram-agarwal/Remember/blob/main/app/src/main/java/dev/bikram/remember/ui/edit/IconPicker.kt
 
-package com.denser.june.presentation.screens.editor.components.emoji
+package com.denser.june.presentation.components.pickers.emoji
 
 import android.content.res.Resources
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import com.denser.june.core.R
 import androidx.compose.runtime.Immutable
+import com.denser.june.presentation.utils.SearchCorpus
+import com.denser.june.presentation.utils.SearchDocument
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromStream
+import java.io.BufferedInputStream
 
 @Immutable
 @Serializable
@@ -79,24 +86,34 @@ data class EmojiAssets(
     val skinToneIndex: EmojiSkinToneIndex,
     val entriesByCategory: Map<String, List<EmojiDisplayEntry>>,
     val emojisByValue: Map<String, BundledEmoji>,
-)
+) {
+    val searchDocuments: List<SearchDocument<BundledEmoji>> by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        buildEmojiSearchDocuments(emojis)
+    }
+    val searchCorpus: SearchCorpus<BundledEmoji> by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        SearchCorpus(searchDocuments)
+    }
+}
 
 private val emojiJson = Json { ignoreUnknownKeys = true }
-private val emojiAssetsLock = Any()
+private val emojiAssetsMutex = Mutex()
 
 @Volatile
 private var cachedEmojiAssets: EmojiAssets? = null
 
 fun getCachedEmojiAssets(): EmojiAssets? = cachedEmojiAssets
 
+@OptIn(ExperimentalSerializationApi::class)
 suspend fun loadEmojiAssets(resources: Resources): EmojiAssets {
     cachedEmojiAssets?.let { return it }
-    return withContext(Dispatchers.Default) {
-        synchronized(emojiAssetsLock) {
-            cachedEmojiAssets?.let { return@withContext it }
-            val emojis = resources.openRawResource(com.denser.june.R.raw.emojis).bufferedReader().use { reader ->
-                emojiJson.decodeFromString<List<BundledEmoji>>(reader.readText())
+    return emojiAssetsMutex.withLock {
+        cachedEmojiAssets?.let { return it }
+        val emojis = withContext(Dispatchers.IO) {
+            BufferedInputStream(resources.openRawResource(com.denser.june.R.raw.emojis)).use { stream ->
+                emojiJson.decodeFromStream<List<BundledEmoji>>(stream)
             }
+        }
+        withContext(Dispatchers.Default) {
             val skinToneIndex = buildEmojiSkinToneIndex(emojis)
             val collapsed = collapseEmojiSkinToneVariants(emojis, skinToneIndex)
             val byCategory = collapsed.groupBy { it.emoji.category }
@@ -195,14 +212,19 @@ private fun emojiSkinToneGroupKey(
 }
 
 private fun skinToneBaseName(name: String): String? {
-    val occurrences = emojiSkinToneLabels.sumOf { label ->
-        countNonOverlapping(name, ": $label") + countNonOverlapping(name, ", $label")
+    if (!name.contains("skin tone")) return null
+    var occurrences = 0
+    var matchingLabel: String? = null
+    for (label in emojiSkinToneLabels) {
+        occurrences += countNonOverlapping(name, ": $label") + countNonOverlapping(name, ", $label")
+        if (occurrences > 1) return null
+        if ((name.endsWith(": $label") || name.endsWith(", $label")) &&
+            (matchingLabel == null || label.length > matchingLabel.length)
+        ) {
+            matchingLabel = label
+        }
     }
-    if (occurrences != 1) return null
-    val matchingLabel = emojiSkinToneLabels
-        .filter { label -> name.endsWith(": $label") || name.endsWith(", $label") }
-        .maxByOrNull { it.length }
-        ?: return null
+    if (occurrences != 1 || matchingLabel == null) return null
     return when {
         name.endsWith(": $matchingLabel") -> name.removeSuffix(": $matchingLabel").trim()
         name.endsWith(", $matchingLabel") -> name.removeSuffix(", $matchingLabel").trim()

@@ -220,5 +220,55 @@ object DatabaseMigrations {
             )
         }
     }
+
+    val MIGRATION_7_8 = object : Migration(7, 8) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            AppLogger.d(
+                AppLogger.Category.DATABASE,
+                "DatabaseMigrations",
+                "Running database migration from version 7 to 8..."
+            )
+            db.execSQL("ALTER TABLE `tags` ADD COLUMN `category` TEXT NOT NULL DEFAULT 'Spaces'")
+            db.execSQL("ALTER TABLE `tags` ADD COLUMN `displayName` TEXT DEFAULT NULL")
+            db.execSQL("ALTER TABLE `tags` ADD COLUMN `icon` TEXT DEFAULT NULL")
+            db.execSQL("ALTER TABLE `tags` ADD COLUMN `imageFileName` TEXT DEFAULT NULL")
+            db.execSQL("ALTER TABLE `tags` ADD COLUMN `shape` TEXT DEFAULT NULL")
+            db.execSQL("ALTER TABLE `tags` ADD COLUMN `isExplicit` INTEGER NOT NULL DEFAULT 1")
+            db.execSQL("ALTER TABLE `tags` ADD COLUMN `updatedAt` INTEGER NOT NULL DEFAULT 0")
+
+            db.execSQL("""
+                UPDATE `tags`
+                SET `category` = CASE
+                    WHEN `name` LIKE '@%' THEN 'People'
+                    WHEN `name` LIKE '#%' THEN 'Topics'
+                    ELSE 'Spaces'
+                END
+            """.trimIndent())
+
+            db.execSQL("""
+                UPDATE `tags`
+                SET `isExplicit` = 0
+                WHERE `name` NOT IN (
+                    SELECT DISTINCT ref.tagName
+                    FROM `journal_tag_cross_ref` ref
+                    INNER JOIN `journals` j ON ref.id = j.id
+                    WHERE j.deletedAt IS NULL AND j.isLocked = 0
+                )
+            """.trimIndent())
+
+            db.execSQL("""
+                CREATE TABLE IF NOT EXISTS `deleted_tag_tombstones` (
+                    `name` TEXT NOT NULL,
+                    `deletedAt` INTEGER NOT NULL,
+                    PRIMARY KEY(`name`)
+                )
+            """.trimIndent())
+            AppLogger.d(
+                AppLogger.Category.DATABASE,
+                "DatabaseMigrations",
+                "Successfully completed database migration from version 7 to 8."
+            )
+        }
+    }
 }
 

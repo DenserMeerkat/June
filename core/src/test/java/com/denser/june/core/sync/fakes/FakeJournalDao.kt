@@ -1,19 +1,23 @@
 package com.denser.june.core.sync.fakes
 
-import com.denser.june.core.data.database.journal.DeletedJournalTombstone
-import com.denser.june.core.data.database.journal.JournalDao
-import com.denser.june.core.data.database.journal.JournalEntity
-import com.denser.june.core.data.database.journal.JournalTagCrossRef
-import com.denser.june.core.data.database.journal.TagCount
-import com.denser.june.core.data.database.journal.TagEntity
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
+import com.denser.june.core.data.database.journal.*
+import kotlinx.coroutines.flow.*
 
 class FakeJournalDao : JournalDao {
     val journals = mutableMapOf<String, JournalEntity>()
-    val tags = mutableSetOf<String>()
+    val tagEntities = mutableMapOf<String, TagEntity>()
+    val tags: MutableSet<String> = object : AbstractMutableSet<String>() {
+        override val size: Int get() = tagEntities.size
+        override fun iterator(): MutableIterator<String> = tagEntities.keys.iterator()
+        override fun add(element: String): Boolean {
+            if (tagEntities.containsKey(element)) return false
+            tagEntities[element] = TagEntity(name = element)
+            return true
+        }
+    }
     val crossRefs = mutableSetOf<JournalTagCrossRef>()
     val tombstones = mutableListOf<DeletedJournalTombstone>()
+    val tagTombstones = mutableListOf<DeletedTagTombstone>()
 
     override suspend fun insertJournal(journal: JournalEntity) {
         journals[journal.id] = journal
@@ -92,11 +96,123 @@ class FakeJournalDao : JournalDao {
     }
 
     override suspend fun insertTags(tags: List<TagEntity>) {
-        tags.forEach { this.tags.add(it.name) }
+        tags.forEach { tagEntities.putIfAbsent(it.name, it) }
     }
 
     override suspend fun insertTag(tag: TagEntity) {
-        tags.add(tag.name)
+        tagEntities.putIfAbsent(tag.name, tag)
+    }
+
+    override suspend fun upsertTag(tag: TagEntity) {
+        tagEntities[tag.name] = tag
+    }
+
+    override suspend fun upsertTags(tags: List<TagEntity>) {
+        tags.forEach { tagEntities[it.name] = it }
+    }
+
+    override suspend fun markTagsExplicit(names: List<String>, updatedAt: Long) {
+        names.forEach { name ->
+            tagEntities[name]?.let { existing ->
+                if (!existing.isExplicit) {
+                    tagEntities[name] = existing.copy(
+                        isExplicit = true,
+                        updatedAt = if (existing.updatedAt == 0L) updatedAt else existing.updatedAt
+                    )
+                }
+            }
+        }
+    }
+
+    override fun observeMaxExplicitTagUpdatedAt(): Flow<Long> =
+        flowOf(tagEntities.values.filter { it.isExplicit }.maxOfOrNull { it.updatedAt } ?: 0L)
+
+    override suspend fun getMaxExplicitTagUpdatedAt(): Long =
+        tagEntities.values.filter { it.isExplicit }.maxOfOrNull { it.updatedAt } ?: 0L
+
+    override fun observeHasTagTombstones(): Flow<Boolean> =
+        flowOf(tagTombstones.isNotEmpty())
+
+    override suspend fun hasTagTombstones(): Boolean = tagTombstones.isNotEmpty()
+
+    override suspend fun getTagByNameSync(name: String): TagEntity? = tagEntities[name]
+
+    override fun observeTagWithCount(name: String): Flow<TagWithCount?> {
+        val entity = tagEntities[name] ?: return flowOf(null)
+        val count = crossRefs.count { ref ->
+            ref.tagName == name && journals[ref.id]?.let { it.deletedAt == null && !it.isLocked } == true
+        }
+        return flowOf(
+            TagWithCount(
+                name = entity.name,
+                category = entity.category,
+                displayName = entity.displayName,
+                icon = entity.icon,
+                imageFileName = entity.imageFileName,
+                shape = entity.shape,
+                isExplicit = entity.isExplicit,
+                updatedAt = entity.updatedAt,
+                entryCount = count
+            )
+        )
+    }
+
+    override fun observeAllTagEntities(): Flow<List<TagEntity>> =
+        flowOf(tagEntities.values.toList())
+
+    override fun observeVisibleTagsWithCounts(): Flow<List<TagWithCount>> {
+        val list = tagEntities.values.mapNotNull { entity ->
+            val count = crossRefs.count { ref ->
+                ref.tagName == entity.name && journals[ref.id]?.let { it.deletedAt == null && !it.isLocked } == true
+            }
+            if (!entity.isExplicit && count == 0) null
+            else TagWithCount(
+                name = entity.name,
+                category = entity.category,
+                displayName = entity.displayName,
+                icon = entity.icon,
+                imageFileName = entity.imageFileName,
+                shape = entity.shape,
+                isExplicit = entity.isExplicit,
+                updatedAt = entity.updatedAt,
+                entryCount = count
+            )
+        }
+        return flowOf(list)
+    }
+
+    override suspend fun getVisibleTagsSync(): List<TagEntity> =
+        tagEntities.values.filter { entity ->
+            entity.isExplicit || crossRefs.any { ref ->
+                ref.tagName == entity.name && journals[ref.id]?.let { it.deletedAt == null && !it.isLocked } == true
+            }
+        }
+
+    override suspend fun getAllTagImageFileNamesSync(): List<String> =
+        tagEntities.values.mapNotNull { it.imageFileName }
+
+    override suspend fun insertTagTombstone(tombstone: DeletedTagTombstone) {
+        tagTombstones.removeAll { it.name == tombstone.name }
+        tagTombstones.add(tombstone)
+    }
+
+    override suspend fun insertTagTombstones(tombstones: List<DeletedTagTombstone>) {
+        tombstones.forEach { insertTagTombstone(it) }
+    }
+
+    override suspend fun getAllTagTombstones(): List<DeletedTagTombstone> = tagTombstones.toList()
+
+    override suspend fun deleteTagTombstone(name: String) {
+        tagTombstones.removeAll { it.name == name }
+    }
+
+    override suspend fun deleteTagTombstones(names: List<String>) {
+        val nameSet = names.toSet()
+        tagTombstones.removeAll { it.name in nameSet }
+    }
+
+    override suspend fun deleteAllTagTombstones() {
+        tagTombstones.clear()
     }
 
     override suspend fun insertJournalTagCrossRefs(crossRefs: List<JournalTagCrossRef>) {
@@ -105,6 +221,11 @@ class FakeJournalDao : JournalDao {
 
     override suspend fun deleteTagsForJournal(journalId: String) {
         crossRefs.removeAll { it.id == journalId }
+    }
+
+    override suspend fun deleteTagsForJournals(journalIds: List<String>) {
+        val ids = journalIds.toSet()
+        crossRefs.removeAll { it.id in ids }
     }
 
     override suspend fun deleteOrphanedCrossRefs() {
@@ -141,8 +262,8 @@ class FakeJournalDao : JournalDao {
         flowOf(journals.values.count { it.deletedAt == null && it.isLocked })
 
     override suspend fun updateTagName(oldName: String, newName: String) {
-        if (tags.remove(oldName)) {
-            tags.add(newName)
+        tagEntities.remove(oldName)?.let { old ->
+            tagEntities[newName] = old.copy(name = newName)
         }
     }
 
@@ -166,7 +287,7 @@ class FakeJournalDao : JournalDao {
     }
 
     override suspend fun deleteTag(tagName: String) {
-        tags.remove(tagName)
+        tagEntities.remove(tagName)
     }
 
     override fun getDeletedJournals(): Flow<List<JournalEntity>> =

@@ -9,7 +9,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -85,7 +84,7 @@ Bartosz said we were just chasing an adventure, but @Martha and I knew better. N
             title = sampleTitle,
             content = sampleMarkdown,
             emoji = "⏳",
-            tags = listOf("Winden", "Mikkel", "SicMundus"),
+            tags = listOf("Therapy", "@Martha", "#Winden"),
             location = JournalLocation(
                 address = "Winden Caves, Germany",
                 latitude = 48.1351,
@@ -139,7 +138,8 @@ Bartosz said we were just chasing an adventure, but @Martha and I knew better. N
                 emoji = "⏳",
                 formattedDate = "Mon, Nov 4",
                 formattedTime = "10:13 PM",
-                tagCount = 3,
+                tags = listOf("Therapy", "@Martha", "#Winden"),
+                availableTags = emptyList(),
                 onEmojiClick = {},
                 onDatePickerOpen = {},
                 onTimePickerOpen = {},

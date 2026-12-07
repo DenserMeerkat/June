@@ -1,14 +1,13 @@
 package com.denser.june.core.data.repository
 
-import com.denser.june.core.data.database.journal.JournalEntity
-import com.denser.june.core.data.database.journal.JournalTagCrossRef
+import com.denser.june.core.data.database.journal.*
+import com.denser.june.core.domain.model.Journal
+import com.denser.june.core.domain.model.enums.*
 import com.denser.june.core.sync.fakes.FakeJournalDao
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.Assert.*
+import org.junit.*
 
 class JournalTagRepositoryTest {
 
@@ -139,5 +138,128 @@ class JournalTagRepositoryTest {
         assertEquals(listOf("other"), fakeDao.journals["j_normal"]?.tags)
         assertEquals(emptyList<String>(), fakeDao.journals["j_locked"]?.tags)
         assertEquals(emptyList<String>(), fakeDao.journals["j_trash"]?.tags)
+    }
+
+    @Test
+    fun updateJournal_preservesExistingTagCustomizationMetadata() = runTest {
+        repository.updateTagCustomization(
+            name = "@densermeerkat",
+            displayName = "Denser Meerkat",
+            icon = "person",
+            imageFileName = "tag_abc.jpg",
+            shape = TagShape.COOKIE_4_SIDED
+        )
+
+        repository.insertJournal(
+            Journal(
+                id = "j1",
+                title = "Note",
+                content = "Body",
+                tags = listOf("@densermeerkat"),
+                createdAt = 1000L,
+                updatedAt = 1000L,
+                dateTime = 1000L
+            )
+        )
+
+        val stored = repository.getTagByName("@densermeerkat")
+        assertEquals("Denser Meerkat", stored?.displayName)
+        assertEquals("person", stored?.icon)
+        assertEquals("tag_abc.jpg", stored?.imageFileName)
+        assertEquals(TagShape.COOKIE_4_SIDED, stored?.shape)
+    }
+
+    @Test
+    fun renameTag_convertingPersonToSpace_clearsDisplayNameAndPreservesIcon() = runTest {
+        repository.updateTagCustomization(
+            name = "@alex_kim",
+            displayName = "Alex Kim",
+            icon = "work",
+            imageFileName = null,
+            shape = TagShape.FLOWER
+        )
+
+        repository.renameTag("@alex_kim", "Work")
+
+        val stored = repository.getTagByName("Work")
+        assertNotNull(stored)
+        assertEquals(TagCategory.Spaces, stored?.category)
+        assertNull(stored?.displayName)
+        assertEquals("work", stored?.icon)
+        assertEquals(TagShape.FLOWER, stored?.shape)
+    }
+
+    @Test
+    fun emptyBin_keepsEmptyExplicitTagsAndHidesVaultOnlyTags() = runTest {
+        repository.updateTagCustomization(
+            name = "Travel",
+            displayName = null,
+            icon = "flight",
+            imageFileName = null,
+            shape = null
+        )
+        repository.insertJournal(
+            Journal(
+                id = "j_vault",
+                title = "Secret",
+                content = "Locked",
+                tags = listOf("@secret_person"),
+                isLocked = true,
+                createdAt = 1000L,
+                updatedAt = 1000L,
+                dateTime = 1000L
+            )
+        )
+
+        repository.emptyBin()
+
+        val visible = repository.observeTags().first().map { it.name }
+        assertTrue("Travel" in visible)
+        assertFalse("@secret_person" in visible)
+    }
+
+    @Test
+    fun tagCategory_defaultShapesMatchDesign() {
+        assertEquals(TagShape.SQUARE, TagCategory.Spaces.defaultShape())
+        assertEquals(TagShape.CIRCLE, TagCategory.People.defaultShape())
+        assertEquals(TagShape.SUNNY, TagCategory.Topics.defaultShape())
+        assertEquals(15, TagShape.FREE_SHAPE_COUNT)
+        assertTrue(TagCategory.entries.all { it.defaultShape().isFree })
+        assertFalse(TagShape.entries[TagShape.FREE_SHAPE_COUNT].isFree)
+    }
+
+    @Test
+    fun insertJournalsBatch_replacesOldCrossRefsAndClearsDeletedTagTombstone() = runTest {
+        repository.insertJournal(
+            Journal(
+                id = "j_batch",
+                title = "Old",
+                content = "Old body",
+                tags = listOf("#old_tag"),
+                createdAt = 1000L,
+                updatedAt = 1000L,
+                dateTime = 1000L
+            )
+        )
+        repository.deleteTag("#reborn")
+        assertTrue(fakeDao.tagTombstones.any { it.name == "#reborn" })
+
+        repository.insertJournalsBatch(
+            listOf(
+                Journal(
+                    id = "j_batch",
+                    title = "New",
+                    content = "New body",
+                    tags = listOf("#reborn", "   "),
+                    createdAt = 1000L,
+                    updatedAt = 2000L,
+                    dateTime = 1000L
+                )
+            )
+        )
+
+        val crossRefs = fakeDao.crossRefs.filter { it.id == "j_batch" }.map { it.tagName }
+        assertEquals(listOf("#reborn"), crossRefs)
+        assertFalse(fakeDao.tagTombstones.any { it.name == "#reborn" })
     }
 }

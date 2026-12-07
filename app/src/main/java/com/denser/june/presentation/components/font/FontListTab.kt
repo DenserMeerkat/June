@@ -18,18 +18,16 @@ import androidx.compose.ui.unit.sp
 import com.denser.june.core.R
 import com.denser.june.core.domain.model.enums.Fonts
 import com.denser.june.core.utils.FontUtils
-import com.denser.june.presentation.components.JuneConnectedItem
 import com.denser.june.presentation.components.JuneRadioTile
 import com.denser.june.presentation.components.JuneRadioTilePosition
 import com.denser.june.presentation.components.plus.PlusBadge
-import com.denser.june.presentation.components.plus.PlusLeadingIconContainer
+import com.denser.june.presentation.components.plus.PlusFeatureSwitchTile
 import com.denser.june.presentation.components.InternetRestrictedBanner
 import com.denser.june.presentation.plus.LocalIsPlus
 import com.denser.june.presentation.theme.LocalInternetAllowed
 import com.denser.june.presentation.theme.SYSTEM_FONT_NAME
 import com.denser.june.presentation.theme.getAppFontFamily
 import com.denser.june.presentation.theme.googleFontsMetadata
-import com.denser.june.presentation.utils.UiUtils
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -70,52 +68,23 @@ fun FontListTab(
         }
         if (showAppDefault) {
             item(key = "__app_font_switch__") {
-                JuneConnectedItem(
+                PlusFeatureSwitchTile(
                     title = if (isJournalFontActive) {
                         stringResource(R.string.custom_font)
                     } else {
                         stringResource(R.string.default_font)
                     },
-                    shape = CircleShape,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    contentPadding = PaddingValues(
-                        start = if (!isPlus) 16.dp else 20.dp,
-                        end = 16.dp,
-                        top = 6.dp,
-                        bottom = 6.dp
-                    ),
-                    modifier = Modifier.padding(bottom = 8.dp),
-                    leadingContent = if (!isPlus) {
-                        {
-                            PlusLeadingIconContainer {
-                                Icon(
-                                    painter = painterResource(UiUtils.PLUS_ICON_RES),
-                                    contentDescription = null,
-                                    tint = UiUtils.plusContentColor,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                    } else null,
-                    onClick = {
-                        if (isJournalFontActive) {
-                            onFontSelect(null)
-                        } else {
+                    checked = isJournalFontActive,
+                    onCheckedChange = { checked ->
+                        if (checked) {
                             onFontSelect(Fonts.GOOGLE_SANS_FLEX.fullName)
+                        } else {
+                            onFontSelect(null)
                         }
                     },
-                    trailingContent = {
-                        Switch(
-                            checked = isJournalFontActive,
-                            onCheckedChange = { checked ->
-                                if (checked) {
-                                    onFontSelect(Fonts.GOOGLE_SANS_FLEX.fullName)
-                                } else {
-                                    onFontSelect(null)
-                                }
-                            }
-                        )
-                    }
+                    showPlusLeading = !isPlus,
+                    defaultStartPadding = 20.dp,
+                    modifier = Modifier.padding(bottom = 8.dp)
                 )
             }
         }

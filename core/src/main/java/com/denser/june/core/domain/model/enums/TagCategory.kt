@@ -39,11 +39,20 @@ enum class TagCategory(
         descriptionRes = R.string.topics_desc
     );
 
+    fun defaultShape(): TagShape = when (this) {
+        Spaces -> TagShape.SQUARE
+        People -> TagShape.CIRCLE
+        Topics -> TagShape.SUNNY
+    }
+
     companion object {
         fun fromTag(tag: String): TagCategory = when {
             tag.startsWith("@") -> People
             tag.startsWith("#") -> Topics
             else -> Spaces
         }
+
+        fun fromName(name: String?, fallbackTag: String): TagCategory =
+            entries.firstOrNull { it.name == name } ?: fromTag(fallbackTag)
     }
 }

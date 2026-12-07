@@ -15,6 +15,7 @@ class SyncPreferencesImpl(
 
     companion object {
         private val lastSyncTime = longPreferencesKey("last_sync_time")
+        private val lastTagSyncTime = longPreferencesKey("last_tag_sync_time")
         private val syncEnabled = booleanPreferencesKey("sync_enabled")
         private val selectedProvider = stringPreferencesKey("selected_provider")
         private val syncOnlyOnWifi = booleanPreferencesKey("sync_only_on_wifi")
@@ -29,6 +30,8 @@ class SyncPreferencesImpl(
         private val gdSongMediaFolderId = stringPreferencesKey("gd_song_media_folder_id")
         private val gdAudiosFolderId = stringPreferencesKey("gd_audios_folder_id")
         private val gdSongsFolderId = stringPreferencesKey("gd_songs_folder_id")
+        private val gdTagsFolderId = stringPreferencesKey("gd_tags_folder_id")
+        private val gdTagImagesFolderId = stringPreferencesKey("gd_tag_images_folder_id")
         private val completedDataRepairVersion = intPreferencesKey("completed_data_repair_version")
         private val lastPurgeTime = longPreferencesKey("last_purge_time")
         private val syncLoggingEnabled = booleanPreferencesKey("sync_logging_enabled")
@@ -45,6 +48,15 @@ class SyncPreferencesImpl(
     override suspend fun setLastSyncTime(time: Long) {
         dataStore.edit { preferences ->
             preferences[lastSyncTime] = time
+        }
+    }
+
+    override fun getLastTagSyncTime(): Flow<Long> = dataStore.data
+        .map { preferences -> preferences[lastTagSyncTime] ?: 0L }
+
+    override suspend fun setLastTagSyncTime(time: Long) {
+        dataStore.edit { preferences ->
+            preferences[lastTagSyncTime] = time
         }
     }
 
@@ -144,6 +156,16 @@ class SyncPreferencesImpl(
             it.updateOrRemove(gdSongsFolderId, id)
             it.updateOrRemove(gdSongMediaFolderId, id)
         }
+    }
+
+    override fun getGoogleDriveTagsFolderId(): Flow<String?> = dataStore.data.map { it[gdTagsFolderId] }
+    override suspend fun setGoogleDriveTagsFolderId(id: String?) {
+        dataStore.edit { it.updateOrRemove(gdTagsFolderId, id) }
+    }
+
+    override fun getGoogleDriveTagImagesFolderId(): Flow<String?> = dataStore.data.map { it[gdTagImagesFolderId] }
+    override suspend fun setGoogleDriveTagImagesFolderId(id: String?) {
+        dataStore.edit { it.updateOrRemove(gdTagImagesFolderId, id) }
     }
 
     override fun getSyncLoggingEnabled(): Flow<Boolean> = dataStore.data

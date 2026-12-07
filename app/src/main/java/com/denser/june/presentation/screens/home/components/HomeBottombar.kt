@@ -12,20 +12,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.*
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.denser.june.core.R
 import com.denser.june.core.domain.model.enums.TagCategory
-import com.denser.june.core.utils.TagUtils
 import com.denser.june.presentation.screens.home.HomeTab
-import com.denser.june.presentation.utils.TagUiUtils
-import com.denser.june.presentation.utils.safeHorizontalInsetsPadding
+import com.denser.june.presentation.utils.*
 import kotlinx.coroutines.launch
 
 private data class HomeFabConfig(
@@ -39,46 +35,29 @@ private data class HomeFabConfig(
 @Composable
 private fun rememberHomeFabConfig(
     currentTab: HomeTab,
-    selectedCategory: TagCategory,
-    activeTag: String?
+    selectedCategory: TagCategory
 ): HomeFabConfig {
-    val activeTagCategory = if (currentTab == HomeTab.Tags && activeTag != null) {
-        TagUtils.getCategoryForTag(activeTag)
-    } else if (currentTab == HomeTab.Tags) {
-        selectedCategory
-    } else {
-        null
-    }
+    val activeCategory = if (currentTab == HomeTab.Tags) selectedCategory else null
 
-    val (containerColor, contentColor, badgeColor) = if (activeTagCategory != null) {
-        val spec = TagUiUtils.getCategoryUiSpec(activeTagCategory)
+    val (containerColor, contentColor, badgeColor) = if (activeCategory != null) {
+        val spec = TagUiUtils.getCategoryUiSpec(activeCategory)
         Triple(spec.containerColor, contentColorFor(spec.containerColor), spec.color)
     } else {
         Triple(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary, Color.Transparent)
     }
 
-    val badgeIconRes = when (activeTagCategory) {
+    val badgeIconRes = when (activeCategory) {
         TagCategory.Spaces -> R.drawable.view_cozy_24px_fill
         TagCategory.People -> R.drawable.person_24px_fill
         TagCategory.Topics -> R.drawable.cards_stack_24px_fill
         null -> null
     }
 
-    val contentDescription = when {
-        currentTab == HomeTab.Tags && activeTag != null -> {
-            val cleanTag = TagUtils.getCleanTagName(activeTag)
-            when (activeTagCategory) {
-                TagCategory.Spaces -> "New entry in $cleanTag"
-                TagCategory.People -> "New entry with @$cleanTag"
-                TagCategory.Topics -> "New entry with #$cleanTag"
-                null -> stringResource(R.string.new_journal)
-            }
-        }
-        currentTab == HomeTab.Tags -> "New entry in ${selectedCategory.label}"
-        else -> stringResource(R.string.new_journal)
-    }
+    val contentDescription = activeCategory?.let {
+        stringResource(R.string.new_param, it.singularLabel)
+    } ?: stringResource(R.string.new_journal)
 
-    return remember(activeTagCategory, activeTag, selectedCategory, containerColor, contentColor, badgeColor, badgeIconRes, contentDescription) {
+    return remember(activeCategory, containerColor, contentColor, badgeColor, badgeIconRes, contentDescription) {
         HomeFabConfig(badgeIconRes, badgeColor, containerColor, contentColor, contentDescription)
     }
 }
@@ -88,7 +67,6 @@ private fun rememberHomeFabConfig(
 fun HomeBottomBar(
     pagerState: PagerState,
     selectedCategory: TagCategory,
-    activeTag: String?,
     onFabClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -194,23 +172,20 @@ fun HomeBottomBar(
             HomeFab(
                 currentTab = currentTab,
                 selectedCategory = selectedCategory,
-                activeTag = activeTag,
                 onClick = onFabClick
             )
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun HomeFab(
     currentTab: HomeTab,
     selectedCategory: TagCategory,
-    activeTag: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val fabConfig = rememberHomeFabConfig(currentTab, selectedCategory, activeTag)
+    val fabConfig = rememberHomeFabConfig(currentTab, selectedCategory)
 
     val animatedFabContainerColor by animateColorAsState(
         targetValue = fabConfig.containerColor,

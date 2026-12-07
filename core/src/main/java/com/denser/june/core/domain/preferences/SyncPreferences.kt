@@ -6,6 +6,9 @@ interface SyncPreferences {
     fun getLastSyncTime(): Flow<Long>
     suspend fun setLastSyncTime(time: Long)
 
+    fun getLastTagSyncTime(): Flow<Long>
+    suspend fun setLastTagSyncTime(time: Long)
+
     fun getSyncEnabled(): Flow<Boolean>
     suspend fun setSyncEnabled(enabled: Boolean)
 
@@ -46,6 +49,12 @@ interface SyncPreferences {
 
     fun getGoogleDriveSongsFolderId(): Flow<String?>
     suspend fun setGoogleDriveSongsFolderId(id: String?)
+
+    fun getGoogleDriveTagsFolderId(): Flow<String?>
+    suspend fun setGoogleDriveTagsFolderId(id: String?)
+
+    fun getGoogleDriveTagImagesFolderId(): Flow<String?>
+    suspend fun setGoogleDriveTagImagesFolderId(id: String?)
 
     fun getSyncLoggingEnabled(): Flow<Boolean>
     suspend fun setSyncLoggingEnabled(enabled: Boolean)

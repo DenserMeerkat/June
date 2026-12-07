@@ -1,11 +1,10 @@
 package com.denser.june.core.sync.fakes
 
-import com.denser.june.core.domain.model.Journal
+import com.denser.june.core.data.database.journal.DeletedTagTombstone
+import com.denser.june.core.domain.model.*
+import com.denser.june.core.domain.model.enums.*
 import com.denser.june.core.domain.repository.JournalRepository
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.*
 
 /**
  * In-memory FakeJournalRepository for unit testing.
@@ -14,8 +13,19 @@ class FakeJournalRepository : JournalRepository {
 
     val db = mutableMapOf<String, Journal>()
     val tombstones = mutableSetOf<String>()
+    val tagStore = mutableMapOf<String, Tag>()
+    val tagTombstones = mutableMapOf<String, DeletedTagTombstone>()
 
     private val _journalFlow = MutableStateFlow<List<Journal>>(emptyList())
+    private val _tagsFlow = MutableStateFlow<List<Tag>>(emptyList())
+    private val _maxTagUpdatedAtFlow = MutableStateFlow(0L)
+    private val _hasTagTombstonesFlow = MutableStateFlow(false)
+
+    private fun refreshTagSignals() {
+        _tagsFlow.value = tagStore.values.toList()
+        _maxTagUpdatedAtFlow.value = tagStore.values.filter { it.isExplicit }.maxOfOrNull { it.updatedAt } ?: 0L
+        _hasTagTombstonesFlow.value = tagTombstones.isNotEmpty()
+    }
 
     fun seed(journal: Journal) {
         db[journal.id] = journal
@@ -59,13 +69,31 @@ class FakeJournalRepository : JournalRepository {
 
     override suspend fun insertJournal(journal: Journal): String {
         db[journal.id] = journal
+        val now = System.currentTimeMillis()
+        journal.tags.map { it.trim() }.filter { it.isNotBlank() }.distinct().forEach { tagName ->
+            val existing = tagStore[tagName]
+            if (existing == null) {
+                tagStore[tagName] = Tag(
+                    name = tagName,
+                    category = TagCategory.fromTag(tagName),
+                    isExplicit = !journal.isLocked,
+                    updatedAt = if (!journal.isLocked) now else 0L
+                )
+            } else if (!journal.isLocked && !existing.isExplicit) {
+                tagStore[tagName] = existing.copy(
+                    isExplicit = true,
+                    updatedAt = if (existing.updatedAt == 0L) now else existing.updatedAt
+                )
+            }
+            if (!journal.isLocked) tagTombstones.remove(tagName)
+        }
+        refreshTagSignals()
         _journalFlow.value = db.values.filter { it.deletedAt == null }.toList()
         return journal.id
     }
 
     override suspend fun insertJournalsBatch(journals: List<Journal>) {
-        journals.forEach { db[it.id] = it }
-        _journalFlow.value = db.values.filter { it.deletedAt == null }.toList()
+        journals.forEach { insertJournal(it) }
     }
 
     override suspend fun updateJournal(journal: Journal) { insertJournal(journal) }
@@ -160,6 +188,84 @@ class FakeJournalRepository : JournalRepository {
                 .groupingBy { it }
                 .eachCount()
         }
+
+    override fun observeTags(): Flow<List<Tag>> = _tagsFlow
+
+    override fun observeTagMetadata(): Flow<List<Tag>> = _tagsFlow
+
+    override fun observeTag(name: String): Flow<Tag?> =
+        _tagsFlow.map { list -> list.firstOrNull { it.name == name } }
+
+    override suspend fun getTagByName(name: String): Tag? = tagStore[name]
+
+    override suspend fun upsertTag(tag: Tag) {
+        val effectiveTime = if (tag.updatedAt > 0L) tag.updatedAt else System.currentTimeMillis()
+        tagStore[tag.name] = tag.copy(isExplicit = true, updatedAt = effectiveTime)
+        tagTombstones.remove(tag.name)
+        refreshTagSignals()
+    }
+
+    override suspend fun updateTagCustomization(
+        name: String,
+        displayName: String?,
+        icon: String?,
+        imageFileName: String?,
+        shape: TagShape?
+    ) {
+        val existing = tagStore[name] ?: Tag(name = name)
+        tagStore[name] = existing.copy(
+            displayName = displayName,
+            icon = icon,
+            imageFileName = imageFileName,
+            shape = shape,
+            isExplicit = true,
+            updatedAt = System.currentTimeMillis()
+        )
+        tagTombstones.remove(name)
+        refreshTagSignals()
+    }
+
+    override suspend fun upsertTagsFromSync(tags: List<Tag>) {
+        tags.forEach {
+            tagStore[it.name] = it
+            tagTombstones.remove(it.name)
+        }
+        refreshTagSignals()
+    }
+
+    override suspend fun getVisibleTagsSync(): List<Tag> =
+        tagStore.values.filter { it.isExplicit || db.values.any { j -> !j.isLocked && j.deletedAt == null && it.name in j.tags } }
+
+    override suspend fun getAllTagImageFileNames(): Set<String> =
+        tagStore.values.mapNotNull { it.imageFileName }.toSet()
+
+    override suspend fun getAllTagTombstones(): List<DeletedTagTombstone> =
+        tagTombstones.values.toList()
+
+    override suspend fun deleteTagTombstone(name: String) {
+        tagTombstones.remove(name)
+        refreshTagSignals()
+    }
+
+    override suspend fun deleteTagTombstones(names: List<String>) {
+        names.forEach { tagTombstones.remove(it) }
+        refreshTagSignals()
+    }
+
+    override suspend fun deleteTagFromSync(name: String) {
+        val trimmed = name.trim()
+        tagStore.remove(trimmed)
+        val timestamp = System.currentTimeMillis()
+        db.keys.forEach { id ->
+            val journal = db[id] ?: return@forEach
+            val updated = journal.tags.filter { it != trimmed }
+            if (updated != journal.tags) {
+                db[id] = journal.copy(tags = updated, updatedAt = timestamp)
+            }
+        }
+        _journalFlow.value = db.values.filter { it.deletedAt == null }.toList()
+        refreshTagSignals()
+    }
     override suspend fun toggleBookmark(id: String) {
         db[id]?.let {
             db[id] = it.copy(isBookmarked = !it.isBookmarked)
@@ -177,6 +283,32 @@ class FakeJournalRepository : JournalRepository {
         val trimmedNew = newName.trim()
         if (trimmedOld.isEmpty() || trimmedNew.isEmpty() || trimmedOld == trimmedNew) return
         val timestamp = System.currentTimeMillis()
+        val oldEntity = tagStore.remove(trimmedOld)
+        val targetEntity = tagStore[trimmedNew]
+        val targetCategory = TagCategory.fromTag(trimmedNew)
+        tagStore[trimmedNew] = if (targetEntity != null) {
+            targetEntity.copy(
+                displayName = if (targetCategory == TagCategory.Spaces) null else (targetEntity.displayName ?: oldEntity?.displayName),
+                icon = targetEntity.icon ?: oldEntity?.icon,
+                imageFileName = targetEntity.imageFileName ?: oldEntity?.imageFileName,
+                shape = targetEntity.shape ?: oldEntity?.shape,
+                isExplicit = targetEntity.isExplicit || (oldEntity?.isExplicit ?: true),
+                updatedAt = timestamp
+            )
+        } else {
+            Tag(
+                name = trimmedNew,
+                category = targetCategory,
+                displayName = if (targetCategory == TagCategory.Spaces) null else oldEntity?.displayName,
+                icon = oldEntity?.icon,
+                imageFileName = oldEntity?.imageFileName,
+                shape = oldEntity?.shape,
+                isExplicit = oldEntity?.isExplicit ?: true,
+                updatedAt = timestamp
+            )
+        }
+        tagTombstones[trimmedOld] = DeletedTagTombstone(trimmedOld, timestamp)
+        tagTombstones.remove(trimmedNew)
         var changed = false
         db.keys.forEach { id ->
             val journal = db[id] ?: return@forEach
@@ -189,11 +321,14 @@ class FakeJournalRepository : JournalRepository {
         if (changed) {
             _journalFlow.value = db.values.filter { j -> j.deletedAt == null }.toList()
         }
+        refreshTagSignals()
     }
     override suspend fun deleteTag(tagName: String) {
         val trimmed = tagName.trim()
         if (trimmed.isEmpty()) return
         val timestamp = System.currentTimeMillis()
+        tagStore.remove(trimmed)
+        tagTombstones[trimmed] = DeletedTagTombstone(trimmed, timestamp)
         var changed = false
         db.keys.forEach { id ->
             val journal = db[id] ?: return@forEach
@@ -206,6 +341,7 @@ class FakeJournalRepository : JournalRepository {
         if (changed) {
             _journalFlow.value = db.values.filter { j -> j.deletedAt == null }.toList()
         }
+        refreshTagSignals()
     }
     override fun observeHasUnsyncedJournals(threshold: Long): Flow<Boolean> =
         _journalFlow.map { _ -> hasTombstones() || hasUnsyncedJournals(threshold) }
@@ -213,6 +349,10 @@ class FakeJournalRepository : JournalRepository {
         db.values.any { j -> (j.updatedAt ?: 0L) > ((j.syncedAt ?: 0L) + threshold) || j.syncedAt == null }
     override fun observeHasTombstones(): Flow<Boolean> = flowOf(tombstones.isNotEmpty())
     override suspend fun hasTombstones(): Boolean = tombstones.isNotEmpty()
+    override fun observeMaxExplicitTagUpdatedAt(): Flow<Long> = _maxTagUpdatedAtFlow
+    override suspend fun getMaxExplicitTagUpdatedAt(): Long = _maxTagUpdatedAtFlow.value
+    override fun observeHasTagTombstones(): Flow<Boolean> = _hasTagTombstonesFlow
+    override suspend fun hasTagTombstones(): Boolean = tagTombstones.isNotEmpty()
 
     override fun getLockedJournals(): Flow<List<Journal>> =
         _journalFlow.map { _ -> db.values.filter { it.deletedAt == null && it.isLocked } }

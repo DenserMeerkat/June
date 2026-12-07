@@ -16,6 +16,7 @@ data class EditorState(
     val songDetails: SongDetails? = null,
     val audios: List<JournalAudio> = emptyList(),
     val tags: List<String> = emptyList(),
+    val availableTags: List<Tag> = emptyList(),
     val tagSuggestions: List<String> = emptyList(),
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long? = null,

@@ -13,7 +13,7 @@ import com.denser.june.presentation.navigation.AppNavigator
 import com.denser.june.presentation.navigation.JuneNavigator
 import com.denser.june.presentation.screens.home.journals.JournalsVM
 import com.denser.june.presentation.screens.editor.EditorVM
-import com.denser.june.presentation.screens.home.tags.TagsVM
+import com.denser.june.presentation.screens.home.tags.*
 import com.denser.june.presentation.screens.settings.SettingsVM
 import com.denser.june.presentation.screens.home.timeline.TimelineVM
 import com.denser.june.presentation.screens.settings.screens.sync.SyncVM
@@ -77,6 +77,7 @@ val juneModules = module {
     }
     viewModelOf(::JournalsVM)
     viewModelOf(::TagsVM)
+    viewModelOf(::TagDetailVM)
     viewModelOf(::TimelineVM)
     viewModelOf(::BinVM)
     viewModelOf(::VaultVM)

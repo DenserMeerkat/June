@@ -7,6 +7,8 @@ import com.denser.june.presentation.components.JuneMediaLightbox
 import com.denser.june.presentation.screens.editor.*
 import com.denser.june.presentation.screens.editor.screens.*
 import com.denser.june.presentation.screens.home.HomeScreen
+import com.denser.june.presentation.screens.home.tags.TagDetailScreen
+import com.denser.june.presentation.screens.home.tags.TagDetailVM
 import com.denser.june.presentation.screens.settings.SettingsScreen
 import com.denser.june.presentation.screens.settings.screens.*
 import com.denser.june.presentation.screens.settings.screens.reminder.ReminderScreen
@@ -20,12 +22,22 @@ internal fun EntryProviderScope<Route>.homeAndEditorEntries(
     navigator: AppNavigator,
     fadeTransitionMetadata: Map<String, Any>,
     editorVmForRoute: (Route.Editor) -> EditorVM,
+    tagDetailVmForRoute: (Route.TagDetail) -> TagDetailVM,
     activeEditorVM: () -> EditorVM?,
 ) {
     entry<Route.Home>(
         metadata = SplitPaneScene.primaryPane(SplitScope.Home)
     ) {
         HomeScreen()
+    }
+
+    entry<Route.TagDetail>(
+        metadata = SplitPaneScene.primaryPane(SplitScope.Home)
+    ) { route ->
+        val viewModel = remember(route) { tagDetailVmForRoute(route) }
+        key(route.tagName) {
+            TagDetailScreen(tagName = route.tagName, viewModel = viewModel)
+        }
     }
 
     entry<Route.Editor>(

@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.denser.june.MainVM
 import com.denser.june.core.R
+import com.denser.june.core.domain.model.enums.TagCategory
 import com.denser.june.presentation.components.*
 import com.denser.june.presentation.navigation.*
 import com.denser.june.presentation.screens.home.components.HomeBottomBar
@@ -61,11 +62,9 @@ fun HomeScreen() {
     val pagerState = rememberPagerState(pageCount = { HomeTab.entries.size })
     val scope = rememberCoroutineScope()
 
-    val tagsVM: TagsVM = koinViewModel()
-    val activeTag by tagsVM.selectedPrimaryTag.collectAsStateWithLifecycle()
-    val selectedCategory by tagsVM.selectedCategory.collectAsStateWithLifecycle()
-
     val journalsVM: JournalsVM = koinViewModel()
+    val tagsVM: TagsVM = koinViewModel()
+    val selectedTagCategory by tagsVM.selectedCategory.collectAsStateWithLifecycle()
     val searchQuery by journalsVM.searchQuery.collectAsStateWithLifecycle()
     var isSearchActive by remember { mutableStateOf(false) }
 
@@ -73,20 +72,22 @@ fun HomeScreen() {
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
 
+    val isHomeActive = LocalActivePrimaryHomeRoute.current == Route.Home
+
     LaunchedEffect(isSearchActive) {
         if (isSearchActive) {
             focusRequester.requestFocus()
         }
     }
 
-    BackHandler(enabled = isSearchActive) {
+    BackHandler(enabled = isHomeActive && isSearchActive) {
         isSearchActive = false
         keyboardController?.hide()
         focusManager.clearFocus(force = true)
         journalsVM.resetAllFilters()
     }
 
-    BackHandler(enabled = !isSearchActive && pagerState.currentPage != 0) {
+    BackHandler(enabled = isHomeActive && !isSearchActive && pagerState.currentPage != 0) {
         scope.launch { pagerState.animateScrollToPage(0) }
     }
 
@@ -95,25 +96,15 @@ fun HomeScreen() {
 
     val onFabClick = {
         val currentTab = HomeTab.entries[pagerState.currentPage]
-        if (isSplitActive && editorSwitchCoordinator?.isActiveEditorPristineBlank() == true) {
-            if (currentTab == HomeTab.Tags && activeTag != null) {
-                editorSwitchCoordinator.focusNextEditor = true
-                handleFabClick(
-                    currentTab = currentTab,
-                    activeTag = activeTag,
-                    isAutoTimeEnabled = isAutoTimeEnabled,
-                    navigator = navigator
-                )
-            } else {
-                editorSwitchCoordinator.requestFocus()
-            }
+        if (currentTab == HomeTab.Tags) {
+            tagsVM.requestCreateTag()
+        } else if (isSplitActive && editorSwitchCoordinator?.isActiveEditorPristineBlank() == true) {
+            editorSwitchCoordinator.requestFocus()
         } else {
             if (isSplitActive) {
                 editorSwitchCoordinator?.focusNextEditor = true
             }
             handleFabClick(
-                currentTab = currentTab,
-                activeTag = activeTag,
                 isAutoTimeEnabled = isAutoTimeEnabled,
                 navigator = navigator
             )
@@ -262,8 +253,10 @@ fun HomeScreen() {
                             isSearchActive = isSearchActive,
                             viewModel = journalsVM
                         )
-                        HomeTab.Tags -> TagsPage()
-                        HomeTab.Timeline -> TimelinePage()
+                        HomeTab.Tags -> TagsPage(viewModel = tagsVM)
+                        HomeTab.Timeline -> TimelinePage(
+                            isActive = isHomeActive && pagerState.currentPage == HomeTab.Timeline.ordinal
+                        )
                     }
                 }
             }
@@ -274,8 +267,7 @@ fun HomeScreen() {
             ) {
                 HomeBottomBar(
                     pagerState = pagerState,
-                    selectedCategory = selectedCategory,
-                    activeTag = activeTag,
+                    selectedCategory = selectedTagCategory,
                     onFabClick = onFabClick
                 )
             }
@@ -283,17 +275,11 @@ fun HomeScreen() {
 }
 
 private fun handleFabClick(
-    currentTab: HomeTab,
-    activeTag: String?,
     isAutoTimeEnabled: Boolean,
     navigator: AppNavigator
 ) {
     val initialDate = if (isAutoTimeEnabled) System.currentTimeMillis() else null
     val nonce = System.nanoTime()
-    val route = if (currentTab == HomeTab.Tags && activeTag != null) {
-        Route.Editor(initialDate = initialDate, initialTags = listOf(activeTag), sessionNonce = nonce)
-    } else {
-        Route.Editor(initialDate = initialDate, sessionNonce = nonce)
-    }
+    val route = Route.Editor(initialDate = initialDate, sessionNonce = nonce)
     navigator.navigateTo(route, isSingleTop = true)
 }

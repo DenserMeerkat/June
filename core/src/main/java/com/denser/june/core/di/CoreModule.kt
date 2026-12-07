@@ -142,6 +142,7 @@ val coreModule = module {
             songLibraryDao = get(),
             songMediaDir = File(context.filesDir, "songs"),
             audioDir = File(context.filesDir, "audios"),
+            tagMediaDir = File(context.filesDir, "tags/images"),
             syncHashCache = get(),
             syncGate = get()
         )

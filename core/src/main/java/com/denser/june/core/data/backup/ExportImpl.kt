@@ -9,8 +9,9 @@ import com.denser.june.core.domain.backup.SettingsBackupRepo
 import com.denser.june.core.domain.logging.AppLogger
 import com.denser.june.core.domain.model.Journal
 import com.denser.june.core.domain.repository.JournalRepository
-import com.denser.june.core.domain.sync.JournalSyncMeta
-import com.denser.june.core.domain.sync.SyncManifest
+import com.denser.june.core.domain.sync.*
+import com.denser.june.core.media.storage.TagMediaStorage
+import com.denser.june.core.utils.toHexString
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -19,6 +20,7 @@ import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -28,24 +30,16 @@ class ExportImpl(
     private val context: Context
 ) : ExportRepo {
 
-    override suspend fun getPreBackupCounts(): PreBackupCounts = withContext(Dispatchers.IO) {
-        val journals = journalRepo.getAllJournals()
-        val mediaCount = journals.flatMap { it.images }.map { File(it).name }.distinct().size
-        val audiosCount = journals.flatMap { it.audios }.map { File(it.path).name }.distinct().size
-        val songCount = journals.mapNotNull { it.songDetails }.flatMap {
-            listOfNotNull(it.localPreviewPath?.let { p -> File(p).name }, it.localThumbnailPath?.let { p -> File(p).name })
-        }.distinct().size
-        val hasMapKeys = runCatching { settingsBackupRepo.hasExportableMapKeys().first() }.getOrDefault(false)
-
-        PreBackupCounts(
-            totalJournals = journals.size,
-            totalMedia = mediaCount,
-            totalAudios = audiosCount,
-            totalSongs = songCount,
-            hasSettings = true,
-            hasMapKeys = hasMapKeys
+    private val delegate by lazy {
+        BackupExporter(
+            journalRepo = journalRepo,
+            settingsBackupRepo = settingsBackupRepo,
+            filesDir = context.filesDir,
+            cacheDir = context.cacheDir
         )
     }
+
+    override suspend fun getPreBackupCounts(): PreBackupCounts = delegate.getPreBackupCounts()
 
     override suspend fun exportData(
         includeMedia: Boolean,
@@ -54,6 +48,75 @@ class ExportImpl(
         includeSettings: Boolean,
         includeMapKeys: Boolean,
         onProgress: ((BackupOperationStatus.InProgress) -> Unit)?
+    ): Result<File> = delegate.exportData(
+        includeMedia = includeMedia,
+        includeAudios = includeAudios,
+        includeSongFiles = includeSongFiles,
+        includeSettings = includeSettings,
+        includeMapKeys = includeMapKeys,
+        onProgress = onProgress
+    )
+
+    override suspend fun exportAsMarkdown(
+        includeMedia: Boolean,
+        includeAudios: Boolean,
+        includeSongFiles: Boolean,
+        onProgress: ((BackupOperationStatus.InProgress) -> Unit)?
+    ): Result<File> = delegate.exportAsMarkdown(
+        includeMedia = includeMedia,
+        includeAudios = includeAudios,
+        includeSongFiles = includeSongFiles,
+        onProgress = onProgress
+    )
+
+    override suspend fun exportSingleJournalZip(journal: Journal): Result<File> =
+        delegate.exportSingleJournalZip(journal)
+}
+
+internal class BackupExporter(
+    private val journalRepo: JournalRepository,
+    private val settingsBackupRepo: SettingsBackupRepo,
+    private val filesDir: File,
+    private val cacheDir: File
+) {
+
+    suspend fun getPreBackupCounts(): PreBackupCounts = withContext(Dispatchers.IO) {
+        val journals = journalRepo.getAllJournals()
+        val mediaCount = journals.flatMap { it.images }.map { File(it).name }.distinct().size
+        val audiosCount = journals.flatMap { it.audios }.map { File(it.path).name }.distinct().size
+        val songCount = journals.mapNotNull { it.songDetails }.flatMap {
+            listOfNotNull(it.localPreviewPath?.let { p -> File(p).name }, it.localThumbnailPath?.let { p -> File(p).name })
+        }.distinct().size
+        val hasMapKeys = runCatching { settingsBackupRepo.hasExportableMapKeys().first() }.getOrDefault(false)
+        val visibleTags = journalRepo.getVisibleTagsSync()
+        val tagImagesDir = TagMediaStorage.getTagImagesDir(filesDir)
+        val tagMediaCount = visibleTags
+            .mapNotNull { it.imageFileName?.trim()?.takeIf(String::isNotBlank) }
+            .distinct()
+            .count { fileName ->
+                val f = File(tagImagesDir, File(fileName).name)
+                f.exists() && f.length() > 0L
+            }
+
+        PreBackupCounts(
+            totalJournals = journals.size,
+            totalMedia = mediaCount,
+            totalAudios = audiosCount,
+            totalSongs = songCount,
+            hasSettings = true,
+            hasMapKeys = hasMapKeys,
+            totalTags = visibleTags.size,
+            totalTagMedia = tagMediaCount
+        )
+    }
+
+    suspend fun exportData(
+        includeMedia: Boolean = true,
+        includeAudios: Boolean = true,
+        includeSongFiles: Boolean = true,
+        includeSettings: Boolean = true,
+        includeMapKeys: Boolean = false,
+        onProgress: ((BackupOperationStatus.InProgress) -> Unit)? = null
     ): Result<File> = withContext(Dispatchers.IO) {
         var backupFile: File? = null
         return@withContext try {
@@ -66,10 +129,10 @@ class ExportImpl(
 
             AppLogger.d(AppLogger.Category.BACKUP, "ExportImpl", "Found ${journals.size} journals to export")
 
-            val mediaDir = File(context.filesDir, "media")
-            val audioDir = File(context.filesDir, "audios")
-            val songLibraryDir = File(context.filesDir, "songs/library")
-            val songArtDir = File(context.filesDir, "songs/art")
+            val mediaDir = File(filesDir, "media")
+            val audioDir = File(filesDir, "audios")
+            val songLibraryDir = File(filesDir, "songs/library")
+            val songArtDir = File(filesDir, "songs/art")
 
             val cleanedJournals = journals.map { journal ->
                 val cleanedImages = journal.images.map { path ->
@@ -103,8 +166,36 @@ class ExportImpl(
                 }.distinct().size
             } else 0
 
+            val visibleTags = journalRepo.getVisibleTagsSync()
+            val tagTombstones = journalRepo.getAllTagTombstones()
+            val hasTagsPayload = visibleTags.isNotEmpty() || tagTombstones.isNotEmpty()
+            val tagsPayload = if (hasTagsPayload) {
+                TagsSyncPayload(
+                    tags = visibleTags.sortedBy { it.name }.map { it.toSyncRecord() },
+                    deletedTags = tagTombstones.sortedByDescending { it.deletedAt }
+                        .take(500)
+                        .map { TagTombstoneRecord(it.name, it.deletedAt) }
+                )
+            } else null
+
+            val tagImagesDir = TagMediaStorage.getTagImagesDir(filesDir)
+            val tagImageFiles = if (includeMedia) {
+                visibleTags
+                    .mapNotNull { it.imageFileName?.trim()?.takeIf(String::isNotBlank) }
+                    .distinct()
+                    .map { File(tagImagesDir, File(it).name) }
+                    .filter { it.exists() && it.length() > 0L }
+                    .distinctBy { it.name }
+            } else emptyList()
+
+            val tagMediaMeta = tagImageFiles.associate { file ->
+                val hash = computeSha256(file)
+                file.name to MediaSyncMeta(size = file.length(), hash = hash)
+            }
+
             val totalOps = 1 + cleanedJournals.size +
-                    (if (includeMedia) totalMedia else 0) +
+                    (if (hasTagsPayload) 1 else 0) +
+                    (if (includeMedia) totalMedia + tagImageFiles.size else 0) +
                     (if (includeAudios) totalAudios else 0) +
                     (if (includeSongFiles) totalSongMedia else 0) +
                     (if (includeSettings) 1 else 0)
@@ -119,11 +210,14 @@ class ExportImpl(
                 totalMedia = totalMedia,
                 totalSongMedia = totalSongMedia,
                 totalAudio = totalAudios,
-                journalMetadata = journalMeta
+                totalTagMedia = tagMediaMeta.size,
+                deletedTags = tagsPayload?.deletedTags?.map { it.name } ?: emptyList(),
+                journalMetadata = journalMeta,
+                tagMediaMetadata = tagMediaMeta
             )
 
             val manifestJson = Json.Default.encodeToString(SyncManifest.serializer(), manifest)
-            backupFile = File(context.cacheDir, "JuneBackup_${System.currentTimeMillis()}.zip")
+            backupFile = File(cacheDir, "JuneBackup_${System.currentTimeMillis()}.zip")
             val zipOutputStream = ZipOutputStream(BufferedOutputStream(FileOutputStream(backupFile)))
 
             zipOutputStream.use { zos ->
@@ -174,6 +268,24 @@ class ExportImpl(
                     )
                 }
 
+                if (tagsPayload != null) {
+                    val tagsEntry = ZipEntry("tags.json")
+                    zos.putNextEntry(tagsEntry)
+                    zos.write(tagsPayload.serialize().toByteArray(Charsets.UTF_8))
+                    zos.closeEntry()
+
+                    currentOp++
+                    onProgress?.invoke(
+                        BackupOperationStatus.InProgress(
+                            phase = "Tags",
+                            current = currentOp,
+                            total = totalOps,
+                            percentage = currentOp.toFloat() / totalOps,
+                            currentItemName = "tags.json"
+                        )
+                    )
+                }
+
                 if (includeMedia) {
                     val processedFileNames = mutableSetOf<String>()
                     var packedMediaCount = 0
@@ -209,6 +321,33 @@ class ExportImpl(
                         }
                     }
                     AppLogger.d(AppLogger.Category.BACKUP, "ExportImpl", "Packed $packedMediaCount media files")
+
+                    var packedTagMediaCount = 0
+                    tagImageFiles.forEach { file ->
+                        try {
+                            val tagMediaEntry = ZipEntry("tags/images/${file.name}")
+                            zos.putNextEntry(tagMediaEntry)
+                            FileInputStream(file).use { fis ->
+                                fis.copyTo(zos)
+                            }
+                            zos.closeEntry()
+                            packedTagMediaCount++
+
+                            currentOp++
+                            onProgress?.invoke(
+                                BackupOperationStatus.InProgress(
+                                    phase = "Tag Media",
+                                    current = currentOp,
+                                    total = totalOps,
+                                    percentage = currentOp.toFloat() / totalOps,
+                                    currentItemName = file.name
+                                )
+                            )
+                        } catch (e: Exception) {
+                            AppLogger.e(AppLogger.Category.BACKUP, "ExportImpl", "Failed to pack tag image: ${file.name}", e)
+                        }
+                    }
+                    AppLogger.d(AppLogger.Category.BACKUP, "ExportImpl", "Packed $packedTagMediaCount tag image files")
                 }
 
                 if (includeAudios) {
@@ -347,7 +486,7 @@ class ExportImpl(
         }
     }
 
-    override suspend fun exportAsMarkdown(
+    suspend fun exportAsMarkdown(
         includeMedia: Boolean,
         includeAudios: Boolean,
         includeSongFiles: Boolean,
@@ -364,8 +503,8 @@ class ExportImpl(
 
             AppLogger.d(AppLogger.Category.BACKUP, "ExportImpl", "Found ${journals.size} journals to export as markdown")
 
-            val mediaDir = File(context.filesDir, "media")
-            val audioDir = File(context.filesDir, "audios")
+            val mediaDir = File(filesDir, "media")
+            val audioDir = File(filesDir, "audios")
             val cleanedJournals = journals.map { journal ->
                 val cleanedImages = journal.images.map { path ->
                     val file = File(path)
@@ -378,7 +517,7 @@ class ExportImpl(
                 journal.copy(images = cleanedImages, audios = cleanedAudios)
             }
 
-            backupFile = File(context.cacheDir, "JuneMarkdownExport_${System.currentTimeMillis()}.zip")
+            backupFile = File(cacheDir, "JuneMarkdownExport_${System.currentTimeMillis()}.zip")
             val zipOutputStream = ZipOutputStream(BufferedOutputStream(FileOutputStream(backupFile)))
 
             val totalOps = cleanedJournals.size
@@ -507,12 +646,12 @@ class ExportImpl(
         }
     }
 
-    override suspend fun exportSingleJournalZip(journal: Journal): Result<File> = withContext(Dispatchers.IO) {
+    suspend fun exportSingleJournalZip(journal: Journal): Result<File> = withContext(Dispatchers.IO) {
         var zipFile: File? = null
         return@withContext try {
             val fileName = com.denser.june.core.domain.markdown.MarkdownEngine.generateFileName(journal, forSingleExport = true)
             val baseName = fileName.removeSuffix(".md")
-            zipFile = File(context.cacheDir, "${baseName}_${System.currentTimeMillis()}.zip")
+            zipFile = File(cacheDir, "${baseName}_${System.currentTimeMillis()}.zip")
 
             val markdownText = com.denser.june.core.domain.markdown.MarkdownEngine.toMarkdown(
                 journal = journal,
@@ -585,5 +724,20 @@ class ExportImpl(
             AppLogger.e(AppLogger.Category.BACKUP, "ExportImpl", "Failed to export single journal zip", e)
             Result.failure(e)
         }
+    }
+
+    private fun computeSha256(file: File): String = try {
+        val digest = MessageDigest.getInstance("SHA-256")
+        FileInputStream(file).use { fis ->
+            val buf = ByteArray(8192)
+            var read = fis.read(buf)
+            while (read != -1) {
+                digest.update(buf, 0, read)
+                read = fis.read(buf)
+            }
+        }
+        digest.digest().toHexString()
+    } catch (_: Exception) {
+        ""
     }
 }

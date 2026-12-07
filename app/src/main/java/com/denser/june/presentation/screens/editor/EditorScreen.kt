@@ -175,7 +175,10 @@ fun EditorScreen(
         viewModel.onAction(EditorAction.Refresh)
     }
 
-    BackHandler(enabled = !isDockedSecondaryPane || isFontMode || isColorMode || !isPristineBlank) {
+    val isEditorTop = LocalTopRoute.current is Route.Editor
+    BackHandler(
+        enabled = (isEditorTop && (!isDockedSecondaryPane || !isPristineBlank)) || isFontMode || isColorMode
+    ) {
         if (isFontMode) {
             isFontMode = false
         } else if (isColorMode) {
@@ -571,7 +574,9 @@ fun EditorScreen(
                                                 formattedDate = formattedDate,
                                                 compactFormattedDate = compactFormattedDate,
                                                 formattedTime = formattedTime,
-                                                tagCount = state.tags.size,
+                                                tags = state.tags,
+                                                availableTags = state.availableTags,
+                                                enabled = !isCustomizing,
                                                 onEmojiClick = {
                                                     if (!isCustomizing) {
                                                         keyboardController?.hide()
@@ -660,6 +665,7 @@ fun EditorScreen(
                                     activeTrigger = activeTrigger,
                                     tagSuggestions = state.tagSuggestions,
                                     currentTags = state.tags,
+                                    availableTags = state.availableTags,
                                     onTagSelect = onTagSelect,
                                     modifier = Modifier
                                         .widthIn(max = 760.dp)

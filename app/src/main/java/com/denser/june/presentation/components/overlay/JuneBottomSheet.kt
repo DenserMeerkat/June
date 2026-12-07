@@ -25,6 +25,23 @@ interface JuneBottomSheetScope {
     fun dismiss()
 }
 
+@Composable
+fun JuneDragHandle(
+    modifier: Modifier = Modifier,
+    padding: PaddingValues = PaddingValues(top = 16.dp, bottom = 12.dp)
+) {
+    Box(
+        modifier = modifier
+            .padding(padding)
+            .width(36.dp)
+            .height(4.dp)
+            .background(
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                shape = androidx.compose.foundation.shape.CircleShape
+            )
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun JuneBottomSheet(

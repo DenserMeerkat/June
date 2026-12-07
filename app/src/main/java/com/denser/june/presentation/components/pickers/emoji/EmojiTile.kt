@@ -1,4 +1,4 @@
-package com.denser.june.presentation.screens.editor.components.emoji
+package com.denser.june.presentation.components.pickers.emoji
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -9,12 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import com.denser.june.presentation.components.JuneDropdownMenu
-import com.denser.june.presentation.components.JuneDropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,12 +18,11 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.denser.june.presentation.components.pickers.PickerRemoveRecentMenu
 
 private val SquircleShape = RoundedCornerShape(10.dp)
 private val EmojiTextStyle = TextStyle(fontSize = 30.sp, textAlign = TextAlign.Center)
@@ -104,23 +98,11 @@ fun EmojiTile(
         BasicText(text = emoji, style = EmojiTextStyle)
 
         if (showRemoveMenu && onRemoveFromRecents != null) {
-            JuneDropdownMenu(
-                modifier = Modifier
-                    .defaultMinSize(minWidth = 200.dp),
+            PickerRemoveRecentMenu(
                 expanded = true,
                 onDismissRequest = { showRemoveMenu = false },
-            ) {
-                JuneDropdownMenuItem(
-                    text = { Text(stringResource(com.denser.june.core.R.string.action_remove)) },
-                    onClick = {
-                        showRemoveMenu = false
-                        onRemoveFromRecents()
-                    },
-                    leadingIcon = {
-                        Icon(painterResource(com.denser.june.core.R.drawable.delete_24px), null)
-                    },
-                )
-            }
+                onRemove = onRemoveFromRecents
+            )
         }
 
         if (expanded && onRemoveFromRecents == null) {

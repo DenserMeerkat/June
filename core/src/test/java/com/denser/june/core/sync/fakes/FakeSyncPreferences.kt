@@ -20,6 +20,7 @@ class FakeSyncPreferences(
     var webDavUsername: String? = null
     var webDavPassword: String? = null
     var lastSyncTime = 0L
+    var lastTagSyncTime = 0L
     var selectedProviderValue: String? = selectedProvider
     var deviceIdValue = deviceId
     var syncLoggingEnabled = false
@@ -34,11 +35,14 @@ class FakeSyncPreferences(
     var googleDriveSongMediaFolderId: String? = null
     var googleDriveAudiosFolderId: String? = null
     var googleDriveSongsFolderId: String? = null
+    var googleDriveTagsFolderId: String? = null
+    var googleDriveTagImagesFolderId: String? = null
 
     private val _syncEnabled = MutableStateFlow(syncEnabled)
     private val _autoSync = MutableStateFlow(false)
     private val _wifiOnly = MutableStateFlow(false)
     private val _lastSyncTime = MutableStateFlow(0L)
+    private val _lastTagSyncTime = MutableStateFlow(0L)
     private val _selectedProvider = MutableStateFlow<String?>(selectedProvider)
     private val _webDavUrl = MutableStateFlow<String?>(null)
     private val _webDavUser = MutableStateFlow<String?>(null)
@@ -55,9 +59,13 @@ class FakeSyncPreferences(
     private val _gdriveSongMediaFolder = MutableStateFlow<String?>(null)
     private val _gdriveAudiosFolder = MutableStateFlow<String?>(null)
     private val _gdriveSongsFolder = MutableStateFlow<String?>(null)
+    private val _gdriveTagsFolder = MutableStateFlow<String?>(null)
+    private val _gdriveTagImagesFolder = MutableStateFlow<String?>(null)
 
     override fun getLastSyncTime(): Flow<Long> = _lastSyncTime
     override suspend fun setLastSyncTime(time: Long) { lastSyncTime = time; _lastSyncTime.value = time }
+    override fun getLastTagSyncTime(): Flow<Long> = _lastTagSyncTime
+    override suspend fun setLastTagSyncTime(time: Long) { lastTagSyncTime = time; _lastTagSyncTime.value = time }
     override fun getSyncEnabled(): Flow<Boolean> = _syncEnabled
     override suspend fun setSyncEnabled(enabled: Boolean) { syncEnabledValue = enabled; _syncEnabled.value = enabled }
     override fun getSelectedProvider(): Flow<String?> = _selectedProvider
@@ -85,6 +93,10 @@ class FakeSyncPreferences(
     override suspend fun setGoogleDriveAudiosFolderId(id: String?) { googleDriveAudiosFolderId = id; _gdriveAudiosFolder.value = id }
     override fun getGoogleDriveSongsFolderId(): Flow<String?> = _gdriveSongsFolder
     override suspend fun setGoogleDriveSongsFolderId(id: String?) { googleDriveSongsFolderId = id; _gdriveSongsFolder.value = id }
+    override fun getGoogleDriveTagsFolderId(): Flow<String?> = _gdriveTagsFolder
+    override suspend fun setGoogleDriveTagsFolderId(id: String?) { googleDriveTagsFolderId = id; _gdriveTagsFolder.value = id }
+    override fun getGoogleDriveTagImagesFolderId(): Flow<String?> = _gdriveTagImagesFolder
+    override suspend fun setGoogleDriveTagImagesFolderId(id: String?) { googleDriveTagImagesFolderId = id; _gdriveTagImagesFolder.value = id }
     override fun getSyncLoggingEnabled(): Flow<Boolean> = _syncLogging
     override suspend fun setSyncLoggingEnabled(enabled: Boolean) { syncLoggingEnabled = enabled; _syncLogging.value = enabled }
     override fun getBackupLoggingEnabled(): Flow<Boolean> = _backupLogging
