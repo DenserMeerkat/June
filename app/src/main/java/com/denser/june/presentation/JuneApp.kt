@@ -88,9 +88,13 @@ fun JuneApp(
                 else -> Unit
             }
         } else {
-            val top = backStack.lastOrNull()
-            if (top is Route.Editor && top.isAutoDocked && !editorSwitchCoordinator.isActiveEditorDirtyOrSaved()) {
-                backStack.removeAt(backStack.lastIndex)
+            if (!editorSwitchCoordinator.isActiveEditorDirtyOrSaved()) {
+                for (i in backStack.lastIndex downTo 0) {
+                    val entry = backStack[i]
+                    if (entry is Route.Editor && entry.isAutoDocked) {
+                        backStack.removeAt(i)
+                    }
+                }
             }
         }
     }
@@ -146,22 +150,26 @@ fun JuneApp(
                             backStack.removeAt(backStack.lastIndex)
                         }
                     }
+                    val trimSecondaryAfterEditor: (Int) -> Int = { index ->
+                        for (i in backStack.lastIndex downTo index + 1) {
+                            if (backStack[i] !is Route.TagDetail) {
+                                backStack.removeAt(i)
+                            }
+                        }
+                        backStack.indexOfLast { it is Route.Editor }
+                    }
                     editorSwitchCoordinator.requestSwitchOrClose(
                         target = intent.route,
                         onAlreadyOpen = {
                             val editorIndex = backStack.indexOfLast { it is Route.Editor }
                             if (editorIndex != -1) {
-                                while (backStack.size > editorIndex + 1) {
-                                    backStack.removeAt(backStack.lastIndex)
-                                }
+                                trimSecondaryAfterEditor(editorIndex)
                             }
                         },
                         onExecuteSwitch = { target ->
-                            val editorIndex = backStack.indexOfLast { it is Route.Editor }
-                            if (editorIndex != -1) {
-                                while (backStack.size > editorIndex + 1) {
-                                    backStack.removeAt(backStack.lastIndex)
-                                }
+                            val rawIndex = backStack.indexOfLast { it is Route.Editor }
+                            if (rawIndex != -1) {
+                                val editorIndex = trimSecondaryAfterEditor(rawIndex)
                                 if (target != null) {
                                     backStack[editorIndex] = target
                                 } else {

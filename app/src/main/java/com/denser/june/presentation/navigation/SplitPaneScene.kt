@@ -18,6 +18,8 @@ import com.denser.june.presentation.components.overlay.PaneOverlayHost
 import com.denser.june.presentation.utils.*
 
 val LocalActiveSettingsRoute = compositionLocalOf<Route?> { null }
+val LocalActivePrimaryHomeRoute = compositionLocalOf<Route?> { null }
+val LocalTopRoute = compositionLocalOf<Route?> { null }
 val LocalIsDockedSecondaryPane = compositionLocalOf { false }
 val LocalIsSplitLayoutActive = compositionLocalOf { false }
 
@@ -48,17 +50,17 @@ enum class SplitScope(
 
 private data class SplitSceneKey(
     val scope: SplitScope,
-    val primaryContentKey: Any,
+    val rootPrimaryKey: Any,
 )
 
 class SplitPaneScene<T : Any>(
     val scope: SplitScope,
-    val primaryEntry: NavEntry<T>,
+    private val primaryEntries: List<NavEntry<T>>,
     private val secondaryEntries: List<NavEntry<T>>,
     allEntries: List<NavEntry<T>>,
 ) : Scene<T> {
-    override val key: Any = SplitSceneKey(scope, primaryEntry.contentKey)
-    override val entries: List<NavEntry<T>> = listOf(primaryEntry) + secondaryEntries
+    override val key: Any = SplitSceneKey(scope, primaryEntries.first().contentKey)
+    override val entries: List<NavEntry<T>> = primaryEntries + secondaryEntries
     override val previousEntries: List<NavEntry<T>> = allEntries.dropLast(1)
 
     override val content: @Composable () -> Unit = {
@@ -107,10 +109,15 @@ class SplitPaneScene<T : Any>(
                         .clipToBounds()
                         .consumePaneEdgeInsets(WindowInsetsSides.End)
                 ) {
-                    ProvidePaneLayoutClass(paneWidthDp = targetPrimaryWidthDp) {
-                        CompositionLocalProvider(LocalIsSplitLayoutActive provides true) {
-                            PaneOverlayHost {
-                                primaryEntry.Content()
+                    PaneAnimatedStack(
+                        entries = primaryEntries,
+                        directionMultiplier = directionMultiplier,
+                    ) { activePrimary ->
+                        ProvidePaneLayoutClass(paneWidthDp = targetPrimaryWidthDp) {
+                            CompositionLocalProvider(LocalIsSplitLayoutActive provides true) {
+                                PaneOverlayHost {
+                                    activePrimary.Content()
+                                }
                             }
                         }
                     }
@@ -136,39 +143,10 @@ class SplitPaneScene<T : Any>(
                     color = MaterialTheme.colorScheme.surface
                 ) {
                     if (secondaryEntries.isNotEmpty()) {
-                        AnimatedContent(
-                            targetState = secondaryEntries,
-                            contentKey = { stack -> stack.last().contentKey },
-                            transitionSpec = {
-                                if (initialState.isEmpty() || targetState.isEmpty()) {
-                                    EnterTransition.None togetherWith ExitTransition.None
-                                } else {
-                                    val sameRoot = initialState.firstOrNull()?.contentKey ==
-                                        targetState.firstOrNull()?.contentKey
-                                    when {
-                                        sameRoot && targetState.size > initialState.size -> {
-                                            (slideInHorizontally(tween(220)) { directionMultiplier * it / 3 } +
-                                                fadeIn(tween(220)))
-                                                .togetherWith(
-                                                    slideOutHorizontally(tween(150)) { -directionMultiplier * it / 6 } +
-                                                        fadeOut(tween(150))
-                                                )
-                                        }
-                                        sameRoot && targetState.size < initialState.size -> {
-                                            (slideInHorizontally(tween(180)) { -directionMultiplier * it / 6 } +
-                                                fadeIn(tween(180)))
-                                                .togetherWith(
-                                                    slideOutHorizontally(tween(200)) { directionMultiplier * it / 3 } +
-                                                        fadeOut(tween(200))
-                                                )
-                                        }
-                                        else -> fadeIn(tween(140)) togetherWith fadeOut(tween(100))
-                                    }
-                                }
-                            },
-                            modifier = Modifier.fillMaxSize()
-                        ) { stack ->
-                            val activeEntry = stack.last()
+                        PaneAnimatedStack(
+                            entries = secondaryEntries,
+                            directionMultiplier = directionMultiplier,
+                        ) { activeEntry ->
                             ProvidePaneLayoutClass(paneWidthDp = targetSecondaryWidthDp) {
                                 CompositionLocalProvider(
                                     LocalIsDockedSecondaryPane provides true,
@@ -229,43 +207,75 @@ class SplitPaneSceneStrategy<T : Any>(
 ) : SceneStrategy<T> {
     override fun SceneStrategyScope<T>.calculateScene(entries: List<NavEntry<T>>): Scene<T>? {
         val lastEntry = entries.lastOrNull() ?: return null
-
-        val primaryScope = SplitScope.entries.firstOrNull { candidate ->
-            candidate.isSupported(layoutClass) &&
-                lastEntry.metadata.contains(candidate.primaryKey)
-        }
-        if (primaryScope != null) {
-            return SplitPaneScene(
-                scope = primaryScope,
-                primaryEntry = lastEntry,
-                secondaryEntries = emptyList(),
-                allEntries = entries,
-            )
-        }
-
-        val secondaryScope = SplitScope.entries.firstOrNull { candidate ->
-            candidate.isSupported(layoutClass) &&
-                lastEntry.metadata.contains(candidate.secondaryKey)
+        val scope = SplitScope.entries.firstOrNull { candidate ->
+            candidate.isSupported(layoutClass) && (
+                lastEntry.metadata.contains(candidate.primaryKey) ||
+                    lastEntry.metadata.contains(candidate.secondaryKey)
+                )
         } ?: return null
 
-        var firstSecondaryIndex = entries.lastIndex
-        while (firstSecondaryIndex > 0 &&
-            entries[firstSecondaryIndex - 1].metadata.contains(secondaryScope.secondaryKey)
-        ) {
-            firstSecondaryIndex--
+        var scopeStart = entries.lastIndex
+        while (scopeStart > 0) {
+            val prev = entries[scopeStart - 1]
+            if (prev.metadata.contains(scope.primaryKey) || prev.metadata.contains(scope.secondaryKey)) {
+                scopeStart--
+            } else {
+                break
+            }
         }
 
-        val candidatePrimaryIndex = firstSecondaryIndex - 1
-        if (candidatePrimaryIndex < 0) return null
-
-        val primaryEntry = entries[candidatePrimaryIndex]
-        if (!primaryEntry.metadata.contains(secondaryScope.primaryKey)) return null
+        val scopeEntries = entries.subList(scopeStart, entries.size)
+        val primaryEntries = scopeEntries.filter { it.metadata.contains(scope.primaryKey) }
+        if (primaryEntries.isEmpty()) return null
+        val secondaryEntries = scopeEntries.filter { it.metadata.contains(scope.secondaryKey) }
 
         return SplitPaneScene(
-            scope = secondaryScope,
-            primaryEntry = primaryEntry,
-            secondaryEntries = entries.subList(firstSecondaryIndex, entries.size),
+            scope = scope,
+            primaryEntries = primaryEntries,
+            secondaryEntries = secondaryEntries,
             allEntries = entries,
         )
+    }
+}
+
+@Composable
+private fun <T : Any> PaneAnimatedStack(
+    entries: List<NavEntry<T>>,
+    directionMultiplier: Int,
+    content: @Composable (NavEntry<T>) -> Unit,
+) {
+    AnimatedContent(
+        targetState = entries,
+        contentKey = { stack -> stack.last().contentKey },
+        transitionSpec = {
+            if (initialState.isEmpty() || targetState.isEmpty()) {
+                EnterTransition.None togetherWith ExitTransition.None
+            } else {
+                val sameRoot = initialState.firstOrNull()?.contentKey ==
+                    targetState.firstOrNull()?.contentKey
+                when {
+                    sameRoot && targetState.size > initialState.size -> {
+                        (slideInHorizontally(tween(220)) { directionMultiplier * it / 3 } +
+                            fadeIn(tween(220)))
+                            .togetherWith(
+                                slideOutHorizontally(tween(150)) { -directionMultiplier * it / 6 } +
+                                    fadeOut(tween(150))
+                            )
+                    }
+                    sameRoot && targetState.size < initialState.size -> {
+                        (slideInHorizontally(tween(180)) { -directionMultiplier * it / 6 } +
+                            fadeIn(tween(180)))
+                            .togetherWith(
+                                slideOutHorizontally(tween(200)) { directionMultiplier * it / 3 } +
+                                    fadeOut(tween(200))
+                            )
+                    }
+                    else -> fadeIn(tween(140)) togetherWith fadeOut(tween(100))
+                }
+            }
+        },
+        modifier = Modifier.fillMaxSize()
+    ) { stack ->
+        content(stack.last())
     }
 }
