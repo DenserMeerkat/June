@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connected">Подключено</string>
+    <string name="direct_connection">Прямое подключение</string>
+    <string name="direct_connection_desc">June подключается к Google Диску напрямую, без промежуточных серверов.</string>
+    <string name="google_account">Аккаунт Google</string>
+    <string name="link_google_drive">Привязать Google Диск</string>
+    <string name="link_google_drive_desc">Синхронизируйте дневники конфиденциально в отдельной папке приложения на вашем Google Диске.</string>
+    <string name="no_server_tracking">Без отслеживания</string>
+    <string name="no_server_tracking_desc">Никаких внешних баз данных, отслеживания или аналитики. Ваши мысли остаются строго конфиденциальными.</string>
+    <string name="profile_and_email">Данные аккаунта</string>
+    <string name="profile_and_email_desc">Используются только на устройстве для отображения статуса входа. Никогда не сохраняются и не передаются.</string>
+    <string name="sandboxed_storage">Изолированный доступ</string>
+    <string name="sandboxed_storage_desc">Ограничен папкой приложения June. Приложение не имеет доступа к другим файлам на Диске.</string>
+    <string name="sign_in_with_google">Войти через Google</string>
+    <string name="privacy_and_data_security">Конфиденциальность и безопасность данных</string>
+    <string name="privacy_and_data_security_desc">Как June защищает ваши данные при синхронизации с Google Диском:</string>
+</resources>

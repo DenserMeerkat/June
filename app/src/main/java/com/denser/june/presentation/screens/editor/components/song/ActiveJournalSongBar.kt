@@ -50,8 +50,8 @@ fun ActiveJournalSongBar(
         JuneActionSheet(
             onDismiss = { showRemoveConfirm = false },
             onConfirm = onRemove,
-            title = "Remove from journal?",
-            description = "This will detach the song from this journal entry. The library copy stays unchanged.",
+            title = stringResource(R.string.remove_from_journal_title),
+            description = stringResource(R.string.remove_from_journal_desc),
             confirmButtonText = stringResource(R.string.action_remove),
             icon = R.drawable.delete_24px,
             isDestructive = true
@@ -64,25 +64,28 @@ fun ActiveJournalSongBar(
     val durationStr = durationMs?.toSongDurationString()
 
     val editLabel = stringResource(R.string.action_edit)
+    val removeCd = stringResource(R.string.cd_remove_from_journal)
+    val editDetailsCd = stringResource(R.string.edit_details)
+    val trimLabel = stringResource(R.string.trim)
 
-    val connectedActions = remember(onEdit, onTrim, editLabel) {
+    val connectedActions = remember(onEdit, onTrim, editLabel, removeCd, editDetailsCd, trimLabel) {
         listOf(
             ConnectedBarAction(
                 iconRes = R.drawable.delete_24px,
                 label = null,
-                contentDescription = "Remove from journal",
+                contentDescription = removeCd,
                 onClick = { showRemoveConfirm = true },
                 isDestructive = true
             ),
             ConnectedBarAction(
                 iconRes = R.drawable.edit_24px,
                 label = editLabel,
-                contentDescription = "Edit Details",
+                contentDescription = editDetailsCd,
                 onClick = onEdit
             ),
             ConnectedBarAction(
                 iconRes = R.drawable.more_time_24px,
-                label = "Trim",
+                label = trimLabel,
                 contentDescription = "Trim Clip",
                 onClick = onTrim
             )

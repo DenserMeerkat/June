@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -216,7 +217,7 @@ fun JuneSongPlayerCard(
                                 )
                                 Icon(
                                     painter = painterResource(R.drawable.folder_open_24px),
-                                    contentDescription = "Local Audio",
+                                    contentDescription = stringResource(R.string.local_audio),
                                     modifier = Modifier.size(iconSize * 0.55f),
                                     tint = themeColors.onPrimaryContainer
                                 )
@@ -252,7 +253,7 @@ fun JuneSongPlayerCard(
                                 )
                                 Icon(
                                     painter = painterResource(getPlatformIcon(activeProvider)),
-                                    contentDescription = "Open $activeProvider",
+                                    contentDescription = stringResource(R.string.cd_open_provider, activeProvider),
                                     modifier = Modifier.size(iconSize),
                                     tint = themeColors.primaryContainer
                                 )
@@ -331,7 +332,7 @@ fun JuneSongPlayerCard(
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.repeat_24px),
-                                contentDescription = "Toggle Repeat",
+                                contentDescription = stringResource(R.string.cd_toggle_repeat),
                                 tint = if (isRepeatEnabled) themeColors.onPrimaryContainer else themeColors.onSurface,
                                 modifier = Modifier.size(repeatIconSize)
                             )

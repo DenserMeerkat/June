@@ -531,4 +531,46 @@
         <item quantity="one">%1$d Wort</item>
         <item quantity="other">%1$d Wörter</item>
     </plurals>
+    <string name="action_rebuild">Neu erstellen</string>
+    <string name="actions">Aktionen</string>
+    <string name="activities">Aktivitäten</string>
+    <string name="all">Alle</string>
+    <string name="already_exists">Existiert bereits</string>
+    <string name="cd_clear_search">Suche löschen</string>
+    <string name="cd_open_provider">%1$s öffnen</string>
+    <string name="cd_remove_from_journal">Aus Eintrag entfernen</string>
+    <string name="cd_toggle_repeat">Wiederholung umschalten</string>
+    <string name="display_name">Anzeigename</string>
+    <string name="edit_details">Details bearbeiten</string>
+    <string name="handle">Kürzel</string>
+    <string name="home">Startseite</string>
+    <string name="icon">Symbol</string>
+    <string name="image">Bild</string>
+    <string name="june_plus">June Plus</string>
+    <string name="local_audio">Lokales Audio</string>
+    <string name="new_param">Neu: %1$s</string>
+    <string name="no_tags_selected">Keine Tags ausgewählt</string>
+    <string name="privacy">Datenschutz</string>
+    <string name="rebuild_manifest">Manifest neu erstellen</string>
+    <string name="rebuild_manifest_desc">Indiziert Dateien im Cloud-Speicher neu und erstellt ein neues Manifest. Gerätedateien bleiben unverändert.</string>
+    <string name="rebuild_manifest_failure">Manifest konnte nicht neu erstellt werden</string>
+    <string name="rebuild_manifest_success">Manifest neu erstellt</string>
+    <string name="remove_from_journal_desc">Dadurch wird der Song von diesem Tagebucheintrag getrennt. Die Kopie in der Bibliothek bleibt unverändert.</string>
+    <string name="remove_from_journal_title">Aus Eintrag entfernen?</string>
+    <string name="remove_song_desc">Möchtest du diesen Song wirklich aus deiner Bibliothek entfernen?</string>
+    <string name="remove_song_named_desc">Möchtest du \"%1$s\" wirklich aus deiner Bibliothek entfernen?</string>
+    <string name="remove_song_title">Song entfernen?</string>
+    <string name="search_or_create">Suchen oder erstellen…</string>
+    <string name="shape">Form</string>
+    <string name="social">Soziales</string>
+    <string name="tag_detail_empty_desc">Einträge mit diesem Tag erscheinen hier.</string>
+    <string name="tech">Technik</string>
+    <string name="travel">Reisen</string>
+    <string name="trim">Zuschneiden</string>
+    <string name="work">Arbeit</string>
+    <string name="writing">Schreiben</string>
+    <plurals name="entries_count">
+        <item quantity="one">%1$d Eintrag</item>
+        <item quantity="other">%1$d Einträge</item>
+    </plurals>
 </resources>

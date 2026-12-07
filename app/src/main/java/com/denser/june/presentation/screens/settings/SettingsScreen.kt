@@ -207,7 +207,7 @@ fun SettingsScreen() {
                         leadingIcon = {
                             Icon(
                                 painter = painterResource(R.drawable.search_24px),
-                                contentDescription = "Search",
+                                contentDescription = stringResource(R.string.search),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         },
@@ -216,7 +216,7 @@ fun SettingsScreen() {
                                 IconButton(onClick = { searchQuery = "" }) {
                                     Icon(
                                         painter = painterResource(R.drawable.close_24px),
-                                        contentDescription = "Clear search"
+                                        contentDescription = stringResource(R.string.cd_clear_search)
                                     )
                                 }
                             }

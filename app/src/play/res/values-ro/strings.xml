@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connected">Conectat</string>
+    <string name="direct_connection">Conexiune directă</string>
+    <string name="direct_connection_desc">June se conectează direct la Google Drive fără a trece prin servere intermediare.</string>
+    <string name="google_account">Cont Google</string>
+    <string name="link_google_drive">Conectează Google Drive</string>
+    <string name="link_google_drive_desc">Sincronizează jurnalele în mod privat într-un dosar dedicat al aplicației din Google Drive.</string>
+    <string name="no_server_tracking">Fără urmărire</string>
+    <string name="no_server_tracking_desc">Fără baze de date externe, urmărire sau analize. Gândurile tale rămân strict private.</string>
+    <string name="profile_and_email">Identitatea contului</string>
+    <string name="profile_and_email_desc">Folosită doar pe dispozitiv pentru a afișa starea conectării. Nu este salvată și nu este partajată niciodată.</string>
+    <string name="sandboxed_storage">Acces izolat</string>
+    <string name="sandboxed_storage_desc">Restricționat la dosarul aplicației June. Aplicația nu poate citi și nu poate accesa alte fișiere din Drive.</string>
+    <string name="sign_in_with_google">Conectare cu Google</string>
+    <string name="privacy_and_data_security">Confidențialitate și securitatea datelor</string>
+    <string name="privacy_and_data_security_desc">Cum îți protejează June datele la sincronizarea cu Google Drive:</string>
+</resources>

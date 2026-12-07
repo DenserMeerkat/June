@@ -46,8 +46,8 @@ fun LibrarySongRow(
         JuneActionSheet(
             onDismiss = { showDeleteConfirm = false },
             onConfirm = onRemove,
-            title = "Remove Song?",
-            description = "Are you sure you want to remove \"${song.title}\" from your library?",
+            title = stringResource(R.string.remove_song_title),
+            description = stringResource(R.string.remove_song_named_desc, song.title),
             confirmButtonText = stringResource(R.string.action_remove),
             icon = R.drawable.delete_24px,
             isDestructive = true

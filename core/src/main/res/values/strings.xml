@@ -45,7 +45,11 @@
     <string name="shape">Shape</string>
 
     <!-- Accessibility -->
+    <string name="cd_clear_search">Clear search</string>
     <string name="cd_more_options">More options</string>
+    <string name="cd_open_provider">Open %1$s</string>
+    <string name="cd_remove_from_journal">Remove from journal</string>
+    <string name="cd_toggle_repeat">Toggle Repeat</string>
 
     <!-- Feature Actions -->
     <string name="advanced">Advanced</string>
@@ -605,9 +609,17 @@
     <string name="capture_media">Capture Media</string>
     <string name="display_text_label">Display Text</string>
     <string name="display_text_placeholder">Enter text to display</string>
+    <string name="edit_details">Edit Details</string>
     <string name="link_url_label">Link URL</string>
     <string name="link_url_placeholder" translatable="false">https://example.com</string>
+    <string name="local_audio">Local Audio</string>
+    <string name="remove_from_journal_desc">This will detach the song from this journal entry. The library copy stays unchanged.</string>
+    <string name="remove_from_journal_title">Remove from journal?</string>
+    <string name="remove_song_desc">Are you sure you want to remove this song from your library?</string>
+    <string name="remove_song_named_desc">Are you sure you want to remove \"%1$s\" from your library?</string>
+    <string name="remove_song_title">Remove Song?</string>
     <string name="take_photo_or_video">Take photo / video</string>
+    <string name="trim">Trim</string>
     <string name="whats_on_your_mind">What\'s on your mind?</string>
 
     <!-- Font Variations -->

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connected">Conectado</string>
+    <string name="direct_connection">Conexión directa</string>
+    <string name="direct_connection_desc">June se conecta directamente a Google Drive sin pasar por servidores intermediarios.</string>
+    <string name="google_account">Cuenta de Google</string>
+    <string name="link_google_drive">Vincular Google Drive</string>
+    <string name="link_google_drive_desc">Sincroniza tus diarios de forma privada en una carpeta dedicada de la aplicación en tu Google Drive.</string>
+    <string name="no_server_tracking">Sin rastreo</string>
+    <string name="no_server_tracking_desc">Sin bases de datos externas, rastreo ni analíticas. Tus pensamientos permanecen estrictamente privados.</string>
+    <string name="profile_and_email">Identidad de la cuenta</string>
+    <string name="profile_and_email_desc">Se usa solo en el dispositivo para mostrar tu estado de sesión. Nunca se guarda ni se comparte.</string>
+    <string name="sandboxed_storage">Acceso aislado</string>
+    <string name="sandboxed_storage_desc">Restringido a la carpeta de la aplicación de June. La aplicación no puede leer ni acceder a otros archivos de Drive.</string>
+    <string name="sign_in_with_google">Iniciar sesión con Google</string>
+    <string name="privacy_and_data_security">Privacidad y seguridad de datos</string>
+    <string name="privacy_and_data_security_desc">Cómo protege June tus datos al sincronizar con Google Drive:</string>
+</resources>
