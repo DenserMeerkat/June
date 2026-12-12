@@ -11,11 +11,11 @@ enum class SyncFilter {
 }
 
 enum class DatePreset {
-    TODAY,
     LAST_7_DAYS,
     THIS_MONTH,
     LAST_30_DAYS,
     THIS_YEAR,
+    LAST_YEAR,
     CUSTOM
 }
 
@@ -110,11 +110,14 @@ data class JournalSearchFilters(
         today: LocalDate = LocalDate.now(zoneId)
     ): Pair<Long?, Long?> {
         val (startDate, endDate) = when (datePreset) {
-            DatePreset.TODAY -> today to today
             DatePreset.LAST_7_DAYS -> today.minusDays(6) to today
             DatePreset.THIS_MONTH -> today.withDayOfMonth(1) to today
             DatePreset.LAST_30_DAYS -> today.minusDays(29) to today
             DatePreset.THIS_YEAR -> today.withDayOfYear(1) to today
+            DatePreset.LAST_YEAR -> {
+                val prev = today.minusYears(1)
+                prev.withDayOfYear(1) to prev.withMonth(12).withDayOfMonth(31)
+            }
             DatePreset.CUSTOM, null -> {
                 val customStart = startDateMillis?.let {
                     java.time.Instant.ofEpochMilli(it).atZone(zoneId).toLocalDate()

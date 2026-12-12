@@ -18,7 +18,8 @@ data class SearchFeedUiState(
     val isLoading: Boolean = true,
     val journals: List<Journal> = emptyList(),
     val dayGroups: List<DayJournalGroupData> = emptyList(),
-    val totalCount: Int = 0
+    val totalCount: Int = 0,
+    val isFiltered: Boolean = false
 )
 
 sealed interface ActiveFilter {
@@ -233,7 +234,8 @@ class SearchVM(
                 isLoading = false,
                 journals = filtered,
                 dayGroups = dayGroups,
-                totalCount = filtered.size
+                totalCount = filtered.size,
+                isFiltered = true
             )
         }
     }

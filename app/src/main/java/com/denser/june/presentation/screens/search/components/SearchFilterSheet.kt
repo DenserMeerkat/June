@@ -319,16 +319,19 @@ private fun FilterLibraryPanel(
         JournalSearchEngine.filterKeywords(SearchToggle.HAS_EMOJI).any { it.contains(trimmedQuery, ignoreCase = true) }
 
     val allDatePresets = listOf(
-        DatePreset.TODAY to stringResource(R.string.today),
         DatePreset.LAST_7_DAYS to stringResource(R.string.last_7_days),
         DatePreset.THIS_MONTH to stringResource(R.string.this_month),
         DatePreset.LAST_30_DAYS to stringResource(R.string.last_30_days),
-        DatePreset.THIS_YEAR to stringResource(R.string.this_year)
+        DatePreset.THIS_YEAR to stringResource(R.string.this_year),
+        DatePreset.LAST_YEAR to stringResource(R.string.last_year)
     )
+    val dateLabel = stringResource(R.string.date)
+    val fromLabel = stringResource(R.string.from)
+    val toLabel = stringResource(R.string.to)
     val dateSectionKeywordMatch = isSearching && (
-        stringResource(R.string.date).contains(trimmedQuery, ignoreCase = true) ||
-            stringResource(R.string.from).contains(trimmedQuery, ignoreCase = true) ||
-            stringResource(R.string.to).contains(trimmedQuery, ignoreCase = true) ||
+        dateLabel.contains(trimmedQuery, ignoreCase = true) ||
+            fromLabel.contains(trimmedQuery, ignoreCase = true) ||
+            toLabel.contains(trimmedQuery, ignoreCase = true) ||
             "custom".contains(trimmedQuery, ignoreCase = true) ||
             "range".contains(trimmedQuery, ignoreCase = true)
         )

@@ -218,11 +218,11 @@ private fun activeFilterLabel(filter: ActiveFilter): String = when (filter) {
     is ActiveFilter.Emoji -> filter.emoji
     is ActiveFilter.Tag -> filter.tagName
     is ActiveFilter.DateRange -> when (filter.preset) {
-        DatePreset.TODAY -> stringResource(R.string.today)
         DatePreset.LAST_7_DAYS -> stringResource(R.string.last_7_days)
         DatePreset.THIS_MONTH -> stringResource(R.string.this_month)
         DatePreset.LAST_30_DAYS -> stringResource(R.string.last_30_days)
         DatePreset.THIS_YEAR -> stringResource(R.string.this_year)
+        DatePreset.LAST_YEAR -> stringResource(R.string.last_year)
         DatePreset.CUSTOM, null -> formatCompactDateRange(
             startDateMillis = filter.startDateMillis,
             endDateMillis = filter.endDateMillis,

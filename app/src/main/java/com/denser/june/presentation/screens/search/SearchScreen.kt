@@ -1,6 +1,7 @@
 package com.denser.june.presentation.screens.search
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.*
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -76,7 +77,7 @@ fun SearchScreen(
         focusRequester.requestFocus()
     }
 
-    LaunchedEffect(filters) {
+    LaunchedEffect(filters, searchQuery, feedState.isFiltered) {
         listState.scrollToItem(0)
     }
 
@@ -228,17 +229,19 @@ fun SearchScreen(
                             )
                         }
                     } else {
-                        if (hasActiveFilters) {
-                            item(key = "header_search_count", contentType = "section_header") {
+                        item(key = "header_search_count", contentType = "section_header") {
+                            AnimatedVisibility(
+                                visible = feedState.isFiltered,
+                                enter = expandVertically() + fadeIn(),
+                                exit = shrinkVertically() + fadeOut()
+                            ) {
                                 SectionHeader(
                                     title = pluralStringResource(
                                         R.plurals.entries_count,
                                         feedState.totalCount,
                                         feedState.totalCount
                                     ),
-                                    modifier = Modifier
-                                        .padding(bottom = 4.dp)
-                                        .animateItem()
+                                    modifier = Modifier.padding(bottom = 4.dp)
                                 )
                             }
                         }

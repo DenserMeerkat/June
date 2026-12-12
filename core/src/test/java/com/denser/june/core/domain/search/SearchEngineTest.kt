@@ -211,15 +211,15 @@ class SearchEngineTest {
 
     @Test
     fun datePresetsFilterByLocalDate() {
-        val todayOnly = JournalSearchEngine.filterAndSearch(
-            all, "", JournalSearchFilters(datePreset = DatePreset.TODAY), tags, zoneId = zone, today = today
-        )
-        assertEquals(listOf("j1"), todayOnly.map { it.id })
-
         val last7Days = JournalSearchEngine.filterAndSearch(
             all, "", JournalSearchFilters(datePreset = DatePreset.LAST_7_DAYS), tags, zoneId = zone, today = today
         )
         assertEquals(listOf("j1", "j2"), last7Days.map { it.id })
+
+        val lastYear = JournalSearchEngine.filterAndSearch(
+            all, "", JournalSearchFilters(datePreset = DatePreset.LAST_YEAR), tags, zoneId = zone, today = today
+        )
+        assertEquals(emptyList<String>(), lastYear.map { it.id })
     }
 
     @Test
