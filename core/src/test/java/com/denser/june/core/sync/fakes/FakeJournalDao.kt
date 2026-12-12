@@ -82,7 +82,8 @@ class FakeJournalDao : JournalDao {
         isDraft: Boolean?,
         hasLocation: Boolean?,
         hasSong: Boolean?,
-        hasMedia: Boolean?
+        hasMedia: Boolean?,
+        hasAudio: Boolean?
     ): Flow<List<JournalEntity>> = flowOf(emptyList())
 
     override fun getJournalsByTagName(tagName: String): Flow<List<JournalEntity>> {

@@ -93,6 +93,7 @@ interface JournalDao {
         AND (:hasLocation IS NULL OR (:hasLocation = 1 AND location IS NOT NULL) OR (:hasLocation = 0 AND location IS NULL))
         
         AND (:hasSong IS NULL OR (:hasSong = 1 AND songDetails IS NOT NULL) OR (:hasSong = 0 AND songDetails IS NULL))
+        AND (:hasAudio IS NULL OR (:hasAudio = 1 AND audios != '[]') OR (:hasAudio = 0 AND audios = '[]'))
         AND deletedAt IS NULL
         AND isLocked = 0
         ORDER BY dateTime DESC, createdAt DESC
@@ -103,7 +104,8 @@ interface JournalDao {
         isDraft: Boolean? = null,
         hasLocation: Boolean? = null,
         hasSong: Boolean? = null,
-        hasMedia: Boolean? = null
+        hasMedia: Boolean? = null,
+        hasAudio: Boolean? = null
     ): Flow<List<JournalEntity>>
 
     @Transaction
