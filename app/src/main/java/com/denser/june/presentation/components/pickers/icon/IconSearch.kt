@@ -1,5 +1,6 @@
 package com.denser.june.presentation.components.pickers.icon
 
+import com.denser.june.core.utils.SearchTextUtils
 import com.denser.june.presentation.utils.*
 import kotlin.math.ln
 
@@ -55,24 +56,24 @@ fun buildIconSearchDocuments(icons: List<BundledIcon>): List<SearchDocument<Bund
         val resolvedCategoryKey = IconCategory.resolveCategory(icon).key
         SearchDocument(
             item = icon,
-            normalizedName = normalizeSearchQuery(icon.name),
+            normalizedName = SearchTextUtils.normalizeSearchQuery(icon.name),
             fields = listOf(
                 IndexedField(
-                    words = tokenizeSearchWords(icon.name, deduplicate = false),
+                    words = SearchTextUtils.tokenizeSearchWords(icon.name, deduplicate = false),
                     weight = FIELD_WEIGHT_NAME,
                 ),
                 IndexedField(
-                    words = tokenizeSearchWords(icon.id, deduplicate = false),
+                    words = SearchTextUtils.tokenizeSearchWords(icon.id, deduplicate = false),
                     weight = FIELD_WEIGHT_ID,
                 ),
                 IndexedField(
-                    words = tokenizeSearchWords(icon.keywords, deduplicate = true),
+                    words = SearchTextUtils.tokenizeSearchWords(icon.keywords, deduplicate = true),
                     weight = FIELD_WEIGHT_KEYWORDS,
                     prefixMatchEnabled = true,
                     substringMatchEnabled = false,
                 ),
                 IndexedField(
-                    words = tokenizeSearchWords(listOf(icon.category, resolvedCategoryKey), deduplicate = true),
+                    words = SearchTextUtils.tokenizeSearchWords(listOf(icon.category, resolvedCategoryKey), deduplicate = true),
                     weight = FIELD_WEIGHT_CATEGORY,
                     prefixMatchEnabled = true,
                 ),
@@ -87,7 +88,7 @@ fun searchIconDocuments(
     rawQuery: String,
     selectedCategoryKey: String = "",
 ): List<BundledIcon> {
-    val tokens = tokenizePickerQuery(rawQuery)
+    val tokens = SearchTextUtils.tokenizeSearchWords(rawQuery, deduplicate = false)
     if (tokens.isEmpty()) {
         if (selectedCategoryKey.isEmpty()) return documents.map { it.item }
         return documents
@@ -116,7 +117,7 @@ fun searchIconCorpus(
     rawQuery: String,
     selectedCategoryKey: String = "",
 ): List<BundledIcon> {
-    val tokens = tokenizePickerQuery(rawQuery)
+    val tokens = SearchTextUtils.tokenizeSearchWords(rawQuery, deduplicate = false)
     if (tokens.isEmpty()) {
         val documents = corpus.documents
         if (selectedCategoryKey.isEmpty()) return documents.map { it.item }

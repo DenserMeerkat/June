@@ -5,27 +5,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import com.denser.june.core.domain.model.Tag
 import com.denser.june.core.domain.model.enums.TagCategory
 import com.denser.june.core.utils.TagUtils
-
-internal val TAG_PICKER_CATEGORY_ORDER = listOf(
-    TagCategory.People,
-    TagCategory.Topics,
-    TagCategory.Spaces
-)
-
-internal enum class TagPickerTab(val category: TagCategory? = null) {
-    ALL(null),
-    PEOPLE(TagCategory.People),
-    TOPICS(TagCategory.Topics),
-    SPACES(TagCategory.Spaces);
-
-    fun defaultCreateCategory(): TagCategory = category ?: TagCategory.People
-}
-
-internal fun TagCategory.toPickerTab(): TagPickerTab = when (this) {
-    TagCategory.People -> TagPickerTab.PEOPLE
-    TagCategory.Topics -> TagPickerTab.TOPICS
-    TagCategory.Spaces -> TagPickerTab.SPACES
-}
+import com.denser.june.presentation.components.tags.TagCategoryOrder
+import com.denser.june.presentation.components.tags.TagPickerTab
 
 @Stable
 internal class JournalTagsState(
@@ -85,7 +66,7 @@ internal class JournalTagsState(
     val activeGrouped: List<Tag> by derivedStateOf {
         val byName = mergedLibrary.associateBy { it.name }
         val resolved = localTags.map { byName[it] ?: Tag(name = it) }
-        TAG_PICKER_CATEGORY_ORDER.flatMap { category ->
+        TagCategoryOrder.flatMap { category ->
             resolved.filter { it.category == category }
         }
     }

@@ -34,7 +34,7 @@ class FakeJournalRepository : JournalRepository {
 
     fun seedSynced(journal: Journal, syncedAt: Long) = seed(journal.copy(syncedAt = syncedAt, cloudId = "${journal.id}.json"))
 
-    override fun getJournals(query: String?, isBookmarked: Boolean?, isDraft: Boolean?, hasLocation: Boolean?, hasSong: Boolean?, hasMedia: Boolean?): Flow<List<Journal>> =
+    override fun getJournals(query: String?, isBookmarked: Boolean?, isDraft: Boolean?, hasLocation: Boolean?, hasSong: Boolean?, hasMedia: Boolean?, hasAudio: Boolean?): Flow<List<Journal>> =
         _journalFlow
 
     override suspend fun getAllJournals(): List<Journal> =

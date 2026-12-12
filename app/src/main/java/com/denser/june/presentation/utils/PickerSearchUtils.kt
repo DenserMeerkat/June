@@ -1,7 +1,6 @@
 package com.denser.june.presentation.utils
 
-import java.util.Locale
-import kotlin.math.abs
+import com.denser.june.core.utils.SearchTextUtils
 
 data class SearchableField(
     val text: String,
@@ -15,7 +14,7 @@ data class IndexedField(
     val weight: Float,
     val prefixMatchEnabled: Boolean = true,
     val substringMatchEnabled: Boolean = false,
-    val stems: List<String> = words.map(::lightStem),
+    val stems: List<String> = words.map(SearchTextUtils::lightStem),
 )
 
 data class SearchDocument<T>(
@@ -132,7 +131,7 @@ class SearchCorpus<T>(
             for (targetLen in (len - 1)..(len + 1)) {
                 val indices = vocabIndicesByLength[targetLen] ?: continue
                 for (vocabIdx in indices) {
-                    if (isWithinOneEdit(vocabWords[vocabIdx], term)) {
+                    if (SearchTextUtils.isWithinOneEdit(vocabWords[vocabIdx], term)) {
                         markDocs(vocabDocs[vocabIdx], candidates, matchedList)
                     }
                 }
@@ -183,55 +182,6 @@ private data class RankedSearchItem<T>(
     val priority: Int,
 )
 
-fun tokenizePickerQuery(rawQuery: String): List<String> = tokenizeSearchWords(rawQuery, deduplicate = false)
-
-fun tokenizeSearchWords(
-    text: String,
-    deduplicate: Boolean = false,
-): List<String> {
-    if (text.isEmpty()) return emptyList()
-    val result = ArrayList<String>(4)
-    val seen = if (deduplicate) HashSet<String>() else null
-    appendNormalizedWords(text, result, seen)
-    return result
-}
-
-fun tokenizeSearchWords(
-    texts: Collection<String>,
-    deduplicate: Boolean = true,
-): List<String> {
-    if (texts.isEmpty()) return emptyList()
-    val result = ArrayList<String>(texts.size)
-    val seen = if (deduplicate) HashSet<String>(texts.size * 2) else null
-    for (text in texts) {
-        appendNormalizedWords(text, result, seen)
-    }
-    return result
-}
-
-private fun appendNormalizedWords(
-    text: String,
-    out: MutableList<String>,
-    seen: MutableSet<String>?,
-) {
-    val len = text.length
-    var start = 0
-    while (start < len) {
-        while (start < len && isWordDelimiter(text[start])) start++
-        if (start >= len) break
-        var end = start
-        while (end < len && !isWordDelimiter(text[end])) end++
-        val word = text.substring(start, end).lowercase(Locale.ROOT)
-        if (seen == null || seen.add(word)) {
-            out.add(word)
-        }
-        start = end + 1
-    }
-}
-
-fun normalizeSearchQuery(rawQuery: String): String =
-    tokenizeSearchWords(rawQuery, deduplicate = false).joinToString(" ")
-
 fun <T> rankSearchItems(
     items: List<T>,
     tokens: List<String>,
@@ -248,10 +198,10 @@ fun <T> rankSearchItems(
         val rawName = extractName(item)
         SearchDocument(
             item = item,
-            normalizedName = normalizeSearchQuery(rawName),
+            normalizedName = SearchTextUtils.normalizeSearchQuery(rawName),
             fields = extractFields(item).map { field ->
                 IndexedField(
-                    words = tokenizeSearchWords(field.text, deduplicate = true),
+                    words = SearchTextUtils.tokenizeSearchWords(field.text, deduplicate = true),
                     weight = field.weight,
                     prefixMatchEnabled = field.prefixMatchEnabled,
                     substringMatchEnabled = field.substringMatchEnabled,
@@ -315,8 +265,8 @@ private fun <T> rankSearchInternal(
     synonyms: Map<String, List<String>>,
     extractDynamicBoost: (T, List<String>) -> Float,
 ): List<T> {
-    val normalizedQuery = normalizeSearchQuery(rawQuery)
-    val tokenStems = tokens.map(::lightStem)
+    val normalizedQuery = SearchTextUtils.normalizeSearchQuery(rawQuery)
+    val tokenStems = tokens.map(SearchTextUtils::lightStem)
     val tokenSet = tokens.toHashSet()
     val perTokenSynonymPhrases: List<List<List<StemmedWord>>> = if (synonyms.isEmpty()) {
         emptyList()
@@ -325,9 +275,9 @@ private fun <T> rankSearchInternal(
             val rawSyns = synonyms[token].orEmpty() + synonyms[tokenStems[index]].orEmpty()
             rawSyns
                 .distinct()
-                .map { syn -> tokenizeSearchWords(syn, deduplicate = false) }
+                .map { syn -> SearchTextUtils.tokenizeSearchWords(syn, deduplicate = false) }
                 .filter { words -> words.isNotEmpty() && !(words.size == 1 && words[0] in tokenSet) }
-                .map { words -> words.map { w -> StemmedWord(w, lightStem(w)) } }
+                .map { words -> words.map { w -> StemmedWord(w, SearchTextUtils.lightStem(w)) } }
         }
     }
 
@@ -457,68 +407,11 @@ private fun scoreWordsForToken(
                 field.weight * WORD_PREFIX_SCORE + token.length * 0.01f
             substringEligible && word.length > token.length && word.contains(token) ->
                 field.weight * SUBSTRING_WORD_SCORE
-            fuzzyEligible && isWithinOneEdit(word, token) ->
+            fuzzyEligible && SearchTextUtils.isWithinOneEdit(word, token) ->
                 field.weight * FUZZY_ONE_EDIT_SCORE
             else -> 0f
         }
         if (candidate > bestScore) bestScore = candidate
     }
     return bestScore
-}
-
-private fun isWordDelimiter(c: Char): Boolean =
-    c == ' ' || c == '_' || c == '-' || c == '\t' || c == '\n'
-
-private fun lightStem(token: String): String {
-    val length = token.length
-    if (length < 4) return token
-    if (length >= 5 && token.endsWith("ies")) return token.substring(0, length - 3) + "y"
-    if (length >= 5 && token.endsWith("ing")) return collapseDoubledConsonant(token.substring(0, length - 3))
-    if (length >= 5 && token.endsWith("es")) return token.substring(0, length - 2)
-    if (length >= 4 && token.endsWith("ed")) return collapseDoubledConsonant(token.substring(0, length - 2))
-    if (length >= 4 && token.endsWith("s") && !token.endsWith("ss")) return token.substring(0, length - 1)
-    return token
-}
-
-private fun collapseDoubledConsonant(stem: String): String {
-    if (stem.length < 3) return stem
-    val last = stem[stem.length - 1]
-    val secondLast = stem[stem.length - 2]
-    if (last != secondLast) return stem
-    if (last == 'l' || last == 's' || last == 'z') return stem
-    return stem.substring(0, stem.length - 1)
-}
-
-private fun isWithinOneEdit(a: String, b: String): Boolean {
-    val la = a.length
-    val lb = b.length
-    if (la == lb) {
-        var diffs = 0
-        var index = 0
-        while (index < la) {
-            if (a[index] != b[index]) {
-                diffs++
-                if (diffs > 1) return false
-            }
-            index++
-        }
-        return true
-    }
-    if (abs(la - lb) != 1) return false
-    val shorter = if (la < lb) a else b
-    val longer = if (la < lb) b else a
-    var indexShort = 0
-    var indexLong = 0
-    var seenSkip = false
-    while (indexShort < shorter.length && indexLong < longer.length) {
-        if (shorter[indexShort] != longer[indexLong]) {
-            if (seenSkip) return false
-            seenSkip = true
-            indexLong++
-        } else {
-            indexShort++
-            indexLong++
-        }
-    }
-    return true
 }

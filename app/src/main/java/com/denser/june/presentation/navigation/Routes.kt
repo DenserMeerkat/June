@@ -14,6 +14,9 @@ sealed interface Route : NavKey {
     data object Home : Route
 
     @Serializable
+    data object Search : Route, HomeSplitEntry
+
+    @Serializable
     data class TagDetail(val tagName: String) : Route, HomeSplitEntry
 
     @Serializable

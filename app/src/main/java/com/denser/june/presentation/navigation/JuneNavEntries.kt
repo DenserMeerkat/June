@@ -9,6 +9,7 @@ import com.denser.june.presentation.screens.editor.screens.*
 import com.denser.june.presentation.screens.home.HomeScreen
 import com.denser.june.presentation.screens.home.tags.TagDetailScreen
 import com.denser.june.presentation.screens.home.tags.TagDetailVM
+import com.denser.june.presentation.screens.search.SearchScreen
 import com.denser.june.presentation.screens.settings.SettingsScreen
 import com.denser.june.presentation.screens.settings.screens.*
 import com.denser.june.presentation.screens.settings.screens.reminder.ReminderScreen
@@ -29,6 +30,12 @@ internal fun EntryProviderScope<Route>.homeAndEditorEntries(
         metadata = SplitPaneScene.primaryPane(SplitScope.Home)
     ) {
         HomeScreen()
+    }
+
+    entry<Route.Search>(
+        metadata = SplitPaneScene.primaryPane(SplitScope.Home) + fadeTransitionMetadata
+    ) {
+        SearchScreen()
     }
 
     entry<Route.TagDetail>(

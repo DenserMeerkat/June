@@ -207,7 +207,7 @@ fun SyncScreen() {
                                 val iconRes =
                                     if (provider == "GoogleDrive") R.drawable.drive_export_24px else R.drawable.cloud_24px
 
-                                JuneSelectablePill(
+                                JunePill(
                                     label = providerDisplayName,
                                     selected = isSelected,
                                     onClick = { syncVM.selectProvider(provider) },

@@ -36,43 +36,65 @@ import java.util.Locale
 enum class JuneDateTimePickerMode {
     DATE_ONLY,
     TIME_ONLY,
-    BOTH
+    BOTH,
+    DATE_RANGE
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun JuneDateTimePicker(
-    initialDateTimeMillis: Long,
+    initialDateTimeMillis: Long = System.currentTimeMillis(),
     mode: JuneDateTimePickerMode = JuneDateTimePickerMode.BOTH,
     startOfWeek: DayOfWeek = DayOfWeek.SUNDAY,
     is24Hour: Boolean = false,
     initialTab: Int = 0,
-    onDateTimeSelected: (Long) -> Unit,
-    onDismiss: () -> Unit
+    onDateTimeSelected: (Long) -> Unit = {},
+    onDismiss: () -> Unit,
+    initialStartDateMillis: Long? = null,
+    initialEndDateMillis: Long? = null,
+    onDateRangeSelected: ((Long?, Long?) -> Unit)? = null
 ) {
     BackHandler(onBack = onDismiss)
 
     val scope = rememberCoroutineScope()
-    val initialDate = remember(initialDateTimeMillis) { initialDateTimeMillis.toLocalDate() }
+    val isRangeMode = mode == JuneDateTimePickerMode.DATE_RANGE
+    val initialDate = remember(initialDateTimeMillis, initialStartDateMillis, initialEndDateMillis, isRangeMode, initialTab) {
+        if (isRangeMode) {
+            val targetMillis = if (initialTab == 1) {
+                initialEndDateMillis ?: initialStartDateMillis
+            } else {
+                initialStartDateMillis ?: initialEndDateMillis
+            }
+            targetMillis?.toLocalDate() ?: LocalDate.now()
+        } else {
+            initialDateTimeMillis.toLocalDate()
+        }
+    }
     val initialTime = remember(initialDateTimeMillis) { initialDateTimeMillis.toLocalTime() }
     val anchorMonth = remember { YearMonth.from(initialDate) }
     var selectedDate by remember { mutableStateOf(initialDate) }
+    var rangeStart by remember(initialStartDateMillis) {
+        mutableStateOf(initialStartDateMillis?.toLocalDate())
+    }
+    var rangeEnd by remember(initialEndDateMillis) {
+        mutableStateOf(initialEndDateMillis?.toLocalDate())
+    }
     var includeTime by remember {
         mutableStateOf(
             when (mode) {
-                JuneDateTimePickerMode.DATE_ONLY -> false
+                JuneDateTimePickerMode.DATE_ONLY, JuneDateTimePickerMode.DATE_RANGE -> false
                 JuneDateTimePickerMode.TIME_ONLY -> true
                 JuneDateTimePickerMode.BOTH -> (initialTime != LocalTime.MIDNIGHT || initialTab == 1)
             }
         )
     }
-    
+
     var selectedTab by remember {
         mutableIntStateOf(
             when (mode) {
                 JuneDateTimePickerMode.DATE_ONLY -> 0
                 JuneDateTimePickerMode.TIME_ONLY -> 1
-                JuneDateTimePickerMode.BOTH -> initialTab
+                JuneDateTimePickerMode.BOTH, JuneDateTimePickerMode.DATE_RANGE -> initialTab.coerceIn(0, 1)
             }
         )
     }
@@ -119,7 +141,7 @@ fun JuneDateTimePicker(
                 .padding(top = 10.dp, start = 4.dp, end = 4.dp, bottom = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (mode == JuneDateTimePickerMode.BOTH) {
+            if (mode == JuneDateTimePickerMode.BOTH || mode == JuneDateTimePickerMode.DATE_RANGE) {
                 Row(
                     modifier = Modifier
                         .background(
@@ -129,7 +151,11 @@ fun JuneDateTimePicker(
                         .padding(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val segments = listOf("Date", "Time")
+                    val segments = if (isRangeMode) {
+                        listOf(stringResource(R.string.from), stringResource(R.string.to))
+                    } else {
+                        listOf("Date", "Time")
+                    }
                     segments.forEachIndexed { index, label ->
                         val isSelected = selectedTab == index
                         val bgContainerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
@@ -142,7 +168,7 @@ fun JuneDateTimePicker(
                                 .background(bgContainerColor)
                                 .clickable {
                                     selectedTab = index
-                                    if (index == 1) {
+                                    if (!isRangeMode && index == 1) {
                                         includeTime = true
                                     }
                                 }
@@ -155,7 +181,7 @@ fun JuneDateTimePicker(
                             ) {
                                 Icon(
                                     painter = painterResource(
-                                        if (index == 0) R.drawable.today_24px else R.drawable.schedule_24px
+                                        if (isRangeMode || index == 0) R.drawable.today_24px else R.drawable.schedule_24px
                                     ),
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp),
@@ -199,65 +225,142 @@ fun JuneDateTimePicker(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = if (selectedTab == 0) selectedDate.toFullDate() else selectedTime.toFullTime(is24Hour),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (selectedTab == 0) {
-                        Button(
-                            onClick = {
-                                val today = LocalDate.now()
-                                selectedDate = today
-                                val monthsDiff = ChronoUnit.MONTHS.between(anchorMonth, YearMonth.from(today))
-                                scope.launch {
-                                    pagerState.animateScrollToPage(initialPageIndex + monthsDiff.toInt())
-                                }
-                            },
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-                            modifier = Modifier.height(32.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    val headerText = when {
+                        isRangeMode -> formatCompactDateRange(
+                            startDateMillis = rangeStart?.let { combineDateAndTime(it, null) },
+                            endDateMillis = rangeEnd?.let { combineDateAndTime(it, null) },
+                            fallback = stringResource(R.string.date)
+                        )
+                        selectedTab == 0 -> selectedDate.toFullDate()
+                        else -> selectedTime.toFullTime(is24Hour)
+                    }
+                    if (isRangeMode) {
+                        val hasRange = rangeStart != null || rangeEnd != null
+                        val labelShape = if (hasRange) {
+                            RoundedCornerShape(
+                                topStart = 18.dp,
+                                bottomStart = 18.dp,
+                                topEnd = 6.dp,
+                                bottomEnd = 6.dp
                             )
+                        } else {
+                            CircleShape
+                        }
+                        val clearShape = RoundedCornerShape(
+                            topStart = 6.dp,
+                            bottomStart = 6.dp,
+                            topEnd = 18.dp,
+                            bottomEnd = 18.dp
+                        )
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
                         ) {
-                            Icon(
-                                painter = painterResource(R.drawable.today_24px),
-                                contentDescription = "Jump to Today",
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.today), style = MaterialTheme.typography.labelMedium)
+                            Surface(
+                                shape = labelShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.height(34.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 14.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = headerText,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                            if (hasRange) {
+                                Surface(
+                                    onClick = {
+                                        rangeStart = null
+                                        rangeEnd = null
+                                    },
+                                    shape = clearShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .height(34.dp)
+                                        .width(34.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.close_24px),
+                                            contentDescription = stringResource(R.string.action_clear),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            }
                         }
                     } else {
-                        Button(
-                            onClick = {
-                                val now = LocalTime.now()
-                                timePickerState.hour = now.hour
-                                timePickerState.minute = now.minute
-                                includeTime = true
-                            },
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-                            modifier = Modifier.height(32.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.schedule_24px),
-                                contentDescription = "Jump to Now",
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.now), style = MaterialTheme.typography.labelMedium)
+                        Text(
+                            text = headerText,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (!isRangeMode) {
+                        if (selectedTab == 0) {
+                            Button(
+                                onClick = {
+                                    val today = LocalDate.now()
+                                    selectedDate = today
+                                    val monthsDiff = ChronoUnit.MONTHS.between(anchorMonth, YearMonth.from(today))
+                                    scope.launch {
+                                        pagerState.animateScrollToPage(initialPageIndex + monthsDiff.toInt())
+                                    }
+                                },
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                                modifier = Modifier.height(32.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.today_24px),
+                                    contentDescription = "Jump to Today",
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(stringResource(R.string.today), style = MaterialTheme.typography.labelMedium)
+                            }
+                        } else {
+                            Button(
+                                onClick = {
+                                    val now = LocalTime.now()
+                                    timePickerState.hour = now.hour
+                                    timePickerState.minute = now.minute
+                                    includeTime = true
+                                },
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                                modifier = Modifier.height(32.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.schedule_24px),
+                                    contentDescription = "Jump to Now",
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(stringResource(R.string.now), style = MaterialTheme.typography.labelMedium)
+                            }
                         }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                if (selectedTab == 0) {
+                if (isRangeMode || selectedTab == 0) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -291,9 +394,32 @@ fun JuneDateTimePicker(
                         }
                         CalendarPage(
                             yearMonth = monthForPage,
-                            selectedDate = selectedDate,
+                            selectedDate = if (isRangeMode) null else selectedDate,
+                            rangeStart = if (isRangeMode) rangeStart else null,
+                            rangeEnd = if (isRangeMode) rangeEnd else null,
                             startOfWeek = startOfWeek,
-                            onDateClick = { selectedDate = it }
+                            onDateClick = { clickedDate ->
+                                if (isRangeMode) {
+                                    if (selectedTab == 0) {
+                                        rangeStart = clickedDate
+                                        if (rangeEnd != null && rangeEnd!! < clickedDate) {
+                                            rangeEnd = null
+                                        }
+                                        if (rangeEnd == null) {
+                                            selectedTab = 1
+                                        }
+                                    } else {
+                                        if (rangeStart != null && clickedDate < rangeStart!!) {
+                                            rangeEnd = rangeStart
+                                            rangeStart = clickedDate
+                                        } else {
+                                            rangeEnd = clickedDate
+                                        }
+                                    }
+                                } else {
+                                    selectedDate = clickedDate
+                                }
+                            }
                         )
                     }
                 } else {
@@ -322,7 +448,7 @@ fun JuneDateTimePicker(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (selectedTab == 1) {
+                    if (!isRangeMode && selectedTab == 1) {
                         Switch(
                             checked = showDialMode,
                             onCheckedChange = { showDialMode = it },
@@ -349,12 +475,18 @@ fun JuneDateTimePicker(
                         Spacer(modifier = Modifier.width(8.dp))
                         FilledTonalButton(
                             onClick = {
-                                val time = if (includeTime) {
-                                    LocalTime.of(timePickerState.hour, timePickerState.minute)
-                                } else null
+                                if (isRangeMode) {
+                                    val startMillis = rangeStart?.let { combineDateAndTime(it, null) }
+                                    val endMillis = rangeEnd?.let { combineDateAndTime(it, null) }
+                                    onDateRangeSelected?.invoke(startMillis, endMillis)
+                                } else {
+                                    val time = if (includeTime) {
+                                        LocalTime.of(timePickerState.hour, timePickerState.minute)
+                                    } else null
 
-                                val millis = combineDateAndTime(selectedDate, time)
-                                onDateTimeSelected(millis)
+                                    val millis = combineDateAndTime(selectedDate, time)
+                                    onDateTimeSelected(millis)
+                                }
                             }
                         ) {
                             Text(stringResource(R.string.ok))
@@ -371,9 +503,11 @@ fun JuneDateTimePicker(
 @Composable
 fun CalendarPage(
     yearMonth: YearMonth,
-    selectedDate: LocalDate,
+    selectedDate: LocalDate?,
     startOfWeek: DayOfWeek = DayOfWeek.SUNDAY,
-    onDateClick: (LocalDate) -> Unit
+    onDateClick: (LocalDate) -> Unit,
+    rangeStart: LocalDate? = null,
+    rangeEnd: LocalDate? = null
 ) {
     val daysInMonth = remember(yearMonth, startOfWeek) { yearMonth.getDaysInMonthGrid(startOfWeek) }
     val weeks = remember(daysInMonth) { daysInMonth.chunked(7) }
@@ -399,30 +533,58 @@ fun CalendarPage(
                         val date = week.getOrNull(i)
                         Box(modifier = Modifier.weight(1f)) {
                             if (date != null) {
-                                val isSelected = date == selectedDate
+                                val isEndpoint = date == selectedDate || date == rangeStart || date == rangeEnd
+                                val isInRange = rangeStart != null && rangeEnd != null &&
+                                    date.isAfter(rangeStart) && date.isBefore(rangeEnd)
+                                val isRangeMember = isEndpoint || isInRange
                                 val isToday = date == LocalDate.now()
+
+                                fun isInActiveRange(d: LocalDate): Boolean =
+                                    d == rangeStart || d == rangeEnd ||
+                                        (rangeStart != null && rangeEnd != null &&
+                                            d.isAfter(rangeStart) && d.isBefore(rangeEnd))
+
+                                val resolvedShape = if (rangeStart != null && rangeEnd != null && rangeStart != rangeEnd && isRangeMember) {
+                                    val prevInRange = i > 0 && week.getOrNull(i - 1)?.let(::isInActiveRange) == true
+                                    val nextInRange = i < 6 && week.getOrNull(i + 1)?.let(::isInActiveRange) == true
+                                    when {
+                                        prevInRange && nextInRange -> RoundedCornerShape(6.dp)
+                                        !prevInRange && nextInRange -> RoundedCornerShape(
+                                            topStart = 18.dp, bottomStart = 18.dp,
+                                            topEnd = 6.dp, bottomEnd = 6.dp
+                                        )
+                                        prevInRange && !nextInRange -> RoundedCornerShape(
+                                            topStart = 6.dp, bottomStart = 6.dp,
+                                            topEnd = 18.dp, bottomEnd = 18.dp
+                                        )
+                                        else -> CircleShape
+                                    }
+                                } else {
+                                    cellShape
+                                }
 
                                 Box(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(cellHeight)
-                                        .clip(cellShape)
+                                        .clip(resolvedShape)
                                         .background(
                                             when {
-                                                isSelected -> MaterialTheme.colorScheme.secondaryContainer
+                                                isEndpoint -> MaterialTheme.colorScheme.secondaryContainer
+                                                isInRange -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
                                                 else -> Color.Transparent
                                             }
                                         )
                                         .border(
                                             when {
-                                                isToday -> BorderStroke(
+                                                isToday && !isEndpoint -> BorderStroke(
                                                     1.dp,
                                                     MaterialTheme.colorScheme.secondaryContainer
                                                 )
                                                 else -> BorderStroke(0.dp, Color.Transparent)
                                             },
-                                            shape = cellShape
+                                            shape = resolvedShape
                                         )
                                         .clickable { onDateClick(date) }
                                 ) {
@@ -431,7 +593,8 @@ fun CalendarPage(
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         color = when {
-                                            isSelected -> MaterialTheme.colorScheme.onSecondaryContainer
+                                            isEndpoint -> MaterialTheme.colorScheme.onSecondaryContainer
+                                            isInRange -> MaterialTheme.colorScheme.onSurface
                                             isToday -> MaterialTheme.colorScheme.onTertiaryContainer
                                             else -> MaterialTheme.colorScheme.onSurface
                                         }

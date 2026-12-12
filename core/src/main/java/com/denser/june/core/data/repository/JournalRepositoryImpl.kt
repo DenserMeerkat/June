@@ -28,7 +28,8 @@ class JournalRepositoryImpl(
         isDraft: Boolean?,
         hasLocation: Boolean?,
         hasSong: Boolean?,
-        hasMedia: Boolean?
+        hasMedia: Boolean?,
+        hasAudio: Boolean?
     ): Flow<List<Journal>> {
         return journalDao.getJournals(
             query = query,
@@ -36,7 +37,8 @@ class JournalRepositoryImpl(
             isDraft = isDraft,
             hasLocation = hasLocation,
             hasSong = hasSong,
-            hasMedia = hasMedia
+            hasMedia = hasMedia,
+            hasAudio = hasAudio
         ).map { it.asDomain() }
     }
 

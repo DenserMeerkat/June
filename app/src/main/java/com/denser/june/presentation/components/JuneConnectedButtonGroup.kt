@@ -185,12 +185,11 @@ fun JuneConnectedActionBar(
                         else -> contentColor
                     }
                     val itemCheckedContainerColor = action.activeContainerColor ?: checkedContainerColor
-                    val buttonModifier = (if (equalWeight) {
-                        Modifier.height(buttonHeight).weight(1f)
-                    } else if (action.label != null) {
-                        Modifier.height(buttonHeight)
-                    } else {
-                        Modifier.height(buttonHeight).width(iconOnlyWidth)
+                    val buttonModifier = (when {
+                        action.weight != null -> Modifier.height(buttonHeight).weight(action.weight)
+                        equalWeight -> Modifier.height(buttonHeight).weight(1f)
+                        action.label != null -> Modifier.height(buttonHeight)
+                        else -> Modifier.height(buttonHeight).width(iconOnlyWidth)
                     }).animateWidth(interactionSource)
 
                     ToggleButton(
@@ -263,5 +262,6 @@ data class ConnectedBarAction(
     val customContent: (@Composable () -> Unit)? = null,
     val shapes: ToggleButtonShapes? = null,
     val activeContainerColor: Color? = null,
-    val activeContentColor: Color? = null
+    val activeContentColor: Color? = null,
+    val weight: Float? = null
 )

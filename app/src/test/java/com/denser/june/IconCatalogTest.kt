@@ -1,7 +1,7 @@
 package com.denser.june
 
+import com.denser.june.core.utils.SearchTextUtils
 import com.denser.june.presentation.components.pickers.icon.*
-import com.denser.june.presentation.utils.tokenizePickerQuery
 import kotlinx.serialization.json.Json
 import org.junit.Assert.*
 import org.junit.Test
@@ -225,7 +225,7 @@ class IconCatalogTest {
         assertTrue("password" in privacyIds)
         assertTrue("fingerprint" in privacyIds)
         assertFalse("keyboard_command_key" in privacyIds)
-        assertTrue(tokenizePickerQuery("e-commerce") == listOf("e", "commerce"))
+        assertTrue(SearchTextUtils.tokenizeSearchWords("e-commerce") == listOf("e", "commerce"))
 
         val corpus = com.denser.june.presentation.utils.SearchCorpus(docs)
         for (q in listOf("happy", "dream", "car", "photo_camera", "airplne", "happy birthday", "cat")) {

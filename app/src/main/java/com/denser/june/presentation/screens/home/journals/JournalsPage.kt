@@ -1,7 +1,6 @@
 package com.denser.june.presentation.screens.home.journals
 
-import androidx.compose.animation.*
-import androidx.compose.foundation.*
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -10,15 +9,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.*
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.denser.june.core.R
 import com.denser.june.core.domain.model.Journal
 import com.denser.june.core.domain.model.enums.TimeFormat
-import com.denser.june.core.utils.toLocalDate
-import com.denser.june.presentation.components.JuneConnectedButtonGroup
 import com.denser.june.presentation.components.JunePlaceholderPage
 import com.denser.june.presentation.components.journal.*
 import com.denser.june.presentation.navigation.*
@@ -27,13 +22,6 @@ import com.denser.june.presentation.utils.UiUtils
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
-private data class SearchFilter(
-    val prefix: String,
-    val label: String,
-    val isSelected: Boolean,
-    val onToggle: () -> Unit
-)
-
 @OptIn(
     ExperimentalFoundationApi::class,
     ExperimentalMaterial3ExpressiveApi::class,
@@ -41,8 +29,6 @@ private data class SearchFilter(
 )
 @Composable
 fun JournalsPage(
-    isSelected: Boolean = true,
-    isSearchActive: Boolean = false,
     viewModel: JournalsVM = koinViewModel()
 ) {
     val navigator = koinInject<AppNavigator>()
@@ -50,31 +36,9 @@ fun JournalsPage(
     val is24Hour = timeFormat == TimeFormat.TWENTY_FOUR_HOUR
 
     val feedState by viewModel.feedUiState.collectAsStateWithLifecycle()
-    val isBookmarked by viewModel.isBookmarked.collectAsStateWithLifecycle()
-    val isDraft by viewModel.isDraft.collectAsStateWithLifecycle()
-    val hasMedia by viewModel.hasMedia.collectAsStateWithLifecycle()
-    val hasSong by viewModel.hasSong.collectAsStateWithLifecycle()
-    val hasLocation by viewModel.hasLocation.collectAsStateWithLifecycle()
-    val hasActiveFilters by viewModel.hasActiveFilters.collectAsStateWithLifecycle()
-
-    val feedListState = rememberLazyListState()
-    val searchListState = rememberLazyListState()
-    val listState = if (isSearchActive) searchListState else feedListState
-
-    LaunchedEffect(isSearchActive) {
-        if (isSearchActive) {
-            searchListState.scrollToItem(0)
-        }
-    }
-
-    LaunchedEffect(isBookmarked, isDraft, hasMedia, hasSong, hasLocation) {
-        if (isSearchActive) {
-            searchListState.scrollToItem(0)
-        }
-    }
+    val listState = rememberLazyListState()
 
     var selectedJournalForOptions by remember { mutableStateOf<Journal?>(null) }
-
     var journalToExport by remember { mutableStateOf<Journal?>(null) }
 
     ExportJournalSheet(
@@ -119,193 +83,85 @@ fun JournalsPage(
     val activeJournalId = if (isSplitActive) LocalEditorSwitchCoordinator.current?.activeJournalId else null
 
     Surface(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .widthIn(max = 760.dp)
+                .fillMaxSize(),
+            contentPadding = PaddingValues(vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            AnimatedVisibility(
-                visible = isSearchActive,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut()
-            ) {
-                val filters = listOf(
-                    SearchFilter(
-                        prefix = "is:",
-                        label = stringResource(R.string.bookmarked),
-                        isSelected = isBookmarked,
-                        onToggle = viewModel::toggleBookmarkFilter
-                    ),
-                    SearchFilter(
-                        prefix = "is:",
-                        label = stringResource(R.string.draft),
-                        isSelected = isDraft,
-                        onToggle = viewModel::toggleDraftFilter
-                    ),
-                    SearchFilter(
-                        prefix = "has:",
-                        label = stringResource(R.string.media),
-                        isSelected = hasMedia,
-                        onToggle = viewModel::toggleMediaFilter
-                    ),
-                    SearchFilter(
-                        prefix = "has:",
-                        label = stringResource(R.string.music),
-                        isSelected = hasSong,
-                        onToggle = viewModel::toggleSongFilter
-                    ),
-                    SearchFilter(
-                        prefix = "has:",
-                        label = stringResource(R.string.location),
-                        isSelected = hasLocation,
-                        onToggle = viewModel::toggleLocationFilter
-                    )
-                )
-
-                JuneConnectedButtonGroup(
-                    options = filters,
-                    selected = { it.isSelected },
-                    onSelect = { it.onToggle() },
-                    animateWidthOnPress = false,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(
-                        ButtonGroupDefaults.ConnectedSpaceBetween,
-                        Alignment.Start
-                    ),
-                    colors = ToggleButtonDefaults.toggleButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        checkedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                        checkedContentColor = MaterialTheme.colorScheme.onTertiaryContainer
-                    ),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
-                ) { filter, _ ->
-                    Text(
-                        text = buildAnnotatedString {
-                            withStyle(
-                                style = SpanStyle(
-                                    fontWeight = FontWeight.Normal,
-                                    color = LocalContentColor.current.copy(alpha = 0.6f)
-                                )
-                            ) {
-                                append(filter.prefix)
-                            }
-                            withStyle(
-                                style = SpanStyle(
-                                    fontWeight = FontWeight.Medium
-                                )
-                            ) {
-                                append(filter.label)
-                            }
-                        },
-                        style = MaterialTheme.typography.labelLarge,
-                        maxLines = 1,
-                        softWrap = false
+            if (feedState.isLoading) {
+                item {
+                    JunePlaceholderPage(
+                        modifier = Modifier.fillParentMaxHeight(0.8f),
+                        isLoading = true
                     )
                 }
-            }
-
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .widthIn(max = 760.dp)
-                    .fillMaxSize(),
-                contentPadding = PaddingValues(vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                if (feedState.isLoading) {
-                    item {
-                        JunePlaceholderPage(
-                            modifier = Modifier.fillParentMaxHeight(0.8f),
-                            isLoading = true
-                        )
-                    }
-                } else if (journals.isEmpty()) {
-                    item {
-                        JunePlaceholderPage(
-                            modifier = Modifier.fillParentMaxHeight(0.7f),
-                            icon = if (hasActiveFilters) R.drawable.search_off_24px else R.drawable.auto_stories_off_24px,
-                            title = stringResource(
-                                if (hasActiveFilters) R.string.no_matches_found else R.string.no_journals_yet
-                            ),
-                            subtitle = stringResource(
-                                if (hasActiveFilters) R.string.no_matches_found_desc else R.string.no_journals_yet_desc
-                            ),
-                            action = if (hasActiveFilters) {
-                                {
-                                    Button(
-                                        onClick = { viewModel.resetAllFilters() }
-                                    ) {
-                                        Text(stringResource(R.string.clear_filters))
-                                    }
-                                }
-                            } else {
-                                {
-                                    Button(
-                                        onClick = { navigator.navigateTo(Route.Editor()) }
-                                    ) {
-                                        Text(stringResource(R.string.new_journal))
-                                    }
-                                }
+            } else if (journals.isEmpty()) {
+                item {
+                    JunePlaceholderPage(
+                        modifier = Modifier.fillParentMaxHeight(0.7f),
+                        icon = R.drawable.auto_stories_off_24px,
+                        title = stringResource(R.string.no_journals_yet),
+                        subtitle = stringResource(R.string.no_journals_yet_desc),
+                        action = {
+                            Button(
+                                onClick = { navigator.navigateTo(Route.Editor()) }
+                            ) {
+                                Text(stringResource(R.string.new_journal))
                             }
+                        }
+                    )
+                }
+            } else {
+                val recentJournalId = journals.firstOrNull()?.id
+
+                if (recentJournalId != null) {
+                    item(key = "header_recent", contentType = "section_header") {
+                        SectionHeader(
+                            title = stringResource(R.string.recent),
+                            modifier = Modifier
+                                .padding(bottom = 6.dp)
+                                .animateItem()
                         )
                     }
-                } else {
-                    val isFilteringOrSearching = isSearchActive || hasActiveFilters
-                    val recentJournalId = if (isFilteringOrSearching) null else journals.firstOrNull()?.id
+                }
 
-                    if (!isFilteringOrSearching && recentJournalId != null) {
-                        item(key = "header_recent", contentType = "section_header") {
+                var hasShownMoreHeader = false
+
+                dayGroups.forEach { dayGroup ->
+                    val containsRecent = recentJournalId != null && dayGroup.journals.firstOrNull()?.id == recentJournalId
+
+                    if (!hasShownMoreHeader && !containsRecent && recentJournalId != null) {
+                        item(key = "header_more_${dayGroup.date}", contentType = "section_header") {
                             SectionHeader(
-                                title = stringResource(R.string.recent),
+                                title = stringResource(R.string.more_entries),
                                 modifier = Modifier
-                                    .padding(bottom = 6.dp)
+                                    .padding(top = 8.dp, bottom = 6.dp)
                                     .animateItem()
                             )
                         }
+                        hasShownMoreHeader = true
                     }
 
-                    var hasShownMoreHeader = false
-
-                    dayGroups.forEach { dayGroup ->
-                        val containsRecent = recentJournalId != null && dayGroup.journals.firstOrNull()?.id == recentJournalId
-
-                        if (!isFilteringOrSearching && !hasShownMoreHeader && !containsRecent && recentJournalId != null) {
-                            item(key = "header_more_${dayGroup.date}", contentType = "section_header") {
-                                SectionHeader(
-                                    title = stringResource(R.string.more_entries),
-                                    modifier = Modifier
-                                        .padding(top = 8.dp, bottom = 6.dp)
-                                        .animateItem()
-                                )
-                            }
-                            hasShownMoreHeader = true
-                        }
-
-                        dayJournalGroup(
-                            date = dayGroup.date,
-                            journals = dayGroup.journals,
-                            is24Hour = is24Hour,
-                            recentJournalId = recentJournalId,
-                            activeJournalId = activeJournalId,
-                            onToggleBookmark = { id -> viewModel.toggleBookmark(id) },
-                            onJournalClick = { journal ->
-                                navigator.navigateTo(Route.Editor(journal.id), isSingleTop = true)
-                            },
-                            onLongClick = { journal -> selectedJournalForOptions = journal },
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
-                    }
-                }
-                item {
-                    Spacer(
-                        modifier = Modifier.height(
-                            if (isSearchActive) 16.dp else UiUtils.BOTTOM_BAR_PADDING
-                        )
+                    dayJournalGroup(
+                        date = dayGroup.date,
+                        journals = dayGroup.journals,
+                        is24Hour = is24Hour,
+                        recentJournalId = recentJournalId,
+                        activeJournalId = activeJournalId,
+                        onToggleBookmark = { id -> viewModel.toggleBookmark(id) },
+                        onJournalClick = { journal ->
+                            navigator.navigateTo(Route.Editor(journal.id), isSingleTop = true)
+                        },
+                        onLongClick = { journal -> selectedJournalForOptions = journal },
+                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
+            }
+            item {
+                Spacer(modifier = Modifier.height(UiUtils.BOTTOM_BAR_PADDING))
             }
         }
     }
@@ -323,4 +179,3 @@ fun SectionHeader(
         modifier = modifier.padding(vertical = 4.dp, horizontal = 24.dp)
     )
 }
-

@@ -270,7 +270,7 @@ fun TimelinePage(
                         targetValue = if (isExpanded) -180f else 0f,
                         label = "Chevron Rotation"
                     )
-                    JuneSelectablePill(
+                    JunePill(
                         label = ym.month.getDisplayName(TextStyle.SHORT, platformLocale),
                         selected = isSelected,
                         onClick = {

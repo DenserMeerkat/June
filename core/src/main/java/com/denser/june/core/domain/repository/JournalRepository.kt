@@ -12,7 +12,8 @@ interface JournalRepository {
         isDraft: Boolean? = null,
         hasLocation: Boolean? = null,
         hasSong: Boolean? = null,
-        hasMedia: Boolean? = null
+        hasMedia: Boolean? = null,
+        hasAudio: Boolean? = null
     ): Flow<List<Journal>>
 
     suspend fun getAllJournals(): List<Journal>

@@ -11,7 +11,9 @@ import com.denser.june.core.di.coreModule
 import com.denser.june.core.domain.model.AppTheme
 import com.denser.june.presentation.navigation.AppNavigator
 import com.denser.june.presentation.navigation.JuneNavigator
+import com.denser.june.presentation.components.journal.JournalFeedStore
 import com.denser.june.presentation.screens.home.journals.JournalsVM
+import com.denser.june.presentation.screens.search.SearchVM
 import com.denser.june.presentation.screens.editor.EditorVM
 import com.denser.june.presentation.screens.home.tags.*
 import com.denser.june.presentation.screens.settings.SettingsVM
@@ -62,6 +64,7 @@ val juneModules = module {
     single { StartupManager(get(), get()) }
     singleOf(::ExternalIntentProcessor)
     singleOf(::LockSessionVM)
+    singleOf(::JournalFeedStore)
     viewModelOf(::SettingsVM)
     viewModel { params ->
         EditorVM(
@@ -76,6 +79,7 @@ val juneModules = module {
         )
     }
     viewModelOf(::JournalsVM)
+    viewModelOf(::SearchVM)
     viewModelOf(::TagsVM)
     viewModelOf(::TagDetailVM)
     viewModelOf(::TimelineVM)

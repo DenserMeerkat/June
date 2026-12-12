@@ -547,7 +547,7 @@ fun MapSettingsScreen() {
                         val isSelected = selectedTabIndex == index
                         val isActive = currentProvider == tabProvider
 
-                        JuneSelectablePill(
+                        JunePill(
                             label = title,
                             selected = isSelected,
                             onClick = {
