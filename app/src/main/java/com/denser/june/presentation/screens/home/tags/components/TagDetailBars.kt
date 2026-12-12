@@ -49,9 +49,16 @@ fun TagDetailTopBar(
                 ) {
                     items(activeTags.distinct(), key = { it }) { tagName ->
                         val tagMeta = tagMetadataMap[tagName] ?: Tag(name = tagName)
-                        ActiveTagPill(
+                        TagPill(
                             tag = tagMeta,
-                            onRemove = { onRemoveActiveTag(tagName) }
+                            showLabel = false,
+                            avatarSize = 24.dp,
+                            borderWidth = 0.dp,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentPadding = PaddingValues(start = 4.dp, end = 8.dp),
+                            trailingIcon = painterResource(R.drawable.close_24px),
+                            trailingIconDescription = stringResource(R.string.action_remove),
+                            onClick = { onRemoveActiveTag(tagName) }
                         )
                     }
                 }
@@ -93,33 +100,6 @@ fun TagDetailTopBar(
             }
         }
     )
-}
-
-@Composable
-private fun ActiveTagPill(
-    tag: Tag,
-    onRemove: () -> Unit
-) {
-    Surface(
-        onClick = onRemove,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = MaterialTheme.colorScheme.onSurface
-    ) {
-        Row(
-            modifier = Modifier.padding(start = 4.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            TagAvatar(tag = tag, size = 24.dp)
-            Icon(
-                painter = painterResource(R.drawable.close_24px),
-                contentDescription = stringResource(R.string.action_remove),
-                modifier = Modifier.size(14.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
 }
 
 @Composable

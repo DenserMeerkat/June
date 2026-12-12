@@ -1,5 +1,6 @@
 package com.denser.june.presentation.components.pickers.emoji
 
+import com.denser.june.core.utils.SearchTextUtils
 import com.denser.june.presentation.utils.*
 
 private const val FIELD_WEIGHT_NAME = 3.0f
@@ -11,23 +12,23 @@ fun buildEmojiSearchDocuments(emojis: List<BundledEmoji>): List<SearchDocument<B
     emojis.map { emoji ->
         SearchDocument(
             item = emoji,
-            normalizedName = normalizeSearchQuery(emoji.name),
+            normalizedName = SearchTextUtils.normalizeSearchQuery(emoji.name),
             fields = listOf(
                 IndexedField(
-                    words = tokenizeSearchWords(emoji.name, deduplicate = false),
+                    words = SearchTextUtils.tokenizeSearchWords(emoji.name, deduplicate = false),
                     weight = FIELD_WEIGHT_NAME,
                 ),
                 IndexedField(
-                    words = tokenizeSearchWords(emoji.slug, deduplicate = false),
+                    words = SearchTextUtils.tokenizeSearchWords(emoji.slug, deduplicate = false),
                     weight = FIELD_WEIGHT_SLUG,
                 ),
                 IndexedField(
-                    words = tokenizeSearchWords(emoji.keywords, deduplicate = true),
+                    words = SearchTextUtils.tokenizeSearchWords(emoji.keywords, deduplicate = true),
                     weight = FIELD_WEIGHT_KEYWORDS,
                     prefixMatchEnabled = false,
                 ),
                 IndexedField(
-                    words = tokenizeSearchWords(emoji.category, deduplicate = true),
+                    words = SearchTextUtils.tokenizeSearchWords(emoji.category, deduplicate = true),
                     weight = FIELD_WEIGHT_CATEGORY,
                     prefixMatchEnabled = false,
                 ),
@@ -40,7 +41,7 @@ fun searchEmojiDocuments(
     rawQuery: String,
     selectedCategoryKey: String = "",
 ): List<BundledEmoji> {
-    val tokens = tokenizePickerQuery(rawQuery)
+    val tokens = SearchTextUtils.tokenizeSearchWords(rawQuery, deduplicate = false)
     if (tokens.isEmpty()) {
         if (selectedCategoryKey.isEmpty()) return documents.map { it.item }
         return documents.asSequence().map { it.item }.filter { it.category == selectedCategoryKey }.toList()
@@ -57,7 +58,7 @@ fun searchEmojiCorpus(
     rawQuery: String,
     selectedCategoryKey: String = "",
 ): List<BundledEmoji> {
-    val tokens = tokenizePickerQuery(rawQuery)
+    val tokens = SearchTextUtils.tokenizeSearchWords(rawQuery, deduplicate = false)
     if (tokens.isEmpty()) {
         val documents = corpus.documents
         if (selectedCategoryKey.isEmpty()) return documents.map { it.item }

@@ -21,6 +21,9 @@ import com.denser.june.core.domain.model.enums.TagCategory
 import com.denser.june.core.utils.TagUtils
 import com.denser.june.presentation.components.JuneConnectedButtonGroup
 import com.denser.june.presentation.components.pickers.PickerSearchBar
+import com.denser.june.presentation.components.tags.TagCategoryOrder
+import com.denser.june.presentation.components.tags.TagPickerTab
+import com.denser.june.presentation.components.tags.toPickerTab
 import com.denser.june.presentation.utils.TagUiUtils
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -204,7 +207,7 @@ private fun QuickCreateSuggestionsRow(
     onCreateCategory: (TagCategory) -> Unit
 ) {
     val creatable = remember(cleanQuery, existingTagNames) {
-        TAG_PICKER_CATEGORY_ORDER.mapNotNull { category ->
+        TagCategoryOrder.mapNotNull { category ->
             val canonical = TagUtils.buildCanonicalName(cleanQuery, category) ?: return@mapNotNull null
             val exists = existingTagNames.any { it.equals(canonical, ignoreCase = true) }
             if (exists) null else category to canonical

@@ -44,6 +44,26 @@ fun Long.toMonthDay(): String = formatWith("MMM dd")
 
 fun Long.toMediumDate(): String = formatWith("MMM d, yyyy")
 
+fun Long.toCompactDate(referenceYear: Int = LocalDate.now().year): String {
+    val date = this.toLocalDate()
+    return if (date.year == referenceYear) formatWith("MMM d") else formatWith("MMM d, yy")
+}
+
+fun formatCompactDateRange(
+    startDateMillis: Long?,
+    endDateMillis: Long?,
+    fallback: String = ""
+): String {
+    val from = startDateMillis?.toCompactDate()
+    val to = endDateMillis?.toCompactDate()
+    return when {
+        from != null && to != null -> "$from – $to"
+        from != null -> "$from – …"
+        to != null -> "… – $to"
+        else -> fallback
+    }
+}
+
 fun Long.toExifDateTimeDisplay(): String {
     val timeStr = formatWith("HH:mm")
     return if (timeStr == "00:00") {

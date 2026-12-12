@@ -15,7 +15,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.denser.june.core.R
-import com.denser.june.presentation.components.JuneSelectablePill
+import com.denser.june.presentation.components.JunePill
 
 private val StickyYearWidth = 60.dp
 
@@ -160,7 +160,7 @@ fun TimelineYearStrip(
                 val isSelected = year == selectedYear
                 val hideInlineForEdgeStick = isSelected && stickyEdge != StickyEdge.NONE
 
-                JuneSelectablePill(
+                JunePill(
                     label = year.toString(),
                     selected = isSelected,
                     onClick = {
@@ -204,7 +204,7 @@ fun TimelineYearStrip(
                         end = if (isLeft) 14.dp else 16.dp
                     )
             ) {
-                JuneSelectablePill(
+                JunePill(
                     label = selectedYear.toString(),
                     selected = true,
                     onClick = onCloseClick,
