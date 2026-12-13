@@ -50,7 +50,7 @@
     <string name="options">Optionen</string>
     <string name="paste_link_placeholder">Link hier einfügen...</string>
     <string name="permanently_delete">Dauerhaft löschen</string>
-    <string name="permanently_delete_all">Alles dauerhaft löschen</string>
+    <string name="delete_forever">Endgültig löschen</string>
     <string name="record_video">Video aufnehmen</string>
     <string name="refresh">Neu laden</string>
     <string name="remove_bookmark">Lesezeichen entfernen</string>
@@ -370,6 +370,11 @@
     <string name="bin_empty_desc">Gelöschte Tagebücher werden hier 30 Tage lang angezeigt, bevor sie endgültig entfernt werden.</string>
     <string name="bin_is_empty">Papierkorb ist leer</string>
     <string name="bin_retention_notice">Gegenstände im Papierkorb werden nach 30 Tagen dauerhaft gelöscht.</string>
+    <string name="bin_retention_days_notice">Elemente im Papierkorb werden nach %1$d Tagen dauerhaft gelöscht.</string>
+    <string name="bin_retention_never_notice">Elemente bleiben im Papierkorb, bis sie manuell gelöscht werden.</string>
+    <string name="bin_preferences">Papierkorb-Einstellungen</string>
+    <string name="bin_preferences_desc">Wähle, wie lange gelöschte Einträge im Papierkorb bleiben.</string>
+    <string name="bin_auto_delete_info">Abgelaufene Einträge und ungenutzte Anhänge werden automatisch dauerhaft entfernt.</string>
     <string name="delete_journal_local_desc">Dieses Tagebuch dauerhaft löschen? Diese Aktion kann nicht rückgängig gemacht werden.</string>
     <string name="delete_journal_sync_desc">Dieses Tagebuch dauerhaft von diesem Gerät und deinem Online-Speicher löschen? Diese Aktion kann nicht rückgängig gemacht werden.</string>
     <string name="empty_bin">Papierkorb leeren</string>
@@ -451,6 +456,11 @@
     <string name="changelog_desc">Versionsverlauf anzeigen</string>
     <string name="check_for_updates">Nach Updates suchen</string>
     <string name="check_for_updates_desc">Prüfe, ob eine neuere Version verfügbar ist</string>
+    <string name="auto_check">Automatisch prüfen</string>
+    <string name="manual">Manuell</string>
+    <string name="every_launch">Bei jedem Start</string>
+    <string name="action_check">Prüfen</string>
+    <string name="action_retry">Wiederholen</string>
     <string name="developer_profile">Entwicklerprofil</string>
     <string name="license">Lizenz</string>
     <string name="map_credits">Karten-Quellennachweis</string>
@@ -467,6 +477,18 @@
     <string name="search_your_journal">Suche dein Tagebuch</string>
     <string name="tags">Stichworte</string>
     <string name="timeline">Zeitleiste</string>
+    <string name="date">Datum</string>
+    <string name="emoji">Emoji</string>
+    <string name="from">Von</string>
+    <string name="last_7_days">Letzte 7 Tage</string>
+    <string name="last_30_days">Letzte 30 Tage</string>
+    <string name="no_filters_applied">Keine Filter aktiv</string>
+    <string name="photos">Fotos</string>
+    <string name="this_month">Dieser Monat</string>
+    <string name="this_year">Dieses Jahr</string>
+    <string name="last_year">Letztes Jahr</string>
+    <string name="to">Bis</string>
+    <string name="videos">Videos</string>
     <string name="add_attachment">Anhang hinzufügen</string>
     <string name="add_emoji">Emoji hinzufügen</string>
     <string name="add_item">Füge Gegenstand hinzu</string>
@@ -498,6 +520,9 @@
     <string name="entry_saved_default_theme">Eintrag mit Standard-Design gespeichert</string>
     <string name="reset_plus_status">Plus-Status zurücksetzen</string>
     <string name="plus_status_reset">Plus-Status wurde zurückgesetzt</string>
+    <string name="reset_whats_new">Neuerungen zurücksetzen</string>
+    <string name="whats_new_reset">Neuerungen für nächsten Start zurückgesetzt</string>
+    <string name="simulate_update">Update simulieren</string>
     <string name="record_audio">Audio aufnehmen</string>
     <string name="attach_audio">Audio anhängen</string>
     <string name="add_or_record_audio">Audio hinzufügen oder aufnehmen</string>
@@ -535,6 +560,12 @@
     <string name="actions">Aktionen</string>
     <string name="activities">Aktivitäten</string>
     <string name="all">Alle</string>
+    <string name="auto_delete">Auto-Löschung</string>
+    <string name="auto_delete_after">Automatisch löschen nach</string>
+    <string name="days_left">Noch %1$d T</string>
+    <string name="deleted">Gelöscht</string>
+    <string name="never">Nie</string>
+    <string name="storage">Speicher</string>
     <string name="already_exists">Existiert bereits</string>
     <string name="cd_clear_search">Suche löschen</string>
     <string name="cd_open_provider">%1$s öffnen</string>
@@ -572,5 +603,17 @@
     <plurals name="entries_count">
         <item quantity="one">%1$d Eintrag</item>
         <item quantity="other">%1$d Einträge</item>
+    </plurals>
+    <plurals name="days_count">
+        <item quantity="one">%1$d Tag</item>
+        <item quantity="other">%1$d Tage</item>
+    </plurals>
+    <plurals name="in_days">
+        <item quantity="one">In %1$d Tag</item>
+        <item quantity="other">In %1$d Tagen</item>
+    </plurals>
+    <plurals name="bin_shorten_confirm_desc">
+        <item quantity="one">%1$d Eintrag älter als %2$d Tage wird dauerhaft gelöscht.</item>
+        <item quantity="other">%1$d Einträge älter als %2$d Tage werden dauerhaft gelöscht.</item>
     </plurals>
 </resources>

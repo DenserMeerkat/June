@@ -58,7 +58,7 @@
     <string name="options">Opciones</string>
     <string name="paste_link_placeholder">Pega el enlace aquí...</string>
     <string name="permanently_delete">Eliminar permanentemente</string>
-    <string name="permanently_delete_all">Eliminar Todo Permanentemente</string>
+    <string name="delete_forever">Eliminar para siempre</string>
     <string name="record_video">Grabar video</string>
     <string name="refresh">Recargar</string>
     <string name="remove_bookmark">Eliminar marcador</string>
@@ -430,6 +430,11 @@
     <string name="bin_empty_desc">Los diarios eliminados aparecerán aquí durante 30 días antes de eliminarse de forma permanente.</string>
     <string name="bin_is_empty">La papelera está vacía</string>
     <string name="bin_retention_notice">Los elementos en la papelera se eliminarán permanentemente tras 30 días.</string>
+    <string name="bin_retention_days_notice">Los elementos en la papelera se eliminarán permanentemente tras %1$d días.</string>
+    <string name="bin_retention_never_notice">Los elementos permanecen en la papelera hasta que se eliminen manualmente.</string>
+    <string name="bin_preferences">Preferencias de la papelera</string>
+    <string name="bin_preferences_desc">Elige cuánto tiempo permanecen las entradas eliminadas en la papelera.</string>
+    <string name="bin_auto_delete_info">Las entradas caducadas y los adjuntos sin usar se eliminan permanentemente de forma automática.</string>
     <string name="delete_journal_local_desc">¿Eliminar este diario permanentemente? Esta acción no se puede deshacer.</string>
     <string name="delete_journal_sync_desc">¿Eliminar este diario permanentemente de este dispositivo y de tu almacenamiento en la nube? Esta acción no se puede deshacer.</string>
     <string name="empty_bin">Vaciar Papelera</string>
@@ -519,6 +524,11 @@
     <string name="changelog_desc">Ver el historial de lanzamientos</string>
     <string name="check_for_updates">Buscar Actualizaciones</string>
     <string name="check_for_updates_desc">Comprueba si hay una nueva versión disponible</string>
+    <string name="auto_check">Comprobación automática</string>
+    <string name="manual">Manual</string>
+    <string name="every_launch">Cada inicio</string>
+    <string name="action_check">Comprobar</string>
+    <string name="action_retry">Reintentar</string>
     <string name="developer_profile">Perfil del desarrollador</string>
     <string name="license">Licencia</string>
     <string name="map_credits">Créditos del mapa</string>
@@ -537,6 +547,18 @@
     <string name="search_your_journal">Busca en tu diario</string>
     <string name="tags">Etiquetas</string>
     <string name="timeline">Cronología</string>
+    <string name="date">Fecha</string>
+    <string name="emoji">Emoji</string>
+    <string name="from">Desde</string>
+    <string name="last_7_days">Últimos 7 días</string>
+    <string name="last_30_days">Últimos 30 días</string>
+    <string name="no_filters_applied">Sin filtros aplicados</string>
+    <string name="photos">Fotos</string>
+    <string name="this_month">Este mes</string>
+    <string name="this_year">Este año</string>
+    <string name="last_year">El año pasado</string>
+    <string name="to">Hasta</string>
+    <string name="videos">Videos</string>
 
     <!-- Editor & Formatting -->
     <string name="add_attachment">Adjuntar Archivo</string>
@@ -572,6 +594,9 @@
     <string name="entry_saved_default_theme">Entrada guardada con el tema predeterminado</string>
     <string name="reset_plus_status">Reiniciar Estado Plus</string>
     <string name="plus_status_reset">El estado de Plus ha sido reiniciado</string>
+    <string name="reset_whats_new">Restablecer novedades</string>
+    <string name="whats_new_reset">Novedades restablecidas para el próximo inicio</string>
+    <string name="simulate_update">Simular actualización</string>
     <string name="record_audio">Grabar audio</string>
     <string name="attach_audio">Adjuntar audio</string>
     <string name="add_or_record_audio">Agregar o grabar audio</string>
@@ -585,6 +610,12 @@
     <string name="actions">Acciones</string>
     <string name="activities">Actividades</string>
     <string name="all">Todo</string>
+    <string name="auto_delete">Autoeliminar</string>
+    <string name="auto_delete_after">Eliminar automáticamente tras</string>
+    <string name="days_left">Quedan %1$dd</string>
+    <string name="deleted">Eliminado</string>
+    <string name="never">Nunca</string>
+    <string name="storage">Almacenamiento</string>
     <string name="already_exists">Ya existe</string>
     <string name="cd_clear_search">Borrar búsqueda</string>
     <string name="cd_open_provider">Abrir %1$s</string>
@@ -622,5 +653,17 @@
     <plurals name="entries_count">
         <item quantity="one">%1$d entrada</item>
         <item quantity="other">%1$d entradas</item>
+    </plurals>
+    <plurals name="days_count">
+        <item quantity="one">%1$d día</item>
+        <item quantity="other">%1$d días</item>
+    </plurals>
+    <plurals name="in_days">
+        <item quantity="one">En %1$d día</item>
+        <item quantity="other">En %1$d días</item>
+    </plurals>
+    <plurals name="bin_shorten_confirm_desc">
+        <item quantity="one">%1$d entrada con más de %2$d días se eliminará permanentemente.</item>
+        <item quantity="other">%1$d entradas con más de %2$d días se eliminarán permanentemente.</item>
     </plurals>
 </resources>

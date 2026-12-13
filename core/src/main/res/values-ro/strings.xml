@@ -49,7 +49,7 @@
     <string name="options">Opțiuni</string>
     <string name="paste_link_placeholder">Inserează link aici...</string>
     <string name="permanently_delete">Șterge Permanent</string>
-    <string name="permanently_delete_all">Șterge Tot Permanent</string>
+    <string name="delete_forever">Șterge definitiv</string>
     <string name="record_video">Înregistrează Video</string>
     <string name="refresh">Reîmprospătează</string>
     <string name="remove_bookmark">Șterge Semn de Carte</string>
@@ -399,6 +399,11 @@
     <string name="bin_empty_desc">Jurnalele șterse vor apărea aici pentru 30 de zile înainte de a fi șterse permanent.</string>
     <string name="bin_is_empty">Coșul este gol</string>
     <string name="bin_retention_notice">Itemele din Coș vor fi șterse permanent după 30 de zile.</string>
+    <string name="bin_retention_days_notice">Itemele din Coș vor fi șterse permanent după %1$d zile.</string>
+    <string name="bin_retention_never_notice">Itemele rămân în Coș până când sunt șterse manual.</string>
+    <string name="bin_preferences">Preferințe Coș</string>
+    <string name="bin_preferences_desc">Alege cât timp rămân intrările șterse în Coș.</string>
+    <string name="bin_auto_delete_info">Intrările expirate și atașamentele neutilizate sunt șterse permanent în mod automat.</string>
     <string name="delete_journal_local_desc">Șterge acest jurnal permanent? Această acțiune nu poate fi neterminată.</string>
     <string name="delete_journal_sync_desc">Șterge acest jurnal permanent de pe acest dispozitiv și stocare cloud? Această acțiune nu poate fi neterminată.</string>
     <string name="empty_bin">Golește Coșul</string>
@@ -480,6 +485,11 @@
     <string name="changelog_desc">Vezi istoria lansărilor</string>
     <string name="check_for_updates">Verifică pentru Actualizări</string>
     <string name="check_for_updates_desc">Verifică dacă o nouă versiune este disponibilă</string>
+    <string name="auto_check">Verificare automată</string>
+    <string name="manual">Manual</string>
+    <string name="every_launch">La fiecare lansare</string>
+    <string name="action_check">Verifică</string>
+    <string name="action_retry">Reîncearcă</string>
     <string name="developer_profile">Profilul dezvoltatorului</string>
     <string name="license">Licență</string>
     <string name="map_credits">Credite Hartă</string>
@@ -496,6 +506,18 @@
     <string name="search_your_journal">Caută în jurnalul tău</string>
     <string name="tags">Tag-uri</string>
     <string name="timeline">Cronologie</string>
+    <string name="date">Dată</string>
+    <string name="emoji">Emoji</string>
+    <string name="from">De la</string>
+    <string name="last_7_days">Ultimele 7 zile</string>
+    <string name="last_30_days">Ultimele 30 de zile</string>
+    <string name="no_filters_applied">Niciun filtru aplicat</string>
+    <string name="photos">Fotografii</string>
+    <string name="this_month">Luna aceasta</string>
+    <string name="this_year">Anul acesta</string>
+    <string name="last_year">Anul trecut</string>
+    <string name="to">Până la</string>
+    <string name="videos">Videoclipuri</string>
     <string name="add_attachment">Adaugă Atașament</string>
     <string name="add_emoji">Adaugă Emoji</string>
     <string name="add_item">Adaugă Item</string>
@@ -527,6 +549,9 @@
     <string name="entry_saved_default_theme">Intrare salvată cu tema implicită</string>
     <string name="reset_plus_status">Resetează Starea Plus</string>
     <string name="plus_status_reset">Starea Plus a fost resetată</string>
+    <string name="reset_whats_new">Resetează Noutățile</string>
+    <string name="whats_new_reset">Noutățile au fost resetate pentru următoarea lansare</string>
+    <string name="simulate_update">Simulează actualizare</string>
     <string name="record_audio">Înregistrează Audio</string>
     <string name="attach_audio">Atașează Audio</string>
     <string name="add_or_record_audio">Adaugă sau înregistrează audio</string>
@@ -540,6 +565,12 @@
     <string name="actions">Acțiuni</string>
     <string name="activities">Activități</string>
     <string name="all">Toate</string>
+    <string name="auto_delete">Ștergere automată</string>
+    <string name="auto_delete_after">Șterge automat după</string>
+    <string name="days_left">Mai sunt %1$dz</string>
+    <string name="deleted">Șters</string>
+    <string name="never">Niciodată</string>
+    <string name="storage">Stocare</string>
     <string name="already_exists">Există deja</string>
     <string name="cd_clear_search">Șterge căutarea</string>
     <string name="cd_open_provider">Deschide %1$s</string>
@@ -578,5 +609,20 @@
         <item quantity="one">%1$d intrare</item>
         <item quantity="few">%1$d intrări</item>
         <item quantity="other">%1$d de intrări</item>
+    </plurals>
+    <plurals name="days_count">
+        <item quantity="one">%1$d zi</item>
+        <item quantity="few">%1$d zile</item>
+        <item quantity="other">%1$d de zile</item>
+    </plurals>
+    <plurals name="in_days">
+        <item quantity="one">În %1$d zi</item>
+        <item quantity="few">În %1$d zile</item>
+        <item quantity="other">În %1$d de zile</item>
+    </plurals>
+    <plurals name="bin_shorten_confirm_desc">
+        <item quantity="one">%1$d intrare mai veche de %2$d zile va fi ștearsă permanent.</item>
+        <item quantity="few">%1$d intrări mai vechi de %2$d zile vor fi șterse permanent.</item>
+        <item quantity="other">%1$d de intrări mai vechi de %2$d zile vor fi șterse permanent.</item>
     </plurals>
 </resources>

@@ -53,7 +53,7 @@
     <string name="options">选项</string>
     <string name="paste_link_placeholder">将链接粘贴在此处...</string>
     <string name="permanently_delete">永久删除</string>
-    <string name="permanently_delete_all">永久删除所有内容</string>
+    <string name="delete_forever">永久删除</string>
     <string name="record_video">录制视频</string>
     <string name="refresh">刷新</string>
     <string name="remove_bookmark">移除书签</string>
@@ -405,6 +405,11 @@
     <string name="bin_empty_desc">您删除的日记将在这里保留 30 天，之后才会被永久删除。</string>
     <string name="bin_is_empty">回收站为空</string>
     <string name="bin_retention_notice">回收站中的项目将在30天后被永久删除。</string>
+    <string name="bin_retention_days_notice">回收站中的项目将在 %1$d 天后被永久删除。</string>
+    <string name="bin_retention_never_notice">项目将保留在回收站中，直至手动删除。</string>
+    <string name="bin_preferences">回收站偏好设置</string>
+    <string name="bin_preferences_desc">选择已删除条目在回收站中保留的时间。</string>
+    <string name="bin_auto_delete_info">过期条目和未使用的附件将被自动永久清除。</string>
     <string name="delete_journal_local_desc">要永久删除这篇日记吗？此操作无法撤销。</string>
     <string name="delete_journal_sync_desc">要从本设备和您的云存储中永久删除此日记吗？此操作无法撤销。</string>
     <string name="empty_bin">清空回收站</string>
@@ -490,6 +495,11 @@
     <string name="changelog_desc">查看版本历史记录</string>
     <string name="check_for_updates">检查更新</string>
     <string name="check_for_updates_desc">检查是否有更新版本</string>
+    <string name="auto_check">自动检查</string>
+    <string name="manual">手动</string>
+    <string name="every_launch">每次启动</string>
+    <string name="action_check">检查</string>
+    <string name="action_retry">重试</string>
     <string name="developer_profile">开发者简介</string>
     <string name="license">许可协议</string>
     <string name="map_credits">地图来源</string>
@@ -507,6 +517,18 @@
     <string name="search_your_journal">在你的日记中搜索</string>
     <string name="tags">标签</string>
     <string name="timeline">时间线</string>
+    <string name="date">日期</string>
+    <string name="emoji">表情符号</string>
+    <string name="from">从</string>
+    <string name="last_7_days">过去 7 天</string>
+    <string name="last_30_days">过去 30 天</string>
+    <string name="no_filters_applied">未应用筛选条件</string>
+    <string name="photos">照片</string>
+    <string name="this_month">本月</string>
+    <string name="this_year">今年</string>
+    <string name="last_year">去年</string>
+    <string name="to">至</string>
+    <string name="videos">视频</string>
     <!-- Editor & Formatting -->
     <string name="add_attachment">添加附件</string>
     <string name="add_emoji">添加表情</string>
@@ -540,6 +562,9 @@
     <string name="entry_saved_default_theme">已使用默认样式保存日记</string>
     <string name="reset_plus_status">重置 Plus 状态</string>
     <string name="plus_status_reset">Plus 状态已重置</string>
+    <string name="reset_whats_new">重置更新日志弹窗</string>
+    <string name="whats_new_reset">将在下次启动时显示更新日志</string>
+    <string name="simulate_update">模拟更新</string>
     <string name="record_audio">录制音频</string>
     <string name="attach_audio">附加音频</string>
     <string name="add_or_record_audio">添加或录制音频</string>
@@ -553,6 +578,12 @@
     <string name="actions">操作</string>
     <string name="activities">活动</string>
     <string name="all">全部</string>
+    <string name="auto_delete">自动删除</string>
+    <string name="auto_delete_after">自动删除周期</string>
+    <string name="days_left">剩 %1$d 天</string>
+    <string name="deleted">删除时间</string>
+    <string name="never">从不</string>
+    <string name="storage">存储</string>
     <string name="already_exists">已存在</string>
     <string name="cd_clear_search">清除搜索</string>
     <string name="cd_open_provider">打开 %1$s</string>
@@ -589,5 +620,14 @@
     <string name="writing">写作</string>
     <plurals name="entries_count">
         <item quantity="other">%1$d 篇</item>
+    </plurals>
+    <plurals name="days_count">
+        <item quantity="other">%1$d 天</item>
+    </plurals>
+    <plurals name="in_days">
+        <item quantity="other">%1$d 天后</item>
+    </plurals>
+    <plurals name="bin_shorten_confirm_desc">
+        <item quantity="other">将永久删除 %1$d 条超过 %2$d 天的条目。</item>
     </plurals>
 </resources>

@@ -58,7 +58,7 @@
     <string name="options">選項</string>
     <string name="paste_link_placeholder">在此貼上連結…</string>
     <string name="permanently_delete">永久刪除</string>
-    <string name="permanently_delete_all">永久全部刪除</string>
+    <string name="delete_forever">永久刪除</string>
     <string name="record_video">錄製影片</string>
     <string name="refresh">重新整理</string>
     <string name="remove_bookmark">移除書籤</string>
@@ -424,6 +424,11 @@
     <string name="bin_empty_desc">你刪除的日記將保留在此處 30 天，之後會永久刪除。</string>
     <string name="bin_is_empty">回收桶為空</string>
     <string name="bin_retention_notice">回收桶內的項目將在 30 天後永久刪除。</string>
+    <string name="bin_retention_days_notice">回收桶內的項目將在 %1$d 天後永久刪除。</string>
+    <string name="bin_retention_never_notice">項目將保留在回收桶中，直到手動刪除為止。</string>
+    <string name="bin_preferences">回收桶偏好設定</string>
+    <string name="bin_preferences_desc">選擇已刪除項目在回收桶中保留的時間。</string>
+    <string name="bin_auto_delete_info">過期項目與未使用的附件將會自動永久移除。</string>
     <string name="delete_journal_local_desc">確定要永久刪除這篇日記嗎？此動作無法復原。</string>
     <string name="delete_journal_sync_desc">確定要從此裝置和雲端儲存空間中永久刪除這篇日記嗎？此動作無法復原。</string>
     <string name="empty_bin">清空回收桶</string>
@@ -513,6 +518,11 @@
     <string name="changelog_desc">檢視各版本更新記錄</string>
     <string name="check_for_updates">檢查更新</string>
     <string name="check_for_updates_desc">檢查是否有新版本可供下載</string>
+    <string name="auto_check">自動檢查</string>
+    <string name="manual">手動</string>
+    <string name="every_launch">每次啟動</string>
+    <string name="action_check">檢查</string>
+    <string name="action_retry">重試</string>
     <string name="developer_profile">開發者個人簡介</string>
     <string name="license">授權條款</string>
     <string name="map_credits">地圖圖資致謝</string>
@@ -531,6 +541,18 @@
     <string name="search_your_journal">搜尋你的日記…</string>
     <string name="tags">標籤</string>
     <string name="timeline">時間軸</string>
+    <string name="date">日期</string>
+    <string name="emoji">表情符號</string>
+    <string name="from">從</string>
+    <string name="last_7_days">過去 7 天</string>
+    <string name="last_30_days">過去 30 天</string>
+    <string name="no_filters_applied">未套用篩選條件</string>
+    <string name="photos">照片</string>
+    <string name="this_month">本月</string>
+    <string name="this_year">今年</string>
+    <string name="last_year">去年</string>
+    <string name="to">至</string>
+    <string name="videos">影片</string>
 
     <!-- Editor & Formatting -->
     <string name="add_attachment">新增附件</string>
@@ -566,6 +588,9 @@
     <string name="entry_saved_default_theme">已使用預設樣式儲存日記</string>
     <string name="reset_plus_status">重設 Plus 狀態</string>
     <string name="plus_status_reset">Plus 狀態已重設</string>
+    <string name="reset_whats_new">重設「最新消息」</string>
+    <string name="whats_new_reset">將於下次啟動時重新顯示最新消息</string>
+    <string name="simulate_update">模擬更新</string>
     <string name="record_audio">錄製音訊</string>
     <string name="attach_audio">附加音訊</string>
     <string name="add_or_record_audio">新增或錄製音訊</string>
@@ -579,6 +604,12 @@
     <string name="actions">操作</string>
     <string name="activities">活動</string>
     <string name="all">全部</string>
+    <string name="auto_delete">自動刪除</string>
+    <string name="auto_delete_after">自動刪除時間</string>
+    <string name="days_left">剩 %1$d 天</string>
+    <string name="deleted">刪除時間</string>
+    <string name="never">永不</string>
+    <string name="storage">儲存空間</string>
     <string name="already_exists">已存在</string>
     <string name="cd_clear_search">清除搜尋</string>
     <string name="cd_open_provider">開啟 %1$s</string>
@@ -615,5 +646,14 @@
     <string name="writing">寫作</string>
     <plurals name="entries_count">
         <item quantity="other">%1$d 篇</item>
+    </plurals>
+    <plurals name="days_count">
+        <item quantity="other">%1$d 天</item>
+    </plurals>
+    <plurals name="in_days">
+        <item quantity="other">%1$d 天後</item>
+    </plurals>
+    <plurals name="bin_shorten_confirm_desc">
+        <item quantity="other">將永久刪除 %1$d 筆超過 %2$d 天的項目。</item>
     </plurals>
 </resources>

@@ -30,7 +30,6 @@
     <string name="options">Options</string>
     <string name="paste_link_placeholder">Coller le lien ici...</string>
     <string name="permanently_delete">Supprimer Définitivement</string>
-    <string name="permanently_delete_all">Tout Supprimer Définitivement</string>
     <string name="record_video">Enregistrer une Vidéo</string>
     <string name="refresh">Rafraîchir</string>
     <string name="action_remove">Enlever</string>

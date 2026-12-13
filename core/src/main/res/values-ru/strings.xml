@@ -50,7 +50,7 @@
     <string name="options">Параметры</string>
     <string name="paste_link_placeholder">Вставить ссылку сюда...</string>
     <string name="permanently_delete">Удалить навсегда</string>
-    <string name="permanently_delete_all">Удалить все навсегда</string>
+    <string name="delete_forever">Удалить навсегда</string>
     <string name="record_video">Записать видео</string>
     <string name="refresh">Обновить</string>
     <string name="remove_bookmark">Убрать закладку</string>
@@ -370,6 +370,11 @@
     <string name="bin_empty_desc">Удаленные записи хранятся здесь 30 дней перед окончательным удалением.</string>
     <string name="bin_is_empty">Корзина пуста</string>
     <string name="bin_retention_notice">Объекты в корзине будут окончательно удалены через 30 дней.</string>
+    <string name="bin_retention_days_notice">Объекты в корзине будут окончательно удалены через %1$d дн.</string>
+    <string name="bin_retention_never_notice">Объекты остаются в корзине до удаления вручную.</string>
+    <string name="bin_preferences">Настройки корзины</string>
+    <string name="bin_preferences_desc">Выберите, как долго удаленные записи хранятся в корзине.</string>
+    <string name="bin_auto_delete_info">Просроченные записи и неиспользуемые вложения удаляются навсегда автоматически.</string>
     <string name="delete_journal_local_desc">Удалить эту запись навсегда? Это действие нельзя отменить.</string>
     <string name="delete_journal_sync_desc">Удалить эту запись навсегда с этого устройства и из облачного хранилища? Это действие нельзя отменить.</string>
     <string name="empty_bin">Очистить корзину</string>
@@ -451,6 +456,11 @@
     <string name="changelog_desc">Что нового в последних версиях</string>
     <string name="check_for_updates">Проверить обновления</string>
     <string name="check_for_updates_desc">Поиск новой версии June</string>
+    <string name="auto_check">Автопроверка</string>
+    <string name="manual">Вручную</string>
+    <string name="every_launch">При каждом запуске</string>
+    <string name="action_check">Проверить</string>
+    <string name="action_retry">Повторить</string>
     <string name="developer_profile">Профиль разработчика</string>
     <string name="license">Лицензия</string>
     <string name="map_credits">Авторы карт</string>
@@ -467,6 +477,18 @@
     <string name="search_your_journal">Поиск по дневнику</string>
     <string name="tags">Теги</string>
     <string name="timeline">Временная шкала</string>
+    <string name="date">Дата</string>
+    <string name="emoji">Эмодзи</string>
+    <string name="from">С</string>
+    <string name="last_7_days">За 7 дней</string>
+    <string name="last_30_days">За 30 дней</string>
+    <string name="no_filters_applied">Фильтры не выбраны</string>
+    <string name="photos">Фото</string>
+    <string name="this_month">Этот месяц</string>
+    <string name="this_year">Этот год</string>
+    <string name="last_year">Прошлый год</string>
+    <string name="to">По</string>
+    <string name="videos">Видео</string>
     <string name="add_attachment">Прикрепить файл</string>
     <string name="add_emoji">Добавить эмодзи</string>
     <string name="add_item">Добавить элемент</string>
@@ -498,6 +520,9 @@
     <string name="entry_saved_default_theme">Запись сохранена со стандартной темой</string>
     <string name="reset_plus_status">Сбросить статус Plus</string>
     <string name="plus_status_reset">Статус Plus сброшен</string>
+    <string name="reset_whats_new">Сбросить «Что нового»</string>
+    <string name="whats_new_reset">«Что нового» появится при следующем запуске</string>
+    <string name="simulate_update">Имитировать обновление</string>
     <string name="record_audio">Записать аудио</string>
     <string name="attach_audio">Прикрепить аудио</string>
     <string name="add_or_record_audio">Добавить или записать аудио</string>
@@ -547,6 +572,12 @@
     <string name="actions">Действия</string>
     <string name="activities">Занятия</string>
     <string name="all">Все</string>
+    <string name="auto_delete">Автоудаление</string>
+    <string name="auto_delete_after">Автоудаление через</string>
+    <string name="days_left">Ост. %1$d дн.</string>
+    <string name="deleted">Удалено</string>
+    <string name="never">Никогда</string>
+    <string name="storage">Хранилище</string>
     <string name="already_exists">Уже существует</string>
     <string name="cd_clear_search">Очистить поиск</string>
     <string name="cd_open_provider">Открыть %1$s</string>
@@ -586,5 +617,23 @@
         <item quantity="few">%1$d записи</item>
         <item quantity="many">%1$d записей</item>
         <item quantity="other">%1$d записи</item>
+    </plurals>
+    <plurals name="days_count">
+        <item quantity="one">%1$d день</item>
+        <item quantity="few">%1$d дня</item>
+        <item quantity="many">%1$d дней</item>
+        <item quantity="other">%1$d дня</item>
+    </plurals>
+    <plurals name="in_days">
+        <item quantity="one">Через %1$d день</item>
+        <item quantity="few">Через %1$d дня</item>
+        <item quantity="many">Через %1$d дней</item>
+        <item quantity="other">Через %1$d дня</item>
+    </plurals>
+    <plurals name="bin_shorten_confirm_desc">
+        <item quantity="one">%1$d запись старше %2$d дн. будет удалена навсегда.</item>
+        <item quantity="few">%1$d записи старше %2$d дн. будут удалены навсегда.</item>
+        <item quantity="many">%1$d записей старше %2$d дн. будут удалены навсегда.</item>
+        <item quantity="other">%1$d записи старше %2$d дн. будут удалены навсегда.</item>
     </plurals>
 </resources>

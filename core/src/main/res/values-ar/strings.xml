@@ -50,7 +50,7 @@
     <string name="options">الخيارات</string>
     <string name="paste_link_placeholder">لصق الرابط هنا...</string>
     <string name="permanently_delete">حذف نهائيًا</string>
-    <string name="permanently_delete_all">حذف الكل نهائيًا</string>
+    <string name="delete_forever">حذف نهائي</string>
     <string name="record_video">سجل فيديو</string>
     <string name="refresh">تحديث</string>
     <string name="remove_bookmark">إزالة الإشارة المرجعية</string>
@@ -370,6 +370,11 @@
     <string name="bin_empty_desc">ستظهر المذكرات التي تحذفها هنا لمدة 30 يومًا قبل إزالتها نهائيًا.</string>
     <string name="bin_is_empty">سلة المهملات فارغة</string>
     <string name="bin_retention_notice">سيتم حذف العناصر الموجودة في سلة المهملات نهائيًا بعد 30 يومًا.</string>
+    <string name="bin_retention_days_notice">سيتم حذف العناصر الموجودة في سلة المهملات نهائيًا بعد %1$d يومًا.</string>
+    <string name="bin_retention_never_notice">تبقى العناصر في سلة المهملات حتى يتم حذفها يدويًا.</string>
+    <string name="bin_preferences">تفضيلات السلة</string>
+    <string name="bin_preferences_desc">اختر مدة بقاء الإدخالات المحذوفة في سلة المهملات.</string>
+    <string name="bin_auto_delete_info">تتم إزالة الإدخالات منتهية الصلاحية والمرفقات غير المستخدمة نهائيًا بشكل تلقائي.</string>
     <string name="delete_journal_local_desc">هل تريد حذف هذه التدوينة نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.</string>
     <string name="delete_journal_sync_desc">هل تريد حذف هذه التدوينة نهائيًا من هذا الجهاز ومن مساحة التخزين السحابية الخاصة بك؟ لا يمكن التراجع عن هذا الإجراء.</string>
     <string name="empty_bin">إفراغ سلة المهملات</string>
@@ -451,6 +456,11 @@
     <string name="changelog_desc">عرض سجل الإصدارات</string>
     <string name="check_for_updates">تحقق من وجود تحديثات</string>
     <string name="check_for_updates_desc">التحقق من توفر إصدار أحدث</string>
+    <string name="auto_check">فحص تلقائي</string>
+    <string name="manual">يدوي</string>
+    <string name="every_launch">عند كل تشغيل</string>
+    <string name="action_check">فحص</string>
+    <string name="action_retry">إعادة المحاولة</string>
     <string name="developer_profile">الملف الشخصي للمطور</string>
     <string name="license">رخصة</string>
     <string name="map_credits">حقوق الخريطة</string>
@@ -467,6 +477,18 @@
     <string name="search_your_journal">البحث في يومياتك</string>
     <string name="tags">الوسوم</string>
     <string name="timeline">الجدول الزمني</string>
+    <string name="date">التاريخ</string>
+    <string name="emoji">إيموجي</string>
+    <string name="from">من</string>
+    <string name="last_7_days">آخر 7 أيام</string>
+    <string name="last_30_days">آخر 30 يومًا</string>
+    <string name="no_filters_applied">لم يتم تطبيق أي فلاتر</string>
+    <string name="photos">الصور</string>
+    <string name="this_month">هذا الشهر</string>
+    <string name="this_year">هذا العام</string>
+    <string name="last_year">العام الماضي</string>
+    <string name="to">إلى</string>
+    <string name="videos">الفيديوهات</string>
     <string name="add_attachment">إضافة مرفق</string>
     <string name="add_emoji">إضافة رمز تعبيري</string>
     <string name="add_item">إضافة عنصر</string>
@@ -498,6 +520,9 @@
     <string name="entry_saved_default_theme">تم حفظ التدوينة بالسمة الافتراضية</string>
     <string name="reset_plus_status">إعادة ضبط حالة Plus</string>
     <string name="plus_status_reset">تمت إعادة ضبط حالة Plus</string>
+    <string name="reset_whats_new">إعادة ضبط ما الجديد</string>
+    <string name="whats_new_reset">ستظهر نافذة ما الجديد عند التشغيل التالي</string>
+    <string name="simulate_update">محاكاة تحديث</string>
     <string name="record_audio">تسجيل صوتي</string>
     <string name="attach_audio">إرفاق ملف صوتي</string>
     <string name="add_or_record_audio">إضافة أو تسجيل صوت</string>
@@ -559,6 +584,12 @@
     <string name="actions">الإجراءات</string>
     <string name="activities">الأنشطة</string>
     <string name="all">الكل</string>
+    <string name="auto_delete">الحذف التلقائي</string>
+    <string name="auto_delete_after">الحذف التلقائي بعد</string>
+    <string name="days_left">متبقي %1$d ي</string>
+    <string name="deleted">تاريخ الحذف</string>
+    <string name="never">أبدًا</string>
+    <string name="storage">التخزين</string>
     <string name="already_exists">موجود بالفعل</string>
     <string name="cd_clear_search">مسح البحث</string>
     <string name="cd_open_provider">فتح %1$s</string>
@@ -600,5 +631,29 @@
         <item quantity="few">%1$d إدخالات</item>
         <item quantity="many">%1$d إدخالاً</item>
         <item quantity="other">%1$d إدخال</item>
+    </plurals>
+    <plurals name="days_count">
+        <item quantity="zero">%1$d يوم</item>
+        <item quantity="one">يوم واحد</item>
+        <item quantity="two">يومان</item>
+        <item quantity="few">%1$d أيام</item>
+        <item quantity="many">%1$d يومًا</item>
+        <item quantity="other">%1$d يوم</item>
+    </plurals>
+    <plurals name="in_days">
+        <item quantity="zero">خلال %1$d يوم</item>
+        <item quantity="one">خلال يوم واحد</item>
+        <item quantity="two">خلال يومين</item>
+        <item quantity="few">خلال %1$d أيام</item>
+        <item quantity="many">خلال %1$d يومًا</item>
+        <item quantity="other">خلال %1$d يوم</item>
+    </plurals>
+    <plurals name="bin_shorten_confirm_desc">
+        <item quantity="zero">سيتم حذف %1$d إدخال أقدم من %2$d يومًا نهائيًا.</item>
+        <item quantity="one">سيتم حذف إدخال واحد (%1$d) أقدم من %2$d يومًا نهائيًا.</item>
+        <item quantity="two">سيتم حذف إدخالين (%1$d) أقدم من %2$d يومًا نهائيًا.</item>
+        <item quantity="few">سيتم حذف %1$d إدخالات أقدم من %2$d يومًا نهائيًا.</item>
+        <item quantity="many">سيتم حذف %1$d إدخالًا أقدم من %2$d يومًا نهائيًا.</item>
+        <item quantity="other">سيتم حذف %1$d إدخال أقدم من %2$d يومًا نهائيًا.</item>
     </plurals>
 </resources>
