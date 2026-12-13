@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.denser.june.core.domain.backup.AutoBackupManager
 import com.denser.june.core.domain.backup.AutoBackupScheduler
 import com.denser.june.core.domain.model.enums.AutoBackupInterval
+import com.denser.june.core.domain.model.enums.BinRetention
 import com.denser.june.core.domain.preferences.AutoBackupPreferences
 import com.denser.june.core.domain.repository.JournalRepository
 import com.denser.june.core.domain.preferences.JournalPreferences
@@ -159,7 +160,8 @@ class SettingsVM(
             autoBackupPrefs.getIncludeMedia(),
             autoBackupPrefs.getIncludeAudios(),
             autoBackupPrefs.getIncludeSongs(),
-            autoBackupPrefs.getIncludeSettings()
+            autoBackupPrefs.getIncludeSettings(),
+            journalPrefs.binRetention()
         )
     ) { array ->
         val local = array[0] as SettingsState
@@ -202,6 +204,7 @@ class SettingsVM(
             autoBackupIncludeAudios = array[41] as Boolean,
             autoBackupIncludeSongs = array[42] as Boolean,
             autoBackupIncludeSettings = array[43] as Boolean,
+            binRetention = array[44] as BinRetention,
 
             appTheme = local.appTheme.copy(
                 seedColor = array[1] as Int,

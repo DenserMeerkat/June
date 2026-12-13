@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.denser.june.core.R
@@ -34,7 +35,7 @@ fun JuneBadge(
         Row(
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Icon(
                 painter = painterResource(icon),
@@ -42,12 +43,14 @@ fun JuneBadge(
                 modifier = Modifier.size(11.dp)
             )
             if (label != null) {
-                Spacer(Modifier.width(2.dp))
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
                     fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -57,7 +60,8 @@ fun JuneBadge(
 @Composable
 fun JournalMetadataBadges(
     journal: Journal,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    extraBadgeText: String? = null
 ) {
     val mediaCount = remember(journal.images) { journal.images.size }
     val hasMusic = remember(journal.songDetails) { journal.songDetails != null }
@@ -65,10 +69,11 @@ fun JournalMetadataBadges(
     val tagCount = remember(journal.tags) { journal.tags.size }
     val isSyncEnabled = LocalSyncEnabled.current
 
-    Row(
+    FlowRow(
         modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically
     ) {
         JuneBadge(
             show = journal.isDraft,
@@ -96,6 +101,11 @@ fun JournalMetadataBadges(
             show = tagCount > 0,
             icon = R.drawable.sell_24px,
             label = "$tagCount"
+        )
+        JuneBadge(
+            show = !extraBadgeText.isNullOrBlank(),
+            icon = R.drawable.schedule_24px,
+            label = extraBadgeText
         )
     }
 }

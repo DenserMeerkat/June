@@ -8,6 +8,7 @@ import com.denser.june.core.domain.sync.SyncAnalysis
 import com.denser.june.core.domain.sync.SyncManager
 import com.denser.june.core.domain.sync.SyncManifest
 import com.denser.june.core.sync.fakes.FakeCloudProvider
+import com.denser.june.core.sync.fakes.FakeJournalPreferences
 import com.denser.june.core.sync.fakes.FakeJournalRepository
 import com.denser.june.core.sync.fakes.FakeSongLibraryDao
 import com.denser.june.core.sync.fakes.FakeSyncPreferences
@@ -36,6 +37,7 @@ class SyncTestHarness {
     lateinit var cloud: FakeCloudProvider
     lateinit var repo: FakeJournalRepository
     lateinit var prefs: FakeSyncPreferences
+    lateinit var journalPrefs: FakeJournalPreferences
     lateinit var songDao: FakeSongLibraryDao
     lateinit var mediaDir: File
     lateinit var songMediaDir: File
@@ -51,6 +53,7 @@ class SyncTestHarness {
         cloud = FakeCloudProvider()
         repo = FakeJournalRepository()
         prefs = FakeSyncPreferences()
+        journalPrefs = FakeJournalPreferences()
         songDao = FakeSongLibraryDao()
         mediaDir = createTempDirectory("june_test_media").toFile()
         songMediaDir = createTempDirectory("june_test_song_media").toFile()
@@ -72,7 +75,8 @@ class SyncTestHarness {
             tagMediaDir = tagMediaDir,
             syncHashCache = com.denser.june.core.domain.sync.SyncHashCache(syncDir),
             syncDir = syncDir,
-            syncGate = syncGate
+            syncGate = syncGate,
+            journalPrefs = journalPrefs
         )
     }
 

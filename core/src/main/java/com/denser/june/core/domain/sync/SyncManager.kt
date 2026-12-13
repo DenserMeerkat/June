@@ -1,6 +1,9 @@
 package com.denser.june.core.domain.sync
 
+import com.denser.june.core.domain.trash.BinPurgeManager
 import com.denser.june.core.domain.model.Journal
+import com.denser.june.core.domain.model.enums.BinRetention
+import com.denser.june.core.domain.preferences.JournalPreferences
 import com.denser.june.core.domain.model.SongDetails
 import com.denser.june.core.domain.model.SyncStatusUpdate
 import kotlinx.coroutines.withContext
@@ -117,7 +120,9 @@ class SyncManager(
     private val tagMediaDir: File = File(songMediaDir.parentFile ?: mediaDir, "tags/images"),
     val syncHashCache: SyncHashCache = SyncHashCache(File(songMediaDir.parentFile ?: mediaDir, "sync")),
     val syncDir: File = File(songMediaDir.parentFile ?: mediaDir, "sync"),
-    val syncGate: SyncGate = SyncGate()
+    val syncGate: SyncGate = SyncGate(),
+    private val journalPrefs: JournalPreferences? = null,
+    private val binPurgeManager: BinPurgeManager? = null
 ) {
     private val songMediaLibraryDir = File(songMediaDir, "library").apply { if (!exists()) mkdirs() }
     private val songMediaArtDir = File(songMediaDir, "art").apply { if (!exists()) mkdirs() }
@@ -1322,6 +1327,14 @@ class SyncManager(
             // journals updated by remote tag deletions are picked up and hashed cleanly in Phase 2.
             val tagMergeStage = mergeRemoteTagsAndTombstones(provider)
 
+            val rawRemoteStates = remoteMetaList.associate { meta ->
+                val id = meta.name.removeSuffix(".json")
+                id to (meta.name to meta.lastModified)
+            }
+
+            val binRetention = journalPrefs?.binRetention()?.first() ?: BinRetention.THIRTY_DAYS
+            val prePlanPurge = purgeOldBin(provider, binRetention)
+
             val hasUnsynced = journalRepo.hasUnsyncedJournals(SYNC_THRESHOLD_MS)
             val hasTombstones = journalRepo.hasTombstones()
 
@@ -1331,9 +1344,10 @@ class SyncManager(
                 emptyList()
             }
 
-            val remoteStates = remoteMetaList.associate { meta ->
-                val id = meta.name.removeSuffix(".json")
-                id to (meta.name to meta.lastModified)
+            var remoteStates = if (prePlanPurge.purgedIds.isNotEmpty()) {
+                rawRemoteStates.filterKeys { it !in prePlanPurge.purgedIds }
+            } else {
+                rawRemoteStates
             }
 
             var allLocalJournals = journalRepo.getAllJournalsIncludeDeletedSync()
@@ -1358,10 +1372,16 @@ class SyncManager(
             val tombstones = journalRepo.getAllTombstones()
             val tombstoneIds = tombstones.toSet()
 
+            val activeRemoteJournalMeta = if (prePlanPurge.purgedIds.isNotEmpty()) {
+                remoteJournalMeta.filterKeys { it !in prePlanPurge.purgedIds }
+            } else {
+                remoteJournalMeta
+            }
+
             val plan = buildSyncPlan(
                 allLocalJournals = allLocalJournals,
                 remoteStates = remoteStates,
-                remoteJournalMeta = remoteJournalMeta,
+                remoteJournalMeta = activeRemoteJournalMeta,
                 tombstoneIds = tombstoneIds,
                 localsToSync = localsToSync,
                 isFullRevalidation = isFullRevalidation,
@@ -1396,9 +1416,9 @@ class SyncManager(
             }
 
             val pendingSyncStatusUpdates = java.util.concurrent.ConcurrentLinkedQueue<SyncStatusUpdate>()
-            val runningJournalMeta = ConcurrentHashMap<String, JournalSyncMeta>(remoteJournalMeta)
+            val runningJournalMeta = ConcurrentHashMap<String, JournalSyncMeta>(activeRemoteJournalMeta)
             allLocalJournals.forEach { j ->
-                val existing = remoteJournalMeta[j.id]
+                val existing = activeRemoteJournalMeta[j.id]
                 if (existing != null) {
                     runningJournalMeta[j.id] = existing
                 }
@@ -1413,13 +1433,34 @@ class SyncManager(
                 onJournalDownloaded = { localJournalsModified.set(true) }
             )
 
+            val postDownloadPurge = if (localJournalsModified.get()) {
+                purgeOldBin(provider, binRetention).also { result ->
+                    if (result.purgedIds.isNotEmpty()) {
+                        result.purgedIds.forEach { runningJournalMeta.remove(it) }
+                        remoteStates = remoteStates.filterKeys { it !in result.purgedIds }
+                    }
+                }
+            } else {
+                BinPurgeSyncResult()
+            }
+
+            val allPurgedIds = prePlanPurge.purgedIds + postDownloadPurge.purgedIds
+            val allPurgedRemoteIds = (prePlanPurge.purgedRemoteIds + postDownloadPurge.purgedRemoteIds).distinct()
+
+            if (allPurgedIds.isNotEmpty()) {
+                runCatching { binPurgeManager?.cleanupOrphanedLocalStorage() }
+                    .onFailure {
+                        AppLogger.w(AppLogger.Category.SYNC, "SyncManager", "Local storage cleanup after bin purge failed: ${it.message}")
+                    }
+            }
+
             // Phase 2: Uploads & Checkpoints
             executeJournalUploads(
                 provider = provider,
                 toUpload = toUpload,
                 limiter = adaptiveLimiter,
                 tracker = tracker,
-                remoteJournalMeta = remoteJournalMeta,
+                remoteJournalMeta = activeRemoteJournalMeta,
                 runningJournalMeta = runningJournalMeta,
                 sha256Cache = sha256Cache,
                 pendingSyncStatusUpdates = pendingSyncStatusUpdates,
@@ -1438,7 +1479,7 @@ class SyncManager(
                 emptyList()
             }
 
-            if (localJournalsModified.get()) {
+            if (localJournalsModified.get() || postDownloadPurge.purgedIds.isNotEmpty()) {
                 allLocalJournals = journalRepo.getAllJournalsIncludeDeletedSync()
             }
             val currentLocals = allLocalJournals
@@ -1486,10 +1527,6 @@ class SyncManager(
                 syncSemaphore = syncSemaphore,
                 tracker = tracker
             )
-
-            // Phase 7: Purge old bin
-            AppLogger.d(AppLogger.Category.SYNC, "SyncManager", "Purging old bin items from remote...")
-            purgeOldBin(provider)
 
             // Phase 8: Media downloads
             val uploadedMediaNames = mediaFilesToUpload.map { it.second.name.lowercase() }.toSet()
@@ -1539,10 +1576,10 @@ class SyncManager(
                 provider = provider,
                 isFullRevalidation = isFullRevalidation,
                 currentLocals = currentLocals,
-                processedTombstoneIds = processedTombstoneIds,
+                processedTombstoneIds = (processedTombstoneIds + allPurgedRemoteIds).distinct(),
                 remoteDeletedIds = remoteDeletedIds,
                 remoteStates = remoteStates,
-                remoteJournalMeta = remoteJournalMeta,
+                remoteJournalMeta = activeRemoteJournalMeta,
                 runningJournalMeta = runningJournalMeta,
                 confirmedCloudMedia = confirmedCloudMedia,
                 confirmedCloudSongMedia = confirmedCloudSongMedia,
@@ -2847,27 +2884,62 @@ class SyncManager(
         return successfullyDeleted
     }
 
-    private suspend fun purgeOldBin(provider: CloudProvider) {
-        val now = System.currentTimeMillis()
-        val lastPurge = syncPrefs.getLastPurgeTime().first()
-        if (now - lastPurge < 24L * 60 * 60 * 1000) return
-        val thirtyDaysAgo = now - (30L * 24 * 60 * 60 * 1000)
-        val oldDeleted = journalRepo.getOldDeletedJournals(thirtyDaysAgo)
+    private data class BinPurgeSyncResult(
+        val purgedIds: Set<String> = emptySet(),
+        val purgedRemoteIds: List<String> = emptyList()
+    )
 
-        if (oldDeleted.isNotEmpty()) {
-            AppLogger.d(AppLogger.Category.SYNC, "SyncManager", "Found ${oldDeleted.size} items in bin past 30 days. Purging...")
-            oldDeleted.forEach { local ->
+    private suspend fun purgeOldBin(
+        provider: CloudProvider,
+        retention: BinRetention
+    ): BinPurgeSyncResult {
+        val now = System.currentTimeMillis()
+        val cutoff = retention.cutoffTimestamp(now) ?: return BinPurgeSyncResult()
+        val oldDeleted = journalRepo.getOldDeletedJournals(cutoff)
+        if (oldDeleted.isEmpty()) {
+            syncPrefs.setLastPurgeTime(now)
+            return BinPurgeSyncResult()
+        }
+
+        AppLogger.d(
+            AppLogger.Category.SYNC,
+            "SyncManager",
+            "Found ${oldDeleted.size} items in bin past ${retention.days} days. Purging..."
+        )
+
+        val deleteWithoutTombstone = mutableListOf<String>()
+        val deleteWithTombstone = mutableListOf<String>()
+        val purgedRemoteIds = mutableListOf<String>()
+
+        oldDeleted.forEach { local ->
+            if (local.syncedAt != null && !local.isLocked) {
                 _status.value = SyncStatus.Syncing(currentOperation = "Purging old items in bin...")
                 val filename = "${local.id}.json"
                 provider.deleteJournal(filename).onSuccess {
-                    journalRepo.hardDeleteJournal(local.id)
+                    journalRepo.deleteTombstone(local.id)
+                    deleteWithoutTombstone.add(local.id)
+                    purgedRemoteIds.add(local.id)
                 }.onFailure { err ->
-                    AppLogger.w(AppLogger.Category.SYNC, "SyncManager", "Remote purge failed for ${local.id} (${err.message}). Hard deleting locally anyway.")
-                    journalRepo.hardDeleteJournal(local.id)
+                    AppLogger.w(
+                        AppLogger.Category.SYNC,
+                        "SyncManager",
+                        "Remote purge failed for ${local.id} (${err.message}). Hard deleting locally with tombstone for retry."
+                    )
+                    deleteWithTombstone.add(local.id)
                 }
+            } else {
+                deleteWithoutTombstone.add(local.id)
             }
         }
+
+        journalRepo.hardDeleteJournals(deleteWithoutTombstone, createTombstonesForSynced = false)
+        journalRepo.hardDeleteJournals(deleteWithTombstone, createTombstonesForSynced = true)
         syncPrefs.setLastPurgeTime(now)
+
+        return BinPurgeSyncResult(
+            purgedIds = (deleteWithoutTombstone + deleteWithTombstone).toSet(),
+            purgedRemoteIds = purgedRemoteIds
+        )
     }
 
     private data class SyncPlan(

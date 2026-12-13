@@ -4,6 +4,7 @@ import com.denser.june.core.domain.model.enums.MapTheme
 import com.denser.june.core.domain.model.enums.ThemeMode
 import com.denser.june.core.domain.model.enums.TimeFormat
 import com.denser.june.core.domain.model.enums.MapStyleProvider
+import com.denser.june.core.domain.model.enums.BinRetention
 import com.denser.june.core.domain.model.enums.EditorLayoutDirection
 import java.time.DayOfWeek
 import kotlinx.coroutines.flow.Flow
@@ -80,4 +81,7 @@ interface JournalPreferences {
 
     fun isMapThemeAccentEnabled(): Flow<Boolean>
     suspend fun setMapThemeAccentEnabled(enabled: Boolean)
+
+    fun binRetention(): Flow<BinRetention>
+    suspend fun setBinRetention(retention: BinRetention)
 }

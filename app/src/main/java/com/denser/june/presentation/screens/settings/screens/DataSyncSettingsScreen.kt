@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.denser.june.core.R
 import com.denser.june.core.domain.backup.BackupOperationStatus
 import com.denser.june.core.domain.backup.RestoreException
+import com.denser.june.core.domain.model.enums.BinRetention
 import com.denser.june.presentation.components.*
 import com.denser.june.presentation.navigation.AppNavigator
 import com.denser.june.presentation.navigation.LocalIsDockedSecondaryPane
@@ -28,7 +29,10 @@ import com.denser.june.presentation.screens.settings.SettingsAction
 import com.denser.june.presentation.screens.settings.SettingsVM
 import com.denser.june.presentation.screens.settings.components.*
 import com.denser.june.presentation.screens.settings.components.sheets.*
+import com.denser.june.presentation.screens.settings.screens.trash.binRetentionNoticeText
+import com.denser.june.presentation.screens.settings.tiles.BinPreferencesTile
 import com.denser.june.presentation.screens.settings.tiles.CloudSyncTile
+import com.denser.june.presentation.screens.settings.tiles.DeleteAllJournalsTile
 import com.denser.june.presentation.utils.AsyncOp
 import kotlinx.coroutines.*
 import org.koin.compose.koinInject
@@ -52,6 +56,7 @@ fun DataSyncSettingsScreen() {
     var showExportMarkdownSheet by remember { mutableStateOf(false) }
     var showAppImportSheet by remember { mutableStateOf(false) }
     var showRestoreWarning by remember { mutableStateOf<String?>(null) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
     var pendingSettingsJsonToRestore by remember { mutableStateOf<String?>(null) }
     var pendingSettingsJsonToSave by remember { mutableStateOf<String?>(null) }
 
@@ -538,6 +543,19 @@ fun DataSyncSettingsScreen() {
                 }
             }
             item {
+                val triggers = remember {
+                    SettingsTriggers(onDeleteAllJournals = { showDeleteDialog = true })
+                }
+                CompositionLocalProvider(LocalSettingsTriggers provides triggers) {
+                    SettingSection(
+                        title = stringResource(R.string.storage)
+                    ) {
+                        BinPreferencesTile()
+                        DeleteAllJournalsTile()
+                    }
+                }
+            }
+            item {
                 Spacer(modifier = Modifier.height(32.dp))
             }
         }
@@ -688,6 +706,26 @@ fun DataSyncSettingsScreen() {
             confirmButtonText = stringResource(R.string.action_restore),
             icon = R.drawable.settings_24px,
             isDestructive = true
+        )
+    }
+
+    if (showDeleteDialog) {
+        JuneActionSheet(
+            title = stringResource(R.string.move_all_to_bin_title),
+            description = if (state.binRetention == BinRetention.THIRTY_DAYS) {
+                stringResource(R.string.move_all_to_bin_desc)
+            } else {
+                binRetentionNoticeText(state.binRetention)
+            },
+            confirmText = stringResource(R.string.action_delete),
+            confirmButtonText = stringResource(R.string.move_all_to_bin),
+            icon = R.drawable.delete_24px,
+            isDestructive = true,
+            onDismiss = { showDeleteDialog = false },
+            onConfirm = {
+                onAction(SettingsAction.OnDeleteJournals)
+                showDeleteDialog = false
+            }
         )
     }
 }

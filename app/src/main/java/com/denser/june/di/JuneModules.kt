@@ -19,6 +19,7 @@ import com.denser.june.presentation.screens.home.tags.*
 import com.denser.june.presentation.screens.settings.SettingsVM
 import com.denser.june.presentation.screens.home.timeline.TimelineVM
 import com.denser.june.presentation.screens.settings.screens.sync.SyncVM
+import com.denser.june.presentation.screens.settings.screens.trash.BinPreferencesVM
 import com.denser.june.presentation.screens.settings.screens.trash.BinVM
 import com.denser.june.presentation.screens.settings.screens.reminder.ReminderVM
 import com.denser.june.presentation.screens.settings.screens.vault.VaultVM
@@ -86,6 +87,7 @@ val juneModules = module {
     viewModelOf(::TagDetailVM)
     viewModelOf(::TimelineVM)
     viewModelOf(::BinVM)
+    viewModelOf(::BinPreferencesVM)
     viewModelOf(::VaultVM)
     viewModelOf(::SyncVM)
     viewModelOf(::ReminderVM)

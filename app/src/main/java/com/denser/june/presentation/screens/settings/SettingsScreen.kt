@@ -26,6 +26,8 @@ import com.denser.june.presentation.navigation.*
 import com.denser.june.presentation.plus.LocalPlusSheetController
 import com.denser.june.presentation.screens.settings.components.*
 import com.denser.june.presentation.screens.settings.components.sheets.*
+import com.denser.june.core.domain.model.enums.BinRetention
+import com.denser.june.presentation.screens.settings.screens.trash.binRetentionNoticeText
 import com.denser.june.presentation.utils.*
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -461,7 +463,11 @@ fun SettingsScreen() {
     if (showDeleteDialog) {
         JuneActionSheet(
             title = stringResource(R.string.move_all_to_bin),
-            description = stringResource(R.string.move_all_to_bin_desc),
+            description = if (state.binRetention == BinRetention.THIRTY_DAYS) {
+                stringResource(R.string.move_all_to_bin_desc)
+            } else {
+                binRetentionNoticeText(state.binRetention)
+            },
             confirmText = stringResource(R.string.action_delete),
             confirmButtonText = stringResource(R.string.move_all_to_bin),
             icon = R.drawable.delete_24px,

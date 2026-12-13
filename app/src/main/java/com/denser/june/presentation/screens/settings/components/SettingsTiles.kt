@@ -6,6 +6,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import com.denser.june.core.domain.model.enums.EditorLayoutDirection
 import com.denser.june.core.domain.model.enums.LockType
 import com.denser.june.presentation.screens.settings.SettingsState
+import com.denser.june.presentation.screens.settings.screens.trash.binRetentionLabel
 import com.denser.june.presentation.screens.settings.tiles.*
 import java.time.format.TextStyle
 import com.denser.june.core.domain.model.enums.TimeFormat
@@ -184,7 +185,7 @@ object SettingsTileRegistry {
                 key = "DELETE_ALL_JOURNALS",
                 title = stringResource(R.string.delete_all_journals),
                 subtitle = { context, _ -> context.getString(R.string.delete_all_journals_desc) },
-                category = "General",
+                category = "Data & Sync",
                 keywords = listOf("delete", "remove", "erase", "all", "journals", "clear"),
                 content = { DeleteAllJournalsTile() }
             ),
@@ -383,6 +384,14 @@ object SettingsTileRegistry {
                 category = "Data & Sync",
                 keywords = listOf("import", "migrate", "apps", "day one", "journey", "diarium", "storypad", "daily", "you"),
                 content = { ImportOtherAppsTile() }
+            ),
+            SettingTile(
+                key = "BIN_PREFERENCES",
+                title = stringResource(R.string.bin_preferences),
+                subtitle = { context, state -> binRetentionLabel(context, state.binRetention) },
+                category = "Data & Sync",
+                keywords = listOf("bin", "trash", "retention", "auto", "delete", "purge", "cleanup", "storage", "days"),
+                content = { BinPreferencesTile() }
             ),
             SettingTile(
                 key = "ABOUT_HEADER",

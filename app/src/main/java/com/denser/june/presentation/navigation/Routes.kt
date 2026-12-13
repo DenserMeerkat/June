@@ -58,6 +58,9 @@ sealed interface Route : NavKey {
     data object Bin : Route, TopLevelSettingsEntry
 
     @Serializable
+    data object BinPreferences : Route
+
+    @Serializable
     data object Vault : Route, TopLevelSettingsEntry
 
     @Serializable

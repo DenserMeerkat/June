@@ -52,7 +52,8 @@ data class GeneralSettingsBackup(
     val compressVideosEnabled: Boolean = false,
     val videoCompressionQuality: Int = 1080,
     val compressAudioEnabled: Boolean = false,
-    val audioCompressionQuality: Int = 128
+    val audioCompressionQuality: Int = 128,
+    val binRetention: String = "THIRTY_DAYS"
 )
 
 @Serializable

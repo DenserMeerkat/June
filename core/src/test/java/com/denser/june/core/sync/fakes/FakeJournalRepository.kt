@@ -120,6 +120,16 @@ class FakeJournalRepository : JournalRepository {
         _journalFlow.value = db.values.filter { it.deletedAt == null }.toList()
     }
 
+    override suspend fun hardDeleteJournals(ids: List<String>, createTombstonesForSynced: Boolean) {
+        ids.forEach { id ->
+            val journal = db.remove(id)
+            if (createTombstonesForSynced && journal?.syncedAt != null && !journal.isLocked) {
+                tombstones.add(id)
+            }
+        }
+        _journalFlow.value = db.values.filter { it.deletedAt == null }.toList()
+    }
+
     override suspend fun deleteAllJournals() { db.clear(); _journalFlow.value = emptyList() }
 
     override suspend fun emptyBin() {

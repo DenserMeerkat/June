@@ -1,5 +1,6 @@
 package com.denser.june.core.di
 
+import com.denser.june.core.data.trash.BinCleanupWorker
 import com.denser.june.core.data.backup.AutoBackupNotificationHelper
 import com.denser.june.core.data.backup.ExportImpl
 import com.denser.june.core.data.backup.MarkdownImportImpl
@@ -8,6 +9,7 @@ import com.denser.june.core.data.backup.SettingsBackupRepoImpl
 import com.denser.june.core.data.backup.WorkManagerAutoBackupScheduler
 import com.denser.june.core.data.importers.AppImportImpl
 import com.denser.june.core.data.preferences.AutoBackupPreferencesImpl
+import com.denser.june.core.domain.trash.BinPurgeManager
 import com.denser.june.core.domain.backup.AutoBackupManager
 import com.denser.june.core.domain.backup.AutoBackupScheduler
 import com.denser.june.core.domain.backup.BackupCoordinator
@@ -88,6 +90,20 @@ val coreModule = module {
     singleOf(::AutoBackupNotificationHelper)
     singleOf(::WorkManagerAutoBackupScheduler).bind<AutoBackupScheduler>()
     singleOf(::AutoBackupManager)
+    single {
+        BinPurgeManager(
+            journalRepo = get(),
+            journalPrefs = get(),
+            onCleanupStorage = { migrateLegacy ->
+                BinCleanupWorker.cleanupOrphanedLocalStorage(
+                    context = get(),
+                    journalRepo = get(),
+                    songRepo = get(),
+                    migrateLegacy = migrateLegacy
+                )
+            }
+        )
+    }
 
     single {
         val dispatcher = okhttp3.Dispatcher().apply {
@@ -144,7 +160,9 @@ val coreModule = module {
             audioDir = File(context.filesDir, "audios"),
             tagMediaDir = File(context.filesDir, "tags/images"),
             syncHashCache = get(),
-            syncGate = get()
+            syncGate = get(),
+            journalPrefs = get(),
+            binPurgeManager = get()
         )
     }
 }

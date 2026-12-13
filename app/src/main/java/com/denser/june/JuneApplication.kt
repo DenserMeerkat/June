@@ -3,9 +3,10 @@ package com.denser.june
 import android.app.Application
 import coil.ImageLoader
 import coil.ImageLoaderFactory
-import com.denser.june.core.domain.repository.JournalRepository
-import com.denser.june.core.media.storage.*
 import com.denser.june.billing.initializePurchases
+import com.denser.june.core.data.trash.BinCleanupWorker
+import com.denser.june.core.domain.preferences.JournalPreferences
+import com.denser.june.core.domain.trash.BinPurgeManager
 import com.denser.june.di.flavorModule
 import com.denser.june.di.juneModules
 import com.denser.june.notification.NotificationsHelper
@@ -22,8 +23,8 @@ import org.koin.core.context.startKoin
 import kotlin.time.Duration.Companion.milliseconds
 
 class JuneApplication : Application(), ImageLoaderFactory {
-    private val journalRepo: JournalRepository by inject()
-    private val songRepo: com.denser.june.core.domain.repository.SongRepository by inject()
+    private val binPurgeManager: BinPurgeManager by inject()
+    private val journalPrefs: JournalPreferences by inject()
     private val imageLoader: ImageLoader by inject()
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -47,20 +48,10 @@ class JuneApplication : Application(), ImageLoaderFactory {
     private fun cleanupStorage() {
         appScope.launch {
             try {
-                MediaStorageManager.migrateLegacyMediaStorage(applicationContext)
-                SongMediaStorage.migrateLegacySongStorage(applicationContext)
                 delay(3000L.milliseconds)
-                val allJournals = journalRepo.getAllJournalsIncludeDeletedSync()
-                val librarySongs = songRepo.getLibrarySongs().first()
-                val activePaths = allJournals.flatMap { it.images } +
-                    allJournals.mapNotNull { it.songDetails?.localThumbnailPath } +
-                    librarySongs.mapNotNull { it.localThumbnailPath }
-                MediaStorageManager.cleanOrphanedFiles(applicationContext, activePaths)
-                MediaStorageManager.cleanStaleCacheFiles(applicationContext, activePaths)
-                val activeAudioPaths = allJournals.flatMap { journal -> journal.audios.map { it.path } }.filter { it.isNotBlank() }
-                AudioStorageManager.cleanOrphanedAudioFiles(applicationContext, activeAudioPaths)
-                TagMediaStorage.cleanOrphanedTagImages(applicationContext, journalRepo.getAllTagImageFileNames())
-                songRepo.cleanupUnreferencedSongMedia(allJournals)
+                binPurgeManager.purgeExpiredEntries()
+                binPurgeManager.cleanupOrphanedLocalStorage(migrateLegacy = true)
+                BinCleanupWorker.syncSchedule(applicationContext, journalPrefs.binRetention().first())
             } catch (e: Exception) {
                 e.printStackTrace()
             }

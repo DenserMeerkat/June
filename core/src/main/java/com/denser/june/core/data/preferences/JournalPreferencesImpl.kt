@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.denser.june.core.domain.model.enums.BinRetention
 import com.denser.june.core.domain.model.enums.EditorLayoutDirection
 import com.denser.june.core.domain.model.enums.MapTheme
 import com.denser.june.core.domain.model.enums.ThemeMode
@@ -46,6 +47,7 @@ class JournalPreferencesImpl(
         val COMPRESS_AUDIO_ENABLED = booleanPreferencesKey("compress_audio_enabled")
         val AUDIO_COMPRESSION_QUALITY = intPreferencesKey("audio_compression_quality")
         val MAP_THEME_ACCENT_ENABLED = booleanPreferencesKey("map_theme_accent_enabled")
+        val BIN_RETENTION = stringPreferencesKey("bin_retention")
         const val DEFAULT_REMINDER_TIME = "21:14"
     }
 
@@ -311,6 +313,15 @@ class JournalPreferencesImpl(
     override suspend fun setMapThemeAccentEnabled(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[MAP_THEME_ACCENT_ENABLED] = enabled
+        }
+    }
+
+    override fun binRetention(): Flow<BinRetention> = dataStore.data
+        .map { preferences -> BinRetention.fromName(preferences[BIN_RETENTION]) }
+
+    override suspend fun setBinRetention(retention: BinRetention) {
+        dataStore.edit { preferences ->
+            preferences[BIN_RETENTION] = retention.name
         }
     }
 }

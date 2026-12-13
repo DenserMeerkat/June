@@ -305,6 +305,13 @@ class FakeJournalDao : JournalDao {
         journals.remove(id)
     }
 
+    override suspend fun getJournalsByIdsSync(ids: List<String>): List<JournalEntity> =
+        ids.mapNotNull { journals[it] }
+
+    override suspend fun hardDeleteJournals(ids: List<String>) {
+        ids.forEach { journals.remove(it) }
+    }
+
     override suspend fun softDeleteAllJournals(timestamp: Long) {
         journals.keys.forEach { id ->
             journals[id]?.let { journals[id] = it.copy(deletedAt = timestamp, updatedAt = timestamp) }

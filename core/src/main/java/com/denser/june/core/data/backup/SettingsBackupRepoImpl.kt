@@ -90,6 +90,7 @@ class SettingsBackupRepoImpl(
         val videoQuality = journalPreferences.getVideoCompressionQuality().first()
         val compressAudio = journalPreferences.isCompressAudioEnabled().first()
         val audioQuality = journalPreferences.getAudioCompressionQuality().first()
+        val binRetention = journalPreferences.binRetention().first()
 
         val general = GeneralSettingsBackup(
             autoTimeEnabled = autoTime,
@@ -103,7 +104,8 @@ class SettingsBackupRepoImpl(
             compressVideosEnabled = compressVideos,
             videoCompressionQuality = videoQuality,
             compressAudioEnabled = compressAudio,
-            audioCompressionQuality = audioQuality
+            audioCompressionQuality = audioQuality,
+            binRetention = binRetention.name
         )
 
         val mapTheme = journalPreferences.mapTheme().first()
@@ -204,6 +206,7 @@ class SettingsBackupRepoImpl(
             journalPreferences.setVideoCompressionQuality(it.videoCompressionQuality)
             journalPreferences.setCompressAudioEnabled(it.compressAudioEnabled)
             journalPreferences.setAudioCompressionQuality(it.audioCompressionQuality)
+            journalPreferences.setBinRetention(BinRetention.fromName(it.binRetention))
         }
 
         backup.map?.let {

@@ -14,6 +14,7 @@ import com.denser.june.presentation.screens.settings.SettingsScreen
 import com.denser.june.presentation.screens.settings.screens.*
 import com.denser.june.presentation.screens.settings.screens.reminder.ReminderScreen
 import com.denser.june.presentation.screens.settings.screens.sync.SyncScreen
+import com.denser.june.presentation.screens.settings.screens.trash.BinPreferencesScreen
 import com.denser.june.presentation.screens.settings.screens.trash.BinScreen
 import com.denser.june.presentation.screens.settings.screens.vault.VaultScreen
 import com.denser.june.presentation.theme.JuneThemeWrapper
@@ -145,6 +146,7 @@ internal fun EntryProviderScope<Route>.settingsEntries() {
 
     entry<Route.Vault>(metadata = settingsPaneMetadata) { VaultScreen() }
     entry<Route.Bin>(metadata = settingsPaneMetadata) { BinScreen() }
+    entry<Route.BinPreferences>(metadata = settingsPaneMetadata) { BinPreferencesScreen() }
     entry<Route.SyncSettings>(metadata = settingsPaneMetadata) { SyncScreen() }
     entry<Route.ReminderSettings>(metadata = settingsPaneMetadata) { ReminderScreen() }
     entry<Route.Fonts>(metadata = settingsPaneMetadata) { route ->

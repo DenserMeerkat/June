@@ -19,12 +19,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.denser.june.core.R
 import com.denser.june.core.domain.model.*
+import com.denser.june.core.domain.model.enums.BinRetention
+import com.denser.june.core.domain.preferences.JournalPreferences
 import com.denser.june.core.domain.repository.JournalRepository
 import com.denser.june.core.utils.*
 import com.denser.june.presentation.components.JuneActionContent
 import com.denser.june.presentation.components.overlay.JuneBottomSheet
 import com.denser.june.presentation.components.tags.*
 import com.denser.june.presentation.plus.*
+import com.denser.june.presentation.screens.settings.screens.trash.binAutoDeleteMetadataText
+import com.denser.june.presentation.screens.settings.screens.trash.binRetentionNoticeText
 import com.denser.june.presentation.theme.LocalSyncEnabled
 import org.koin.compose.koinInject
 import java.util.*
@@ -55,6 +59,9 @@ fun JournalOptionsSheet(
     val isPlus = LocalIsPlus.current
     val plusSheetController = LocalPlusSheetController.current
     val isSyncEnabled = LocalSyncEnabled.current
+    val journalPrefs = koinInject<JournalPreferences>()
+    val binRetention by journalPrefs.binRetention()
+        .collectAsStateWithLifecycle(initialValue = BinRetention.THIRTY_DAYS)
     var currentMode by remember { mutableStateOf(JournalOptionsSheetMode.OPTIONS) }
 
     val handleShare = onShare ?: {
@@ -127,7 +134,8 @@ fun JournalOptionsSheet(
 
                         JournalOptionsMetadataDetails(
                             journal = journal,
-                            is24Hour = is24Hour
+                            is24Hour = is24Hour,
+                            binRetention = binRetention
                         )
                     }
                 }
@@ -153,7 +161,11 @@ fun JournalOptionsSheet(
                     JuneActionContent(
                         icon = R.drawable.delete_24px,
                         title = stringResource(R.string.move_to_bin),
-                        description = stringResource(R.string.move_to_bin_default_desc),
+                        description = if (binRetention == BinRetention.THIRTY_DAYS) {
+                            stringResource(R.string.move_to_bin_default_desc)
+                        } else {
+                            binRetentionNoticeText(binRetention)
+                        },
                         confirmButtonText = stringResource(R.string.move_to_bin),
                         confirmColor = MaterialTheme.colorScheme.error,
                         isDestructive = true,
@@ -424,6 +436,7 @@ fun JournalOptionsActionRow(
 fun JournalOptionsMetadataDetails(
     journal: Journal,
     is24Hour: Boolean,
+    binRetention: BinRetention = BinRetention.THIRTY_DAYS,
     modifier: Modifier = Modifier
 ) {
     val repository = koinInject<JournalRepository>()
@@ -448,6 +461,20 @@ fun JournalOptionsMetadataDetails(
                     label = stringResource(R.string.synced),
                     value = journal.syncedAt?.toFullDateTime(is24Hour) ?: stringResource(R.string.not_synced)
                 )
+            }
+            if (journal.isDeleted) {
+                journal.deletedAt?.let { deletedAt ->
+                    JuneMetadataRow(
+                        iconRes = R.drawable.delete_24px,
+                        label = stringResource(R.string.deleted),
+                        value = deletedAt.toFullDateTime(is24Hour)
+                    )
+                    JuneMetadataRow(
+                        iconRes = R.drawable.auto_delete_24px,
+                        label = stringResource(R.string.auto_delete),
+                        value = binAutoDeleteMetadataText(deletedAt, binRetention)
+                    )
+                }
             }
             JuneMetadataRow(
                 iconRes = R.drawable.today_24px,

@@ -21,6 +21,7 @@ fun LazyListScope.dayJournalGroup(
     onToggleBookmark: ((String) -> Unit)? = null,
     onJournalClick: ((Journal) -> Unit)? = null,
     onLongClick: (Journal) -> Unit,
+    badgeProvider: ((Journal) -> String?)? = null,
     modifier: Modifier = Modifier
 ) {
     val totalCount = journals.size
@@ -47,6 +48,7 @@ fun LazyListScope.dayJournalGroup(
             .fillMaxWidth()
             .padding(bottom = if (isLast) 6.dp else 0.dp)
             .animateItem()
+        val extraBadgeText = badgeProvider?.invoke(journal)
 
         if (isHighlight) {
             HighlightJournalCard(
@@ -59,6 +61,7 @@ fun LazyListScope.dayJournalGroup(
                 onToggleBookmark = onToggleBookmark?.let { { it(journal.id) } },
                 onJournalClick = onJournalClick?.let { { it(journal) } },
                 onLongClick = { onLongClick(journal) },
+                extraBadgeText = extraBadgeText,
                 modifier = itemModifier
             )
         } else {
@@ -73,6 +76,7 @@ fun LazyListScope.dayJournalGroup(
                 onToggleBookmark = onToggleBookmark?.let { { it(journal.id) } },
                 onJournalClick = onJournalClick?.let { { it(journal) } },
                 onLongClick = { onLongClick(journal) },
+                extraBadgeText = extraBadgeText,
                 modifier = itemModifier
             )
         }

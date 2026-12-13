@@ -96,7 +96,8 @@ class SettingsBackupTest {
                 compressVideosEnabled = false,
                 videoCompressionQuality = 720,
                 compressAudioEnabled = true,
-                audioCompressionQuality = 96
+                audioCompressionQuality = 96,
+                binRetention = "NINETY_DAYS"
             ),
             map = MapSettingsBackup(
                 mapTheme = "LIGHT",
@@ -147,6 +148,30 @@ class SettingsBackupTest {
         assertNotNull(decoded.appearance)
         assertEquals("LIGHT", decoded.appearance?.themeMode)
         assertTrue(decoded.appearance?.materialTheme == true)
+    }
+
+    @Test
+    fun `restoreSettingsJson defaults binRetention to 30 days when omitted in legacy backup`() = runTest {
+        val fakeJournalPrefs = FakeJournalPreferences()
+        fakeJournalPrefs.setBinRetention(BinRetention.NEVER)
+        val repo = SettingsBackupRepoImpl(
+            journalPreferences = fakeJournalPrefs,
+            themePreferences = FakeThemePreferences(),
+            fontPreferences = FakeFontPreferences(),
+            privacyPreferences = FakePrivacyPreferences()
+        )
+        val legacyJson = """
+            {
+                "version": 1,
+                "general": {
+                    "autoTimeEnabled": true
+                }
+            }
+        """.trimIndent()
+
+        val result = repo.restoreSettingsJson(legacyJson)
+        assertTrue(result.isSuccess)
+        assertEquals(BinRetention.THIRTY_DAYS, fakeJournalPrefs.binRetention().first())
     }
 
     @Test
@@ -266,7 +291,8 @@ class SettingsBackupTest {
                 compressVideosEnabled = true,
                 videoCompressionQuality = 720,
                 compressAudioEnabled = true,
-                audioCompressionQuality = 64
+                audioCompressionQuality = 64,
+                binRetention = "SEVEN_DAYS"
             ),
             map = MapSettingsBackup(
                 mapTheme = "DARK",
@@ -306,6 +332,7 @@ class SettingsBackupTest {
         assertEquals(TimeFormat.TWENTY_FOUR_HOUR, fakeJournalPrefs.timeFormat().first())
         assertEquals("18:00", fakeJournalPrefs.reminderTime().first())
         assertTrue(fakeJournalPrefs.reminderDays().first().contains(DayOfWeek.SATURDAY))
+        assertEquals(BinRetention.SEVEN_DAYS, fakeJournalPrefs.binRetention().first())
 
         // Verify map
         assertEquals(MapStyleProvider.STADIA, fakeJournalPrefs.mapStyleProvider().first())
@@ -347,6 +374,7 @@ class SettingsBackupTest {
         private val _compressAudio = MutableStateFlow(false)
         private val _audioQuality = MutableStateFlow(128)
         private val _mapAccent = MutableStateFlow(true)
+        private val _binRetention = MutableStateFlow(BinRetention.THIRTY_DAYS)
 
         override fun isAutoTimeEnabled(): Flow<Boolean> = _autoTime
         override suspend fun setAutoTimeEnabled(enabled: Boolean) { _autoTime.value = enabled }
@@ -396,6 +424,8 @@ class SettingsBackupTest {
         override suspend fun setAudioCompressionQuality(quality: Int) { _audioQuality.value = quality }
         override fun isMapThemeAccentEnabled(): Flow<Boolean> = _mapAccent
         override suspend fun setMapThemeAccentEnabled(enabled: Boolean) { _mapAccent.value = enabled }
+        override fun binRetention(): Flow<BinRetention> = _binRetention
+        override suspend fun setBinRetention(retention: BinRetention) { _binRetention.value = retention }
     }
 
     private class FakeThemePreferences : ThemePreferences {

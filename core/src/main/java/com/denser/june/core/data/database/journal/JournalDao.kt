@@ -325,6 +325,12 @@ interface JournalDao {
     @Query("DELETE FROM journals WHERE id = :id")
     suspend fun hardDeleteJournal(id: String)
 
+    @Query("SELECT * FROM journals WHERE id IN (:ids)")
+    suspend fun getJournalsByIdsSync(ids: List<String>): List<JournalEntity>
+
+    @Query("DELETE FROM journals WHERE id IN (:ids)")
+    suspend fun hardDeleteJournals(ids: List<String>)
+
     @Query("UPDATE journals SET deletedAt = :timestamp, updatedAt = :timestamp WHERE deletedAt IS NULL")
     suspend fun softDeleteAllJournals(timestamp: Long)
 

@@ -35,6 +35,10 @@
 
     <!-- Common Labels -->
     <string name="all">All</string>
+    <string name="auto_delete">Auto-delete</string>
+    <string name="auto_delete_after">Auto-delete after</string>
+    <string name="days_left">%1$dd left</string>
+    <string name="deleted">Deleted</string>
     <string name="display_name">Display Name</string>
     <string name="handle">Handle</string>
     <string name="icon">Icon</string>
@@ -42,7 +46,9 @@
     <string name="june_plus">June Plus</string>
     <string name="label_overview">Overview</string>
     <string name="label_settings">Settings</string>
+    <string name="never">Never</string>
     <string name="shape">Shape</string>
+    <string name="storage">Storage</string>
 
     <!-- Accessibility -->
     <string name="cd_clear_search">Clear search</string>
@@ -57,6 +63,7 @@
     <string name="change">Change</string>
     <string name="change_location">Change Location</string>
     <string name="copy_url">Copy URL</string>
+    <string name="delete_forever">Delete Forever</string>
     <string name="disconnect">Disconnect</string>
     <string name="next">Next</string>
     <string name="edit_link">Edit Link</string>
@@ -205,9 +212,17 @@
         <item quantity="one">%1$d active</item>
         <item quantity="other">%1$d active</item>
     </plurals>
+    <plurals name="days_count">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
     <plurals name="entries_count">
         <item quantity="one">%1$d entry</item>
         <item quantity="other">%1$d entries</item>
+    </plurals>
+    <plurals name="in_days">
+        <item quantity="one">In %1$d day</item>
+        <item quantity="other">In %1$d days</item>
     </plurals>
     <plurals name="journals_pending_count">
         <item quantity="one">%1$d journal pending</item>
@@ -474,6 +489,15 @@
     <string name="bin_empty_desc">Journals you delete will appear here for 30 days before being permanently removed.</string>
     <string name="bin_is_empty">Bin is empty</string>
     <string name="bin_retention_notice">Items in Bin will be permanently deleted after 30 days.</string>
+    <string name="bin_retention_days_notice">Items in Bin are permanently deleted after %1$d days.</string>
+    <string name="bin_retention_never_notice">Items stay in Bin until deleted manually.</string>
+    <string name="bin_preferences">Bin Preferences</string>
+    <string name="bin_preferences_desc">Choose how long deleted entries remain in the Bin.</string>
+    <string name="bin_auto_delete_info">Expired entries and unused attachments are permanently removed automatically.</string>
+    <plurals name="bin_shorten_confirm_desc">
+        <item quantity="one">%1$d entry older than %2$d days will be permanently deleted.</item>
+        <item quantity="other">%1$d entries older than %2$d days will be permanently deleted.</item>
+    </plurals>
     <string name="delete_journal_local_desc">Permanently delete this journal? This action cannot be undone.</string>
     <string name="delete_journal_sync_desc">Permanently delete this journal from this device and your cloud storage? This action cannot be undone.</string>
     <string name="empty_bin">Empty Bin</string>

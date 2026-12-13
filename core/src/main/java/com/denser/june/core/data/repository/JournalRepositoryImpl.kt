@@ -154,15 +154,25 @@ class JournalRepositoryImpl(
     }
 
     override suspend fun hardDeleteJournal(id: String) {
+        hardDeleteJournals(listOf(id), createTombstonesForSynced = true)
+    }
+
+    override suspend fun hardDeleteJournals(ids: List<String>, createTombstonesForSynced: Boolean) {
+        if (ids.isEmpty()) return
+        val distinctIds = ids.distinct()
         transactionRunner {
-            val journal = journalDao.getJournalById(id)
-            if (journal?.syncedAt != null) {
-                journalDao.insertTombstone(DeletedJournalTombstone(id))
+            distinctIds.chunked(900).forEach { chunk ->
+                if (createTombstonesForSynced) {
+                    val syncedUnlockedIds = journalDao.getJournalsByIdsSync(chunk)
+                        .filter { it.syncedAt != null && !it.isLocked }
+                        .map { it.id }
+                    if (syncedUnlockedIds.isNotEmpty()) {
+                        journalDao.insertTombstones(syncedUnlockedIds.map { DeletedJournalTombstone(it) })
+                    }
+                }
+                journalDao.deleteTagsForJournals(chunk)
+                journalDao.hardDeleteJournals(chunk)
             }
-            // Drop this journal's cross references, otherwise the filter queries keep
-            // joining against rows that no longer have a matching journal.
-            journalDao.deleteTagsForJournal(id)
-            journalDao.hardDeleteJournal(id)
         }
     }
 
@@ -173,7 +183,7 @@ class JournalRepositoryImpl(
     override suspend fun emptyBin() {
         transactionRunner {
             val deleted = journalDao.getDeletedJournalsSync()
-            val syncedDeletedIds = deleted.filter { it.syncedAt != null }.map { it.id }
+            val syncedDeletedIds = deleted.filter { it.syncedAt != null && !it.isLocked }.map { it.id }
             if (syncedDeletedIds.isNotEmpty()) {
                 journalDao.insertTombstones(syncedDeletedIds.map { DeletedJournalTombstone(it) })
             }

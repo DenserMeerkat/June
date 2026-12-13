@@ -17,7 +17,7 @@ fun DeleteAllJournalsTile() {
         subtitle = stringResource(R.string.delete_all_journals_desc),
         leadingContent = {
             Icon(
-                painter = painterResource(R.drawable.warning_24px),
+                painter = painterResource(R.drawable.delete_sweep_24px),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.error
             )

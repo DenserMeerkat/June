@@ -31,6 +31,7 @@ interface JournalRepository {
     suspend fun softDeleteJournal(id: String)
     suspend fun restoreJournal(id: String)
     suspend fun hardDeleteJournal(id: String)
+    suspend fun hardDeleteJournals(ids: List<String>, createTombstonesForSynced: Boolean = true)
     suspend fun deleteAllJournals()
     suspend fun emptyBin()
     suspend fun restoreAllJournals()

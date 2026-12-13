@@ -1,10 +1,13 @@
 package com.denser.june.core.sync
 
+import com.denser.june.core.domain.model.enums.BinRetention
+import com.denser.june.core.domain.sync.SyncStatus
 import com.denser.june.core.sync.fixtures.SyncFixtures
 import com.denser.june.core.sync.fixtures.SyncFixtures.T1
 import com.denser.june.core.sync.fixtures.SyncFixtures.T2
 import com.denser.june.core.sync.harness.BaseSyncTest
 import kotlinx.coroutines.test.runTest
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -163,5 +166,88 @@ class SyncDeletionTest : BaseSyncTest() {
         val nextSync = harness.sync()
         assertTrue(nextSync.isSuccess)
         harness.assertLocalJournalHardDeleted("j1")
+    }
+
+    @Test
+    fun `auto-purge deletes expired bin entries and orphaned cloud media without leaving dangling tombstones`() = runTest {
+        val expiredDeletedAt = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(10L)
+        harness.givenSyncedJournal(
+            "j-expired",
+            title = "Expired",
+            images = listOf("expired_photo.jpg"),
+            updatedAt = T1
+        )
+        harness.givenCloudMedia("j-expired", "expired_photo.jpg")
+        harness.userEditsJournalLocally("j-expired") {
+            it.copy(deletedAt = expiredDeletedAt, updatedAt = expiredDeletedAt)
+        }
+        harness.journalPrefs.setBinRetention(BinRetention.SEVEN_DAYS)
+
+        val result = harness.sync(isFullRevalidation = true)
+
+        assertTrue(result.isSuccess)
+        harness.assertLocalJournalHardDeleted("j-expired")
+        harness.assertCloudJournalDeleted("j-expired")
+        harness.assertManifestDeletedIdsContains("j-expired")
+        assertFalse(
+            "Orphaned cloud media from purged bin item must be cleaned in same sync",
+            harness.cloud.allMediaKeys().any { it.contains("expired_photo.jpg") }
+        )
+        assertFalse(
+            "Purged entry must not remain in manifest journalMetadata",
+            harness.cloud.manifest?.journalMetadata?.containsKey("j-expired") == true
+        )
+        assertTrue("No dangling tombstones after clean purge", harness.repo.tombstones.isEmpty())
+        assertEquals(SyncStatus.Success, harness.syncManager.status.value)
+    }
+
+    @Test
+    fun `auto-purge is skipped during sync when bin retention is NEVER`() = runTest {
+        val oldDeletedAt = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(120L)
+        harness.givenSyncedJournal("j-keep", title = "Keep forever", updatedAt = T1)
+        harness.userEditsJournalLocally("j-keep") {
+            it.copy(deletedAt = oldDeletedAt, updatedAt = oldDeletedAt)
+        }
+        harness.journalPrefs.setBinRetention(BinRetention.NEVER)
+
+        val result = harness.sync()
+
+        assertTrue(result.isSuccess)
+        harness.assertLocalJournalSoftDeleted("j-keep")
+        harness.assertCloudHasJournal("j-keep")
+    }
+
+    @Test
+    fun `auto-purge retries via tombstone when initial remote delete fails`() = runTest {
+        val expiredDeletedAt = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(40L)
+        harness.givenSyncedJournal("j-retry", title = "Transient remote failure", updatedAt = T1)
+        harness.userEditsJournalLocally("j-retry") {
+            it.copy(deletedAt = expiredDeletedAt, updatedAt = expiredDeletedAt)
+        }
+        harness.cloud.failNextDeleteJournal = true
+
+        val result = harness.sync()
+
+        assertTrue(result.isSuccess)
+        harness.assertLocalJournalHardDeleted("j-retry")
+        harness.assertCloudJournalDeleted("j-retry")
+        harness.assertManifestDeletedIdsContains("j-retry")
+        assertTrue("Tombstone cleared after Phase 3 retry succeeded", harness.repo.tombstones.isEmpty())
+    }
+
+    @Test
+    fun `auto-purge skips cloud delete for local-only and locked expired bin entries`() = runTest {
+        val expiredDeletedAt = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(35L)
+        val localOnly = SyncFixtures.newJournal("j-local-only").copy(deletedAt = expiredDeletedAt)
+        val lockedBin = SyncFixtures.newJournal("j-locked-bin").copy(deletedAt = expiredDeletedAt, isLocked = true)
+        harness.repo.seed(localOnly)
+        harness.repo.seed(lockedBin)
+
+        val result = harness.sync()
+
+        assertTrue(result.isSuccess)
+        harness.assertLocalJournalHardDeleted("j-local-only")
+        harness.assertLocalJournalHardDeleted("j-locked-bin")
+        assertTrue(harness.repo.tombstones.isEmpty())
     }
 }
