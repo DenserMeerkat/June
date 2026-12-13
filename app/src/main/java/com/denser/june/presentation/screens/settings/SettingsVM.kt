@@ -34,6 +34,8 @@ import java.time.DayOfWeek
 import com.materialkolor.PaletteStyle
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import com.denser.june.core.domain.billing.BillingHandler
 
 class SettingsVM(
@@ -56,6 +58,7 @@ class SettingsVM(
 ) : ViewModel() {
 
     private val _localState = MutableStateFlow(SettingsState())
+    private val autoBackupConfigMutex = Mutex()
 
     init {
         viewModelScope.launch {
@@ -354,83 +357,93 @@ class SettingsVM(
                 is SettingsAction.OnVideoQualityChange -> journalPrefs.setVideoCompressionQuality(action.quality)
                 is SettingsAction.OnCompressAudioToggle -> journalPrefs.setCompressAudioEnabled(action.enabled)
                 is SettingsAction.OnAudioQualityChange -> journalPrefs.setAudioCompressionQuality(action.quality)
-                is SettingsAction.OnAutoBackupToggle -> {
+                is SettingsAction.OnAutoBackupToggle -> updateAutoBackupConfig {
                     if (action.enabled) {
                         val folderUri = autoBackupPrefs.getFolderUri().first()
                         if (!folderUri.isNullOrBlank()) {
                             autoBackupPrefs.setAutoBackupEnabled(true)
-                            val interval = autoBackupPrefs.getInterval().first()
-                            val charging = autoBackupPrefs.isRequireCharging().first()
-                            autoBackupScheduler.schedule(interval, charging)
+                            rescheduleAutoBackupIfEnabled()
                         }
                     } else {
                         autoBackupPrefs.setAutoBackupEnabled(false)
                         autoBackupScheduler.cancel()
                     }
                 }
-                is SettingsAction.OnAutoBackupFolderSelected -> {
-                    val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                is SettingsAction.OnAutoBackupFolderSelected -> updateAutoBackupConfig {
+                    val oldUriString = autoBackupPrefs.getFolderUri().first()
+                    val newUriString = action.uri.toString()
+                    if (oldUriString != newUriString) {
+                        releasePersistablePermission(oldUriString)
+                    }
                     runCatching {
-                        context.contentResolver.takePersistableUriPermission(action.uri, flags)
+                        context.contentResolver.takePersistableUriPermission(action.uri, URI_RW_FLAGS)
                     }
-                    autoBackupPrefs.setFolderUri(action.uri.toString())
-                    val isEnabled = autoBackupPrefs.isAutoBackupEnabled().first()
-                    if (isEnabled) {
-                        val interval = autoBackupPrefs.getInterval().first()
-                        val charging = autoBackupPrefs.isRequireCharging().first()
-                        autoBackupScheduler.schedule(interval, charging)
+                    autoBackupPrefs.setFolderUri(newUriString)
+                    if (action.enableAutoBackup) {
+                        autoBackupPrefs.setAutoBackupEnabled(true)
                     }
+                    rescheduleAutoBackupIfEnabled()
                 }
-                is SettingsAction.OnAutoBackupIntervalChange -> {
+                is SettingsAction.OnAutoBackupIntervalChange -> updateAutoBackupConfig {
                     autoBackupPrefs.setInterval(action.interval)
-                    val isEnabled = autoBackupPrefs.isAutoBackupEnabled().first()
-                    if (isEnabled) {
-                        val charging = autoBackupPrefs.isRequireCharging().first()
-                        autoBackupScheduler.schedule(action.interval, charging)
-                    }
+                    rescheduleAutoBackupIfEnabled()
                 }
-                is SettingsAction.OnAutoBackupRetentionChange -> {
+                is SettingsAction.OnAutoBackupRetentionChange -> updateAutoBackupConfig {
                     autoBackupPrefs.setRetentionCount(action.count)
                 }
-                is SettingsAction.OnAutoBackupRequireChargingToggle -> {
+                is SettingsAction.OnAutoBackupRequireChargingToggle -> updateAutoBackupConfig {
                     autoBackupPrefs.setRequireCharging(action.require)
-                    val isEnabled = autoBackupPrefs.isAutoBackupEnabled().first()
-                    if (isEnabled) {
-                        val interval = autoBackupPrefs.getInterval().first()
-                        autoBackupScheduler.schedule(interval, action.require)
-                    }
+                    rescheduleAutoBackupIfEnabled()
                 }
-                is SettingsAction.OnAutoBackupIncludeMediaToggle -> {
+                is SettingsAction.OnAutoBackupIncludeMediaToggle -> updateAutoBackupConfig {
                     autoBackupPrefs.setIncludeMedia(action.include)
                 }
-                is SettingsAction.OnAutoBackupIncludeAudiosToggle -> {
+                is SettingsAction.OnAutoBackupIncludeAudiosToggle -> updateAutoBackupConfig {
                     autoBackupPrefs.setIncludeAudios(action.include)
                 }
-                is SettingsAction.OnAutoBackupIncludeSongsToggle -> {
+                is SettingsAction.OnAutoBackupIncludeSongsToggle -> updateAutoBackupConfig {
                     autoBackupPrefs.setIncludeSongs(action.include)
                 }
-                is SettingsAction.OnAutoBackupIncludeSettingsToggle -> {
+                is SettingsAction.OnAutoBackupIncludeSettingsToggle -> updateAutoBackupConfig {
                     autoBackupPrefs.setIncludeSettings(action.include)
                 }
-                SettingsAction.OnAutoBackupFolderCleared -> {
-                    val oldUriString = autoBackupPrefs.getFolderUri().first()
-                    if (!oldUriString.isNullOrBlank()) {
-                        runCatching {
-                            val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                            context.contentResolver.releasePersistableUriPermission(Uri.parse(oldUriString), flags)
-                        }
-                    }
+                SettingsAction.OnAutoBackupFolderCleared -> updateAutoBackupConfig {
+                    releasePersistablePermission(autoBackupPrefs.getFolderUri().first())
                     autoBackupPrefs.setFolderUri(null)
                     autoBackupPrefs.setAutoBackupEnabled(false)
                     autoBackupScheduler.cancel()
                 }
                 SettingsAction.OnTriggerAutoBackupNow -> {
-                    viewModelScope.launch {
-                        autoBackupManager.performAutoBackup(ignoreEnabledCheck = true)
-                    }
+                    autoBackupConfigMutex.withLock { }
+                    autoBackupManager.performAutoBackup(ignoreEnabledCheck = true)
                 }
             }
         }
+    }
+
+    private suspend inline fun updateAutoBackupConfig(crossinline block: suspend () -> Unit) {
+        autoBackupConfigMutex.withLock { block() }
+    }
+
+    private suspend fun rescheduleAutoBackupIfEnabled() {
+        if (autoBackupPrefs.isAutoBackupEnabled().first()) {
+            autoBackupScheduler.schedule(
+                autoBackupPrefs.getInterval().first(),
+                autoBackupPrefs.isRequireCharging().first()
+            )
+        }
+    }
+
+    private fun releasePersistablePermission(uriString: String?) {
+        if (uriString.isNullOrBlank()) return
+        runCatching {
+            context.contentResolver.releasePersistableUriPermission(Uri.parse(uriString), URI_RW_FLAGS)
+        }
+    }
+
+    companion object {
+        private const val URI_RW_FLAGS =
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
     }
 
     override fun onCleared() {

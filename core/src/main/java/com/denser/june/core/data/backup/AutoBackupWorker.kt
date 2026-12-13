@@ -3,6 +3,7 @@ package com.denser.june.core.data.backup
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.denser.june.core.domain.backup.AutoBackupException
 import com.denser.june.core.domain.backup.AutoBackupManager
 import com.denser.june.core.domain.logging.AppLogger
 import org.koin.core.component.KoinComponent
@@ -23,9 +24,21 @@ class AutoBackupWorker(
                 AppLogger.d(AppLogger.Category.BACKUP, "AutoBackupWorker", "AutoBackupWorker completed successfully.")
                 Result.success()
             } else {
-                val errorMsg = result.exceptionOrNull()?.message ?: "Unknown error"
-                AppLogger.w(AppLogger.Category.BACKUP, "AutoBackupWorker", "AutoBackupWorker failed: $errorMsg. Attempt: $runAttemptCount")
-                if (runAttemptCount < 3) Result.retry() else Result.failure()
+                when (val error = result.exceptionOrNull()) {
+                    is AutoBackupException.Skipped -> {
+                        AppLogger.d(AppLogger.Category.BACKUP, "AutoBackupWorker", "AutoBackupWorker skipped: ${error.message}")
+                        Result.success()
+                    }
+                    is AutoBackupException.NonRetriable -> {
+                        AppLogger.w(AppLogger.Category.BACKUP, "AutoBackupWorker", "AutoBackupWorker permanent failure: ${error.message}")
+                        Result.failure()
+                    }
+                    else -> {
+                        val errorMsg = error?.message ?: "Unknown error"
+                        AppLogger.w(AppLogger.Category.BACKUP, "AutoBackupWorker", "AutoBackupWorker failed: $errorMsg. Attempt: $runAttemptCount")
+                        if (runAttemptCount < 3) Result.retry() else Result.failure()
+                    }
+                }
             }
         } catch (e: Exception) {
             AppLogger.e(AppLogger.Category.BACKUP, "AutoBackupWorker", "AutoBackupWorker encountered exception. Attempt: $runAttemptCount", e)

@@ -59,8 +59,7 @@ fun DataSyncSettingsScreen() {
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { uri ->
         uri?.let {
-            onAction(SettingsAction.OnAutoBackupFolderSelected(it))
-            onAction(SettingsAction.OnAutoBackupToggle(true))
+            onAction(SettingsAction.OnAutoBackupFolderSelected(it, enableAutoBackup = true))
         }
     }
 

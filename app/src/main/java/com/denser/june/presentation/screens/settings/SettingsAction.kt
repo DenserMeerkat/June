@@ -71,7 +71,7 @@ sealed interface SettingsAction {
     data class OnCompressAudioToggle(val enabled: Boolean) : SettingsAction
     data class OnAudioQualityChange(val quality: Int) : SettingsAction
     data class OnAutoBackupToggle(val enabled: Boolean) : SettingsAction
-    data class OnAutoBackupFolderSelected(val uri: Uri) : SettingsAction
+    data class OnAutoBackupFolderSelected(val uri: Uri, val enableAutoBackup: Boolean = true) : SettingsAction
     data class OnAutoBackupIntervalChange(val interval: AutoBackupInterval) : SettingsAction
     data class OnAutoBackupRetentionChange(val count: Int) : SettingsAction
     data class OnAutoBackupRequireChargingToggle(val require: Boolean) : SettingsAction
