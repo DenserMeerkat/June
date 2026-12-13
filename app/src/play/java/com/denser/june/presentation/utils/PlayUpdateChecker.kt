@@ -21,7 +21,7 @@ class PlayUpdateChecker(
         onError: (Throwable) -> Unit
     ) {
         if (BuildConfig.DEBUG) {
-            onError(Exception("In-app updates are not available in debug builds. The Google Play Store requires a published release version matching this application ID to check for updates."))
+            onError(DebugUpdateUnavailableException())
             return
         }
 

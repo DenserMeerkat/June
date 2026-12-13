@@ -24,6 +24,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.denser.june.BuildConfig
 import com.denser.june.core.R
 import com.denser.june.core.domain.preferences.SyncPreferences
@@ -32,6 +33,7 @@ import com.denser.june.presentation.components.ConnectedBarAction
 import com.denser.june.presentation.components.JuneConnectedActionBar
 import com.denser.june.presentation.screens.settings.components.LocalSettingsTriggers
 import com.denser.june.presentation.screens.settings.components.sheets.TranslateBottomSheet
+import com.denser.june.presentation.utils.UpdateManager
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -44,6 +46,8 @@ fun AboutHeaderTile() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val syncPrefs = koinInject<SyncPreferences>()
+    val updateManager = koinInject<UpdateManager>()
+    val hasUpdateAvailable by updateManager.hasUpdateAvailable.collectAsStateWithLifecycle()
 
     var shapeIndex by remember { mutableIntStateOf(0) }
     var tapCount by remember { mutableIntStateOf(0) }
@@ -145,8 +149,29 @@ fun AboutHeaderTile() {
                     onClick = triggers.onChangelogClick
                 ),
                 ConnectedBarAction(
-                    iconRes = R.drawable.sync_24px,
                     contentDescription = stringResource(R.string.check_for_updates),
+                    customContent = {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .combinedClickable(
+                                    onClick = triggers.onCheckForUpdatesClick,
+                                    onLongClick = triggers.onCheckForUpdatesLongClick
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(
+                                    if (hasUpdateAvailable) R.drawable.download_24px else R.drawable.sync_24px
+                                ),
+                                contentDescription = stringResource(
+                                    if (hasUpdateAvailable) R.string.update_available else R.string.check_for_updates
+                                ),
+                                tint = if (hasUpdateAvailable) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    },
                     onClick = triggers.onCheckForUpdatesClick
                 )
             ),

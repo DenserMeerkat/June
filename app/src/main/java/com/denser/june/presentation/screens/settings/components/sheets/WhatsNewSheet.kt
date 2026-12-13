@@ -6,26 +6,39 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.denser.june.core.R
-import com.denser.june.presentation.components.AnnouncementCard
+import com.denser.june.presentation.components.AnnouncementsCarousel
+import com.denser.june.presentation.components.JuneFloatingAction
+import com.denser.june.presentation.components.JuneFloatingActionBar
 import com.denser.june.presentation.components.overlay.JuneBottomSheet
 import com.denser.june.presentation.utils.AnnouncementEntry
+import com.denser.june.presentation.utils.VersionEntry
+import com.denser.june.presentation.utils.VersionReleaseType
+import com.denser.june.presentation.utils.VersionUtils
 
 @Composable
 fun WhatsNewBottomSheet(
     modifier: Modifier = Modifier,
     versionEntry: VersionEntry?,
-    announcement: AnnouncementEntry? = null,
+    announcements: List<AnnouncementEntry> = emptyList(),
     onDismissRequest: () -> Unit,
+    onViewFullChangelog: () -> Unit = {},
     onAnnouncementAction: ((AnnouncementEntry) -> Unit)? = null
 ) {
+    val formattedDate = remember(versionEntry?.date) {
+        VersionUtils.formatReleaseDate(versionEntry?.date)
+    }
+
     JuneBottomSheet(
         onDismiss = onDismissRequest,
         modifier = modifier
@@ -45,29 +58,47 @@ fun WhatsNewBottomSheet(
             )
 
             if (versionEntry != null) {
+                Spacer(modifier = Modifier.height(6.dp))
+                val versionStyle = when (versionEntry.releaseType) {
+                    VersionReleaseType.MAJOR -> MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp)
+                    VersionReleaseType.MINOR -> MaterialTheme.typography.titleMedium
+                    VersionReleaseType.PATCH, VersionReleaseType.BETA -> MaterialTheme.typography.bodyLarge
+                }
                 Text(
                     text = versionEntry.version,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 16.dp)
+                    style = versionStyle,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary
                 )
+
+                if (formattedDate != null) {
+                    Text(
+                        text = formattedDate,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp, bottom = 14.dp)
+                    )
+                } else {
+                    Spacer(modifier = Modifier.height(14.dp))
+                }
             } else {
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
             LazyColumn(
                 contentPadding = PaddingValues(bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f, fill = false)
             ) {
-                if (announcement != null) {
+                if (announcements.isNotEmpty()) {
                     item {
-                        AnnouncementCard(
-                            announcement = announcement,
-                            onActionClick = { onAnnouncementAction?.invoke(announcement) },
-                            modifier = Modifier.padding(bottom = 12.dp)
+                        AnnouncementsCarousel(
+                            announcements = announcements,
+                            onActionClick = { announcement ->
+                                onAnnouncementAction?.invoke(announcement)
+                            }
                         )
                     }
                 }
@@ -118,14 +149,22 @@ fun WhatsNewBottomSheet(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            Button(
-                onClick = onDismissRequest,
-                modifier = Modifier.fillMaxWidth()
+            JuneFloatingActionBar(
+                modifier = Modifier.wrapContentWidth()
             ) {
-                Text(text = stringResource(R.string.action_done))
+                JuneFloatingAction(
+                    label = stringResource(R.string.changelog),
+                    onClick = onViewFullChangelog,
+                    selected = false
+                )
+                JuneFloatingAction(
+                    label = stringResource(R.string.action_done),
+                    onClick = onDismissRequest,
+                    selected = null
+                )
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(20.dp))
         }
     }
 }

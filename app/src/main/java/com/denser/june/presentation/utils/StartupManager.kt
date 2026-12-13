@@ -1,64 +1,30 @@
 package com.denser.june.presentation.utils
 
 import android.content.Context
-import com.denser.june.BuildConfig
 import com.denser.june.core.domain.preferences.PrivacyPreferences
-import com.denser.june.presentation.screens.settings.components.sheets.VersionEntry
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import org.json.JSONArray
+import kotlinx.coroutines.launch
 
 class StartupManager(
     private val context: Context,
-    private val privacyPrefs: PrivacyPreferences
+    private val privacyPrefs: PrivacyPreferences,
+    private val updateManager: UpdateManager
 ) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     private val _pendingWhatsChanged = MutableStateFlow<VersionEntry?>(null)
     val pendingWhatsChanged: Flow<VersionEntry?> = _pendingWhatsChanged
 
-    private val _pendingAnnouncement = MutableStateFlow<AnnouncementEntry?>(null)
-    val pendingAnnouncement: Flow<AnnouncementEntry?> = _pendingAnnouncement
+    private val _pendingAnnouncements = MutableStateFlow<List<AnnouncementEntry>>(emptyList())
+    val pendingAnnouncements: Flow<List<AnnouncementEntry>> = _pendingAnnouncements
 
     suspend fun checkStartupFlows() {
-        val latestEntry = try {
-            val jsonString = context.assets.open("changelog.json").bufferedReader().use { it.readText() }
-            val jsonArray = JSONArray(jsonString)
-            var foundEntry: VersionEntry? = null
-            for (i in 0 until jsonArray.length()) {
-                val obj = jsonArray.getJSONObject(i)
-                val version = obj.getString("version")
-                val changesArray = obj.getJSONArray("changes")
-                val changesList = mutableListOf<String>()
-                for (j in 0 until changesArray.length()) {
-                    val element = changesArray.get(j)
-                    if (element is String) {
-                        changesList.add(element)
-                    } else if (element is org.json.JSONObject) {
-                        val text = element.getString("text")
-                        val flavors = if (element.has("flavors") && !element.isNull("flavors")) {
-                            val arr = element.getJSONArray("flavors")
-                            val fList = mutableListOf<String>()
-                            for (k in 0 until arr.length()) {
-                                fList.add(arr.getString(k))
-                            }
-                            fList
-                        } else {
-                            null
-                        }
-                        if (flavors == null || flavors.contains(BuildConfig.FLAVOR)) {
-                            changesList.add(text)
-                        }
-                    }
-                }
-                if (changesList.isNotEmpty()) {
-                    foundEntry = VersionEntry(version, changesList)
-                    break
-                }
-            }
-            foundEntry
-        } catch (e: Exception) {
-            null
-        }
+        val latestEntry = ChangelogParser.loadFromAssets(context).firstOrNull()
 
         if (latestEntry != null) {
             val lastShown = privacyPrefs.getLastChangelogShownFlow().first()
@@ -67,21 +33,26 @@ class StartupManager(
             }
         }
 
-        checkAnnouncement()
+        checkAnnouncements()
+
+        scope.launch {
+            updateManager.checkOnStartupIfDue()
+        }
     }
 
-    private suspend fun checkAnnouncement() {
-        val latestAnnouncement = try {
+    private suspend fun checkAnnouncements() {
+        val matchingAnnouncements = try {
             val jsonString = context.assets.open("announcements.json").bufferedReader().use { it.readText() }
-            parseAnnouncement(jsonString)
-        } catch (e: Exception) {
-            null
+            parseAnnouncements(jsonString)
+        } catch (_: Exception) {
+            emptyList()
         }
 
-        if (latestAnnouncement != null) {
-            val lastDismissedId = privacyPrefs.getLastAnnouncementDismissedIdFlow().first()
-            if (lastDismissedId != latestAnnouncement.id) {
-                _pendingAnnouncement.value = latestAnnouncement
+        if (matchingAnnouncements.isNotEmpty()) {
+            val dismissedIds = privacyPrefs.getDismissedAnnouncementIdsFlow().first()
+            val unseen = matchingAnnouncements.filter { it.id !in dismissedIds }
+            if (unseen.isNotEmpty()) {
+                _pendingAnnouncements.value = unseen
             }
         }
     }
@@ -91,8 +62,13 @@ class StartupManager(
         _pendingWhatsChanged.value = null
     }
 
-    suspend fun dismissAnnouncement(id: String) {
-        privacyPrefs.updateLastAnnouncementDismissedId(id)
-        _pendingAnnouncement.value = null
+    suspend fun dismissAnnouncements(ids: Collection<String>) {
+        privacyPrefs.addDismissedAnnouncementIds(ids)
+        _pendingAnnouncements.value = emptyList()
+    }
+
+    suspend fun resetWhatsNewForTesting() {
+        privacyPrefs.clearLastChangelogShown()
+        privacyPrefs.clearDismissedAnnouncements()
     }
 }

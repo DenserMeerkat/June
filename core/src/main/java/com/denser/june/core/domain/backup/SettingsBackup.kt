@@ -67,6 +67,7 @@ data class MapSettingsBackup(
 @Serializable
 data class PrivacySettingsBackup(
     val screenPrivacy: Boolean = false,
-    val isInternetAllowed: Boolean = true
+    val isInternetAllowed: Boolean = true,
+    val updateCheckFrequency: String = "DAILY"
 )
 

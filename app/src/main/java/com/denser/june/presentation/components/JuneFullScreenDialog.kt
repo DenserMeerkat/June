@@ -2,17 +2,20 @@ package com.denser.june.presentation.components
 
 import android.os.Build
 import android.view.WindowManager
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
+import com.denser.june.presentation.components.overlay.PaneOverlayHost
 
 @Composable
 fun JuneFullScreenDialog(
@@ -43,6 +46,8 @@ fun JuneFullScreenDialog(
             }
             window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         }
-        content()
+        PaneOverlayHost(modifier = Modifier.fillMaxSize()) {
+            content()
+        }
     }
 }

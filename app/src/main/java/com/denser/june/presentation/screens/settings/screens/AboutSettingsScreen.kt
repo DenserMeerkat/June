@@ -1,52 +1,36 @@
 package com.denser.june.presentation.screens.settings.screens
 
-import android.content.*
-import android.content.pm.PackageManager
-import android.os.Build
-import android.widget.Toast
 import androidx.compose.animation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.denser.june.BuildConfig
 import com.denser.june.core.R
 import com.denser.june.core.domain.preferences.SyncPreferences
 import com.denser.june.presentation.components.*
 import com.denser.june.presentation.navigation.*
 import com.denser.june.presentation.screens.settings.components.*
 import com.denser.june.presentation.screens.settings.components.sheets.*
-import com.denser.june.presentation.utils.InternetDisabledException
-import com.denser.june.presentation.utils.UpdateChecker
 import org.koin.compose.koinInject
-import java.security.MessageDigest
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AboutSettingsScreen() {
     val navigator = koinInject<AppNavigator>()
-    val updateChecker = koinInject<UpdateChecker>()
     val syncPrefs = koinInject<SyncPreferences>()
-    val context = LocalContext.current
     var showLicenseSheet by remember { mutableStateOf(false) }
     var showMapCreditsSheet by remember { mutableStateOf(false) }
     var showFontCreditsSheet by remember { mutableStateOf(false) }
     var showAboutLibrariesSheet by remember { mutableStateOf(false) }
-    var showChangelogSheet by remember { mutableStateOf(false) }
-
-    var showCheckingUpdatesDialog by remember { mutableStateOf(false) }
-    var updateInfo by remember { mutableStateOf<Triple<String, String, String>?>(null) }
-    var showNoUpdateDialog by remember { mutableStateOf(false) }
-    var updateErrorMsg by remember { mutableStateOf<String?>(null) }
-    var showInternetDisabledDialog by remember { mutableStateOf(false) }
+    var showUpdatesChangelogSheet by remember { mutableStateOf(false) }
     var showDiagnosticsDialog by remember { mutableStateOf(false) }
+
+    val runQuickUpdateCheck = rememberQuickUpdateChecker()
 
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
@@ -96,28 +80,12 @@ fun AboutSettingsScreen() {
                 onMapAttributionsClick = { showMapCreditsSheet = true },
                 onFontCreditsClick = { showFontCreditsSheet = true },
                 onAboutLibrariesClick = { showAboutLibrariesSheet = true },
-                onChangelogClick = { showChangelogSheet = true },
-                onCheckForUpdatesClick = {
-                    showCheckingUpdatesDialog = true
-                    updateChecker.checkForUpdates(
-                        context = context,
-                        onUpdateAvailable = { versionName, changelog, downloadUrl ->
-                            showCheckingUpdatesDialog = false
-                            updateInfo = Triple(versionName, changelog, downloadUrl)
-                        },
-                        onNoUpdate = {
-                            showCheckingUpdatesDialog = false
-                            showNoUpdateDialog = true
-                        },
-                        onError = { throwable ->
-                            showCheckingUpdatesDialog = false
-                            if (throwable is InternetDisabledException) {
-                                showInternetDisabledDialog = true
-                            } else {
-                                updateErrorMsg = throwable.message ?: "An unknown error occurred"
-                            }
-                        }
-                    )
+                onChangelogClick = {
+                    showUpdatesChangelogSheet = true
+                },
+                onCheckForUpdatesClick = runQuickUpdateCheck,
+                onCheckForUpdatesLongClick = {
+                    showUpdatesChangelogSheet = true
                 }
             )
         }
@@ -177,27 +145,11 @@ fun AboutSettingsScreen() {
         )
     }
 
-    if (showChangelogSheet) {
-        ChangelogBottomSheet(
-            setShowSheet = { showChangelogSheet = it }
+    if (showUpdatesChangelogSheet) {
+        UpdatesChangelogBottomSheet(
+            onDismiss = { showUpdatesChangelogSheet = false }
         )
     }
-
-    UpdateBottomSheet(
-        state = UpdateSheetState(
-            showChecking = showCheckingUpdatesDialog,
-            updateInfo = updateInfo,
-            showNoUpdate = showNoUpdateDialog,
-            errorMsg = updateErrorMsg,
-            showInternetDisabled = showInternetDisabledDialog
-        ),
-        onDismissChecking = { showCheckingUpdatesDialog = false },
-        onDismissUpdateInfo = { updateInfo = null },
-        onDismissNoUpdate = { showNoUpdateDialog = false },
-        onDismissError = { updateErrorMsg = null },
-        onDismissInternetDisabled = { showInternetDisabledDialog = false },
-        navigator = navigator
-    )
 
     if (showDiagnosticsDialog) {
         DiagnosticsBottomSheet(

@@ -22,6 +22,7 @@ data class SettingsTriggers(
     val onFontCreditsClick: () -> Unit = {},
     val onChangelogClick: () -> Unit = {},
     val onCheckForUpdatesClick: () -> Unit = {},
+    val onCheckForUpdatesLongClick: () -> Unit = {},
     val onAboutHeaderClick: () -> Unit = {}
 )
 
@@ -436,7 +437,7 @@ object SettingsTileRegistry {
                 title = stringResource(R.string.changelog),
                 subtitle = { context, _ -> context.getString(R.string.changelog_desc) },
                 category = "About",
-                keywords = listOf("changelog", "release", "history", "notes", "version", "updates"),
+                keywords = listOf("changelog", "release", "history", "notes", "version", "updates", "announcements"),
                 content = { ChangelogTile() }
             ),
             SettingTile(
@@ -452,7 +453,7 @@ object SettingsTileRegistry {
                 title = stringResource(R.string.check_for_updates),
                 subtitle = { context, _ -> context.getString(R.string.check_for_updates_desc) },
                 category = "About",
-                keywords = listOf("update", "check", "version", "github", "playstore", "latest"),
+                keywords = listOf("update", "check", "version", "github", "playstore", "latest", "frequency", "schedule"),
                 content = { CheckForUpdatesTile() }
             ),
         )

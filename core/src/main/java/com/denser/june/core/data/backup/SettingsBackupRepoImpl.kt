@@ -122,10 +122,12 @@ class SettingsBackupRepoImpl(
 
         val screenPrivacy = privacyPreferences.getScreenPrivacyFlow().first()
         val isInternetAllowed = privacyPreferences.getIsInternetAllowedFlow().first()
+        val updateCheckFrequency = privacyPreferences.getUpdateCheckFrequencyFlow().first()
 
         val privacy = PrivacySettingsBackup(
             screenPrivacy = screenPrivacy,
-            isInternetAllowed = isInternetAllowed
+            isInternetAllowed = isInternetAllowed,
+            updateCheckFrequency = updateCheckFrequency.name
         )
 
         val backup = SettingsBackup(
@@ -223,6 +225,9 @@ class SettingsBackupRepoImpl(
         backup.privacy?.let {
             privacyPreferences.updateScreenPrivacy(it.screenPrivacy)
             privacyPreferences.updateIsInternetAllowed(it.isInternetAllowed)
+            privacyPreferences.updateUpdateCheckFrequency(
+                UpdateCheckFrequency.fromName(it.updateCheckFrequency)
+            )
         }
     }
 }

@@ -28,12 +28,16 @@ data class AnnouncementEntry(
     val action: AnnouncementAction? = null
 )
 
-fun parseAnnouncement(
+fun parseAnnouncements(
     jsonString: String,
-    currentFlavor: String = BuildConfig.FLAVOR
-): AnnouncementEntry? {
+    currentFlavor: String = BuildConfig.FLAVOR,
+    currentVersion: String = BuildConfig.VERSION_NAME
+): List<AnnouncementEntry> {
     return try {
         val jsonArray = JSONArray(jsonString)
+        val result = mutableListOf<AnnouncementEntry>()
+        val normalizedCurrent = VersionUtils.normalizeInstalledVersion(currentVersion)
+
         for (i in 0 until jsonArray.length()) {
             val obj = jsonArray.getJSONObject(i)
             val flavors = if (obj.has("flavors") && !obj.isNull("flavors")) {
@@ -45,12 +49,22 @@ fun parseAnnouncement(
                 continue
             }
 
+            val minVersion = obj.optString("minVersion").takeIf { it.isNotEmpty() }
+            if (minVersion != null && VersionUtils.compareVersions(normalizedCurrent, minVersion) < 0) {
+                continue
+            }
+
+            val maxVersion = obj.optString("maxVersion").takeIf { it.isNotEmpty() }
+            if (maxVersion != null && VersionUtils.compareVersions(normalizedCurrent, maxVersion) > 0) {
+                continue
+            }
+
             val actionObj = obj.optJSONObject("action")
             val action = if (actionObj != null) {
                 val typeStr = actionObj.getString("type")
                 val type = try {
                     AnnouncementActionType.valueOf(typeStr.uppercase())
-                } catch (e: Exception) {
+                } catch (_: Exception) {
                     AnnouncementActionType.WEB_URL
                 }
                 AnnouncementAction(
@@ -60,20 +74,22 @@ fun parseAnnouncement(
                 )
             } else null
 
-            return AnnouncementEntry(
-                id = obj.getString("id"),
-                title = obj.getString("title"),
-                message = obj.getString("message"),
-                icon = obj.optString("icon").takeIf { it.isNotEmpty() },
-                minVersion = obj.optString("minVersion").takeIf { it.isNotEmpty() },
-                maxVersion = obj.optString("maxVersion").takeIf { it.isNotEmpty() },
-                flavors = flavors,
-                action = action
+            result.add(
+                AnnouncementEntry(
+                    id = obj.getString("id"),
+                    title = obj.getString("title"),
+                    message = obj.getString("message"),
+                    icon = obj.optString("icon").takeIf { it.isNotEmpty() },
+                    minVersion = minVersion,
+                    maxVersion = maxVersion,
+                    flavors = flavors,
+                    action = action
+                )
             )
         }
-        null
-    } catch (e: Exception) {
-        null
+        result
+    } catch (_: Exception) {
+        emptyList()
     }
 }
 
@@ -87,7 +103,7 @@ fun handleAnnouncementAction(
         AnnouncementActionType.WEB_URL -> {
             try {
                 uriHandler.openUri(action.target)
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 // Ignore failure if URI scheme or browser activity is not resolved
             }
         }
@@ -95,7 +111,7 @@ fun handleAnnouncementAction(
             when (action.target.lowercase()) {
                 "sync" -> navigator.navigateTo(Route.SyncSettings)
                 "settings" -> navigator.navigateTo(Route.Settings)
-                "about", "language", "translate" -> navigator.navigateTo(Route.AboutSettings)
+                "about", "language", "translate", "updates", "changelog" -> navigator.navigateTo(Route.AboutSettings)
                 "plus", "june_plus", "paywall" -> onOpenPlus?.invoke() ?: navigator.navigateTo(Route.Settings)
                 else -> navigator.navigateTo(Route.Settings)
             }

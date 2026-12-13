@@ -16,15 +16,19 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.denser.june.core.R
 import com.denser.june.core.domain.billing.BillingHandler
 import com.denser.june.core.domain.logging.AppLogger
+import com.denser.june.core.domain.preferences.PrivacyPreferences
 import com.denser.june.core.domain.preferences.SyncPreferences
 import com.denser.june.presentation.components.*
 import com.denser.june.presentation.navigation.AppNavigator
 import com.denser.june.presentation.navigation.Route
 import com.denser.june.presentation.screens.settings.components.SettingSection
 import com.denser.june.presentation.screens.settings.components.SettingsItem
+import com.denser.june.presentation.utils.StartupManager
+import com.denser.june.presentation.utils.UpdateManager
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -33,16 +37,22 @@ import org.koin.compose.koinInject
 fun DeveloperSettingsScreen() {
     val navigator = koinInject<AppNavigator>()
     val syncPrefs = koinInject<SyncPreferences>()
+    val privacyPrefs = koinInject<PrivacyPreferences>()
+    val startupManager = koinInject<StartupManager>()
+    val updateManager = koinInject<UpdateManager>()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
     val devOptionsDisabledMsg = stringResource(R.string.developer_options_disabled)
     val plusStatusResetMsg = stringResource(R.string.plus_status_reset)
+    val whatsNewResetMsg = stringResource(R.string.whats_new_reset)
 
     val isSyncLoggingEnabled by syncPrefs.getSyncLoggingEnabled().collectAsState(initial = false)
     val isBackupLoggingEnabled by syncPrefs.getBackupLoggingEnabled().collectAsState(initial = false)
     val isDatabaseLoggingEnabled by syncPrefs.getDatabaseLoggingEnabled().collectAsState(initial = false)
+    val isSimulatedUpdateEnabled by privacyPrefs.getSimulateUpdateEnabledFlow()
+        .collectAsStateWithLifecycle(initialValue = false)
 
     JuneScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -64,6 +74,11 @@ fun DeveloperSettingsScreen() {
                                     syncPrefs.setSyncLoggingEnabled(false)
                                     syncPrefs.setBackupLoggingEnabled(false)
                                     syncPrefs.setDatabaseLoggingEnabled(false)
+                                    val wasSimulating = isSimulatedUpdateEnabled
+                                    privacyPrefs.updateSimulateUpdateEnabled(false)
+                                    if (wasSimulating) {
+                                        updateManager.clearAvailableUpdate()
+                                    }
                                     AppLogger.clearBufferedLogs()
                                     navigator.navigateBack()
                                     Toast.makeText(context, devOptionsDisabledMsg, Toast.LENGTH_SHORT).show()
@@ -167,10 +182,43 @@ fun DeveloperSettingsScreen() {
                         },
                         leadingContent = {
                             Icon(
-                                painter = painterResource(R.drawable.lock_24px),
+                                painter = painterResource(R.drawable.flower_24px_fill),
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                tint = MaterialTheme.colorScheme.secondary
                             )
+                        }
+                    )
+
+                    SettingsItem(
+                        title = stringResource(R.string.reset_whats_new),
+                        onClick = {
+                            scope.launch {
+                                startupManager.resetWhatsNewForTesting()
+                                Toast.makeText(context, whatsNewResetMsg, Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        leadingContent = {
+                            Icon(
+                                painter = painterResource(R.drawable.newspaper_24px),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary
+                            )
+                        }
+                    )
+
+                    JuneSwitchTile(
+                        title = stringResource(R.string.simulate_update),
+                        iconRes = R.drawable.download_24px,
+                        checked = isSimulatedUpdateEnabled,
+                        onCheckedChange = { enabled ->
+                            scope.launch {
+                                privacyPrefs.updateSimulateUpdateEnabled(enabled)
+                                if (enabled) {
+                                    privacyPrefs.updateLastUpdateCheckTime(0L)
+                                } else {
+                                    updateManager.clearAvailableUpdate()
+                                }
+                            }
                         }
                     )
                 }

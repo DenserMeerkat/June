@@ -25,6 +25,7 @@ import com.denser.june.presentation.screens.settings.screens.vault.VaultVM
 import com.denser.june.presentation.screens.settings.screens.lock.LockSessionVM
 import com.denser.june.presentation.utils.ExternalIntentProcessor
 import com.denser.june.presentation.utils.StartupManager
+import com.denser.june.presentation.utils.UpdateManager
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
@@ -61,7 +62,8 @@ val juneModules = module {
             get(), get(), get(), get(), get(), get()
         )
     }
-    single { StartupManager(get(), get()) }
+    single { UpdateManager(get(), get(), get()) }
+    single { StartupManager(get(), get(), get()) }
     singleOf(::ExternalIntentProcessor)
     singleOf(::LockSessionVM)
     singleOf(::JournalFeedStore)

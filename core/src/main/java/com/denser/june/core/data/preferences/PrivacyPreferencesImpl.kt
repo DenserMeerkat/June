@@ -4,9 +4,13 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.denser.june.core.domain.preferences.CachedUpdate
 import com.denser.june.core.domain.preferences.PrivacyPreferences
 import com.denser.june.core.domain.model.enums.LockType
+import com.denser.june.core.domain.model.enums.UpdateCheckFrequency
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -33,6 +37,13 @@ class PrivacyPreferencesImpl(
         private val isInternetAllowed = booleanPreferencesKey("is_internet_allowed")
         private val lastChangelogShown = stringPreferencesKey("last_changelog_shown")
         private val lastAnnouncementDismissedId = stringPreferencesKey("last_announcement_dismissed_id")
+        private val dismissedAnnouncementIds = stringSetPreferencesKey("dismissed_announcement_ids")
+        private val updateCheckFrequency = stringPreferencesKey("update_check_frequency")
+        private val lastUpdateCheckTime = longPreferencesKey("last_update_check_time")
+        private val simulateUpdateEnabled = booleanPreferencesKey("simulate_update_enabled")
+        private val availableUpdateVersion = stringPreferencesKey("available_update_version")
+        private val availableUpdateChangelog = stringPreferencesKey("available_update_changelog")
+        private val availableUpdateUrl = stringPreferencesKey("available_update_url")
         private val isPlusPurchased = booleanPreferencesKey("is_plus_purchased")
     }
 
@@ -239,11 +250,89 @@ class PrivacyPreferencesImpl(
         dataStore.edit { it[lastChangelogShown] = version }
     }
 
+    override suspend fun clearLastChangelogShown() {
+        dataStore.edit { it.remove(lastChangelogShown) }
+    }
+
     override fun getLastAnnouncementDismissedIdFlow(): Flow<String?> = dataStore.data
         .map { preferences -> preferences[lastAnnouncementDismissedId] }
 
     override suspend fun updateLastAnnouncementDismissedId(id: String) {
-        dataStore.edit { it[lastAnnouncementDismissedId] = id }
+        dataStore.edit {
+            it[lastAnnouncementDismissedId] = id
+            val current = it[dismissedAnnouncementIds] ?: emptySet()
+            it[dismissedAnnouncementIds] = current + id
+        }
+    }
+
+    override fun getDismissedAnnouncementIdsFlow(): Flow<Set<String>> = dataStore.data
+        .map { preferences ->
+            val set = preferences[dismissedAnnouncementIds] ?: emptySet()
+            val legacy = preferences[lastAnnouncementDismissedId]
+            if (legacy != null) set + legacy else set
+        }
+
+    override suspend fun addDismissedAnnouncementIds(ids: Collection<String>) {
+        if (ids.isEmpty()) return
+        dataStore.edit { preferences ->
+            val current = preferences[dismissedAnnouncementIds] ?: emptySet()
+            preferences[dismissedAnnouncementIds] = current + ids
+            ids.lastOrNull()?.let { preferences[lastAnnouncementDismissedId] = it }
+        }
+    }
+
+    override suspend fun clearDismissedAnnouncements() {
+        dataStore.edit {
+            it.remove(lastAnnouncementDismissedId)
+            it.remove(dismissedAnnouncementIds)
+        }
+    }
+
+    override fun getUpdateCheckFrequencyFlow(): Flow<UpdateCheckFrequency> = dataStore.data
+        .map { preferences -> UpdateCheckFrequency.fromName(preferences[updateCheckFrequency]) }
+
+    override suspend fun updateUpdateCheckFrequency(frequency: UpdateCheckFrequency) {
+        dataStore.edit { it[updateCheckFrequency] = frequency.name }
+    }
+
+    override fun getLastUpdateCheckTimeFlow(): Flow<Long> = dataStore.data
+        .map { preferences -> preferences[lastUpdateCheckTime] ?: 0L }
+
+    override suspend fun updateLastUpdateCheckTime(timestamp: Long) {
+        dataStore.edit { it[lastUpdateCheckTime] = timestamp }
+    }
+
+    override fun getSimulateUpdateEnabledFlow(): Flow<Boolean> = dataStore.data
+        .map { preferences -> preferences[simulateUpdateEnabled] == true }
+
+    override suspend fun updateSimulateUpdateEnabled(enabled: Boolean) {
+        dataStore.edit { it[simulateUpdateEnabled] = enabled }
+    }
+
+    override fun getCachedUpdateFlow(): Flow<CachedUpdate?> = dataStore.data
+        .map { preferences ->
+            val version = preferences[availableUpdateVersion] ?: return@map null
+            val url = preferences[availableUpdateUrl] ?: return@map null
+            val changelog = preferences[availableUpdateChangelog] ?: ""
+            CachedUpdate(
+                versionName = version,
+                changelog = changelog,
+                downloadUrl = url
+            )
+        }
+
+    override suspend fun updateCachedUpdate(update: CachedUpdate?) {
+        dataStore.edit { preferences ->
+            if (update == null) {
+                preferences.remove(availableUpdateVersion)
+                preferences.remove(availableUpdateChangelog)
+                preferences.remove(availableUpdateUrl)
+            } else {
+                preferences[availableUpdateVersion] = update.versionName
+                preferences[availableUpdateChangelog] = update.changelog
+                preferences[availableUpdateUrl] = update.downloadUrl
+            }
+        }
     }
 
     override fun getIsPlusPurchasedFlow(): Flow<Boolean> = dataStore.data

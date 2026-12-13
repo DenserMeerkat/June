@@ -1,12 +1,11 @@
 package com.denser.june.presentation.screens.settings.components.sheets
 
-import com.denser.june.presentation.components.overlay.JuneBottomSheet
-
+import android.content.Intent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -17,10 +16,66 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.denser.june.core.R
+import com.denser.june.presentation.components.InternetAccessSheet
 import com.denser.june.presentation.components.JuneFloatingAction
 import com.denser.june.presentation.components.JuneFloatingActionBar
-import com.denser.june.presentation.navigation.AppNavigator
-import com.denser.june.presentation.navigation.Route
+import com.denser.june.presentation.components.overlay.JuneBottomSheet
+import com.denser.june.presentation.theme.LocalInternetAllowed
+import com.denser.june.presentation.utils.UpdateManager
+import com.denser.june.presentation.utils.UpdateStatus
+import org.koin.compose.koinInject
+
+@Composable
+fun rememberQuickUpdateChecker(
+    updateManager: UpdateManager = koinInject()
+): () -> Unit {
+    var showChecking by remember { mutableStateOf(false) }
+    var updateInfo by remember { mutableStateOf<Triple<String, String, String>?>(null) }
+    var showNoUpdate by remember { mutableStateOf(false) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+    var showInternetDisabled by remember { mutableStateOf(false) }
+
+    val runCheck: () -> Unit = {
+        showChecking = true
+        updateManager.checkNow { result ->
+            showChecking = false
+            when (result) {
+                is UpdateStatus.UpdateAvailable -> {
+                    updateInfo = Triple(
+                        result.update.versionName,
+                        result.update.changelog,
+                        result.update.downloadUrl
+                    )
+                }
+                is UpdateStatus.UpToDate -> showNoUpdate = true
+                is UpdateStatus.InternetDisabled -> {
+                    updateManager.clearInternetDisabled()
+                    showInternetDisabled = true
+                }
+                is UpdateStatus.Error -> errorMsg = result.message
+                else -> Unit
+            }
+        }
+    }
+
+    UpdateBottomSheet(
+        state = UpdateSheetState(
+            showChecking = showChecking,
+            updateInfo = updateInfo,
+            showNoUpdate = showNoUpdate,
+            errorMsg = errorMsg,
+            showInternetDisabled = showInternetDisabled
+        ),
+        onDismissChecking = { showChecking = false },
+        onDismissUpdateInfo = { updateInfo = null },
+        onDismissNoUpdate = { showNoUpdate = false },
+        onDismissError = { errorMsg = null },
+        onDismissInternetDisabled = { showInternetDisabled = false },
+        onRetryAfterInternetEnabled = runCheck
+    )
+
+    return runCheck
+}
 
 data class UpdateSheetState(
     val showChecking: Boolean = false,
@@ -29,8 +84,8 @@ data class UpdateSheetState(
     val errorMsg: String? = null,
     val showInternetDisabled: Boolean = false
 ) {
-    val isAnyVisible: Boolean
-        get() = showChecking || updateInfo != null || showNoUpdate || errorMsg != null || showInternetDisabled
+    val isAnySheetVisible: Boolean
+        get() = showChecking || updateInfo != null || showNoUpdate || errorMsg != null
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -42,22 +97,33 @@ fun UpdateBottomSheet(
     onDismissNoUpdate: () -> Unit,
     onDismissError: () -> Unit,
     onDismissInternetDisabled: () -> Unit,
-    navigator: AppNavigator
+    onRetryAfterInternetEnabled: () -> Unit = {}
 ) {
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
+    val isInternetAllowed = LocalInternetAllowed.current
 
     val onDismissCurrent = {
         when {
             state.showChecking -> onDismissChecking()
             state.updateInfo != null -> onDismissUpdateInfo()
             state.showNoUpdate -> onDismissNoUpdate()
-            state.showInternetDisabled -> onDismissInternetDisabled()
             state.errorMsg != null -> onDismissError()
         }
     }
 
-    if (state.isAnyVisible) {
+    if (state.showInternetDisabled) {
+        InternetAccessSheet(
+            onDismissRequest = {
+                onDismissInternetDisabled()
+                if (isInternetAllowed) {
+                    onRetryAfterInternetEnabled()
+                }
+            }
+        )
+    }
+
+    if (state.isAnySheetVisible) {
         JuneBottomSheet(
             onDismiss = onDismissCurrent,
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
@@ -160,12 +226,9 @@ fun UpdateBottomSheet(
                                     if (downloadUrl.isNotBlank()) {
                                         try {
                                             uriHandler.openUri(downloadUrl)
-                                        } catch (e: Exception) {
+                                        } catch (_: Exception) {
                                             context.startActivity(
-                                                android.content.Intent(
-                                                    android.content.Intent.ACTION_VIEW,
-                                                    downloadUrl.toUri()
-                                                )
+                                                Intent(Intent.ACTION_VIEW, downloadUrl.toUri())
                                             )
                                         }
                                     }
@@ -207,46 +270,6 @@ fun UpdateBottomSheet(
                         }
                     }
 
-                    state.showInternetDisabled -> {
-                        Icon(
-                            painter = painterResource(R.drawable.wifi_off_24px),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(48.dp)
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = stringResource(R.string.internet_access_disabled),
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = stringResource(R.string.internet_restricted_desc),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(24.dp))
-                        JuneFloatingActionBar(
-                            modifier = Modifier.wrapContentWidth()
-                        ) {
-                            JuneFloatingAction(
-                                label = stringResource(R.string.action_cancel),
-                                onClick = onDismissInternetDisabled,
-                                selected = false
-                            )
-                            JuneFloatingAction(
-                                label = stringResource(R.string.enable),
-                                onClick = {
-                                    onDismissInternetDisabled()
-                                    navigator.navigateTo(Route.PrivacySecuritySettings)
-                                },
-                                selected = null
-                            )
-                        }
-                    }
-
                     state.errorMsg != null -> {
                         Icon(
                             painter = painterResource(R.drawable.warning_24px),
@@ -283,4 +306,3 @@ fun UpdateBottomSheet(
         }
     }
 }
-

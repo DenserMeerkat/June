@@ -51,15 +51,12 @@ fun SettingsScreen() {
     var showMapCreditsSheet by remember { mutableStateOf(false) }
     var showFontCreditsSheet by remember { mutableStateOf(false) }
     var showAboutLibrariesSheet by remember { mutableStateOf(false) }
-    var showChangelogSheet by remember { mutableStateOf(false) }
-    var showCheckingUpdatesDialog by remember { mutableStateOf(false) }
+    var showUpdatesChangelogSheet by remember { mutableStateOf(false) }
     var lastVaultClickTime by remember { mutableLongStateOf(0L) }
 
-    val updateChecker = koinInject<UpdateChecker>()
-    var updateInfo by remember { mutableStateOf<Triple<String, String, String>?>(null) }
-    var showNoUpdateDialog by remember { mutableStateOf(false) }
-    var updateErrorMsg by remember { mutableStateOf<String?>(null) }
-    var showInternetDisabledDialog by remember { mutableStateOf(false) }
+    val updateManager = koinInject<UpdateManager>()
+    val hasUpdateAvailable by updateManager.hasUpdateAvailable.collectAsStateWithLifecycle()
+    val runQuickUpdateCheck = rememberQuickUpdateChecker(updateManager)
 
     val context = androidx.compose.ui.platform.LocalContext.current
     val searchableSettings = SettingsTileRegistry.getTiles()
@@ -156,31 +153,17 @@ fun SettingsScreen() {
                 onChangelogClick = {
                     focusManager.clearFocus()
                     keyboardController?.hide()
-                    showChangelogSheet = true
+                    showUpdatesChangelogSheet = true
                 },
                 onCheckForUpdatesClick = {
                     focusManager.clearFocus()
                     keyboardController?.hide()
-                    showCheckingUpdatesDialog = true
-                    updateChecker.checkForUpdates(
-                        context = context,
-                        onUpdateAvailable = { versionName, changelog, downloadUrl ->
-                            showCheckingUpdatesDialog = false
-                            updateInfo = Triple(versionName, changelog, downloadUrl)
-                        },
-                        onNoUpdate = {
-                            showCheckingUpdatesDialog = false
-                            showNoUpdateDialog = true
-                        },
-                        onError = { throwable ->
-                            showCheckingUpdatesDialog = false
-                            if (throwable is InternetDisabledException) {
-                                showInternetDisabledDialog = true
-                            } else {
-                                updateErrorMsg = throwable.message ?: "An unknown error occurred"
-                            }
-                        }
-                    )
+                    runQuickUpdateCheck()
+                },
+                onCheckForUpdatesLongClick = {
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
+                    showUpdatesChangelogSheet = true
                 }
             )
         }
@@ -408,6 +391,16 @@ fun SettingsScreen() {
                                                 )
                                             )
                                         },
+                                        trailingContent = if (hasUpdateAvailable) {
+                                            {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.download_24px),
+                                                    contentDescription = stringResource(R.string.update_available),
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                        } else null,
                                         onClick = {
                                             focusManager.clearFocus()
                                             keyboardController?.hide()
@@ -512,25 +505,9 @@ fun SettingsScreen() {
         )
     }
 
-    if (showChangelogSheet) {
-        ChangelogBottomSheet(
-            setShowSheet = { showChangelogSheet = it }
+    if (showUpdatesChangelogSheet) {
+        UpdatesChangelogBottomSheet(
+            onDismiss = { showUpdatesChangelogSheet = false }
         )
     }
-
-    UpdateBottomSheet(
-        state = UpdateSheetState(
-            showChecking = showCheckingUpdatesDialog,
-            updateInfo = updateInfo,
-            showNoUpdate = showNoUpdateDialog,
-            errorMsg = updateErrorMsg,
-            showInternetDisabled = showInternetDisabledDialog
-        ),
-        onDismissChecking = { showCheckingUpdatesDialog = false },
-        onDismissUpdateInfo = { updateInfo = null },
-        onDismissNoUpdate = { showNoUpdateDialog = false },
-        onDismissError = { updateErrorMsg = null },
-        onDismissInternetDisabled = { showInternetDisabledDialog = false },
-        navigator = navigator
-    )
 }

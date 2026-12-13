@@ -277,7 +277,8 @@ class SettingsBackupTest {
             ),
             privacy = PrivacySettingsBackup(
                 screenPrivacy = true,
-                isInternetAllowed = false
+                isInternetAllowed = false,
+                updateCheckFrequency = "WEEKLY"
             )
         )
 
@@ -314,6 +315,7 @@ class SettingsBackupTest {
         // Verify privacy
         assertTrue(fakePrivacyPrefs.getScreenPrivacyFlow().first())
         assertFalse(fakePrivacyPrefs.getIsInternetAllowedFlow().first())
+        assertEquals(UpdateCheckFrequency.WEEKLY, fakePrivacyPrefs.getUpdateCheckFrequencyFlow().first())
     }
 
     // --- Test Fakes ---
@@ -429,6 +431,7 @@ class SettingsBackupTest {
     private class FakePrivacyPreferences : PrivacyPreferences {
         private val _screenPrivacy = MutableStateFlow(false)
         private val _internet = MutableStateFlow(true)
+        private val _updateCheckFrequency = MutableStateFlow(UpdateCheckFrequency.DAILY)
 
         override fun getAppLockFlow(): Flow<Boolean> = MutableStateFlow(false)
         override suspend fun updateAppLock(enabled: Boolean) {}
@@ -465,8 +468,23 @@ class SettingsBackupTest {
         override suspend fun updateIsInternetAllowed(allowed: Boolean) { _internet.value = allowed }
         override fun getLastChangelogShownFlow(): Flow<String?> = MutableStateFlow(null)
         override suspend fun updateLastChangelogShown(version: String) {}
+        override suspend fun clearLastChangelogShown() {}
         override fun getLastAnnouncementDismissedIdFlow(): Flow<String?> = MutableStateFlow(null)
         override suspend fun updateLastAnnouncementDismissedId(id: String) {}
+        override fun getDismissedAnnouncementIdsFlow(): Flow<Set<String>> = MutableStateFlow(emptySet())
+        override suspend fun addDismissedAnnouncementIds(ids: Collection<String>) {}
+        override suspend fun clearDismissedAnnouncements() {}
+        override fun getUpdateCheckFrequencyFlow(): Flow<UpdateCheckFrequency> = _updateCheckFrequency
+        override suspend fun updateUpdateCheckFrequency(frequency: UpdateCheckFrequency) {
+            _updateCheckFrequency.value = frequency
+        }
+        override fun getLastUpdateCheckTimeFlow(): Flow<Long> = MutableStateFlow(0L)
+        override suspend fun updateLastUpdateCheckTime(timestamp: Long) {}
+        override fun getSimulateUpdateEnabledFlow(): Flow<Boolean> = MutableStateFlow(false)
+        override suspend fun updateSimulateUpdateEnabled(enabled: Boolean) {}
+        override fun getCachedUpdateFlow(): Flow<com.denser.june.core.domain.preferences.CachedUpdate?> =
+            MutableStateFlow(null)
+        override suspend fun updateCachedUpdate(update: com.denser.june.core.domain.preferences.CachedUpdate?) {}
         override fun getIsPlusPurchasedFlow(): Flow<Boolean> = MutableStateFlow(false)
         override suspend fun updateIsPlusPurchased(isPurchased: Boolean) {}
     }

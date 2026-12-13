@@ -1,13 +1,11 @@
 package com.denser.june.presentation.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -16,89 +14,82 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.denser.june.core.R
 import com.denser.june.core.domain.preferences.PrivacyPreferences
+import com.denser.june.presentation.components.overlay.JuneBottomSheet
+import com.denser.june.presentation.theme.LocalInternetAllowed
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
 @Composable
-fun InternetAccessDialog(
-    onDismissRequest: () -> Unit
+fun InternetAccessSheet(
+    onDismissRequest: () -> Unit,
 ) {
     val privacyPreferences = koinInject<PrivacyPreferences>()
     val isInternetAllowed by privacyPreferences.getIsInternetAllowedFlow()
-        .collectAsStateWithLifecycle(initialValue = null)
-    var draftAllowed by remember { mutableStateOf<Boolean?>(null) }
-    val currentAllowed = draftAllowed ?: isInternetAllowed ?: false
+        .collectAsStateWithLifecycle(initialValue = LocalInternetAllowed.current)
     val scope = rememberCoroutineScope()
 
-    JuneDialog(
-        onDismissRequest = onDismissRequest,
-        icon = if (currentAllowed) R.drawable.wifi_24px else R.drawable.wifi_off_24px,
-        title = stringResource(R.string.internet_access),
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+    JuneBottomSheet(
+        onDismiss = onDismissRequest,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(
+                painter = painterResource(
+                    if (isInternetAllowed) R.drawable.wifi_24px else R.drawable.wifi_off_24px
+                ),
+                contentDescription = null,
+                tint = if (isInternetAllowed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(48.dp)
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = stringResource(R.string.internet_access_disabled),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(20.dp))
+            JuneSwitchTile(
+                title = stringResource(R.string.internet_access),
+                iconRes = R.drawable.wifi_24px,
+                checked = isInternetAllowed,
+                onCheckedChange = { allowed ->
+                    scope.launch { privacyPreferences.updateIsInternetAllowed(allowed) }
+                },
+                shape = RoundedCornerShape(20.dp),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            )
+            Spacer(modifier = Modifier.height(24.dp))
+            JuneFloatingActionBar(
+                modifier = Modifier.wrapContentWidth()
             ) {
-                Text(
-                    text = stringResource(R.string.internet_access_desc),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
+                JuneFloatingAction(
+                    label = stringResource(R.string.action_done),
+                    onClick = { dismiss() },
+                    selected = null
                 )
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 12.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Switch(
-                        checked = currentAllowed,
-                        onCheckedChange = { draftAllowed = it },
-                        thumbContent = {
-                            Icon(
-                                painter = painterResource(
-                                    if (currentAllowed) R.drawable.check_24px else R.drawable.close_24px
-                                ),
-                                contentDescription = null,
-                                modifier = Modifier.size(SwitchDefaults.IconSize)
-                            )
-                        },
-                        modifier = Modifier.scale(1.4f)
-                    )
-                }
             }
-        },
-        confirmButton = {
-            OutlinedButton(
-                onClick = {
-                    scope.launch {
-                        if (draftAllowed != null && isInternetAllowed != null && draftAllowed != isInternetAllowed) {
-                            privacyPreferences.updateIsInternetAllowed(draftAllowed!!)
-                        }
-                        onDismissRequest()
-                    }
-                }
-            ) {
-                Text(stringResource(R.string.action_done))
-            }
-        },
-        dismissButton = null
-    )
+        }
+    }
 }
 
 @Composable
 fun InternetRestrictedIndicator(
     modifier: Modifier = Modifier,
     title: String = stringResource(R.string.internet_access_disabled),
-    description: String = stringResource(R.string.internet_restricted_desc),
+    description: String = stringResource(R.string.internet_restricted_desc)
 ) {
     var showDialog by remember { mutableStateOf(false) }
 
     if (showDialog) {
-        InternetAccessDialog(
+        InternetAccessSheet(
             onDismissRequest = { showDialog = false }
         )
     }
@@ -133,7 +124,7 @@ fun InternetRestrictedIndicator(
         Button(
             onClick = { showDialog = true }
         ) {
-            Text(stringResource(R.string.permissions))
+            Text(stringResource(R.string.enable))
         }
     }
 }
@@ -141,14 +132,12 @@ fun InternetRestrictedIndicator(
 @Composable
 fun InternetRestrictedBanner(
     modifier: Modifier = Modifier,
-    description: String = stringResource(R.string.internet_access_disabled),
-    useCompactSettingsButton: Boolean = true,
-    onNavigateToSettings: (() -> Unit)? = null
+    description: String = stringResource(R.string.internet_access_disabled)
 ) {
     var showDialog by remember { mutableStateOf(false) }
 
     if (showDialog) {
-        InternetAccessDialog(
+        InternetAccessSheet(
             onDismissRequest = { showDialog = false }
         )
     }

@@ -50,10 +50,10 @@ class FossUpdateChecker(
                     val changelog = json.optString("body", "No changelog provided.")
                     val downloadUrl = json.getString("html_url")
 
-                    val currentVersion = BuildConfig.VERSION_NAME
+                    val currentVersion = VersionUtils.normalizeInstalledVersion(BuildConfig.VERSION_NAME)
 
                     launch(Dispatchers.Main) {
-                        if (isNewerVersion(currentVersion, latestTag)) {
+                        if (VersionUtils.isNewerVersion(currentVersion, latestTag)) {
                             onUpdateAvailable(latestTag, changelog, downloadUrl)
                         } else {
                             onNoUpdate()
@@ -66,43 +66,5 @@ class FossUpdateChecker(
                 }
             }
         }
-    }
-
-    private fun isNewerVersion(current: String, latest: String): Boolean {
-        if (current == latest) return false
-
-        val currentClean = current.removePrefix("v")
-        val latestClean = latest.removePrefix("v")
-
-        val currentBase = currentClean.substringBefore("-")
-        val latestBase = latestClean.substringBefore("-")
-
-        val currentParts = currentBase.split(".").mapNotNull { it.toIntOrNull() }
-        val latestParts = latestBase.split(".").mapNotNull { it.toIntOrNull() }
-
-        val length = maxOf(currentParts.size, latestParts.size)
-        for (i in 0 until length) {
-            val currentPart = currentParts.getOrNull(i) ?: 0
-            val latestPart = latestParts.getOrNull(i) ?: 0
-            if (latestPart > currentPart) return true
-            if (currentPart > latestPart) return false
-        }
-
-        val currentHasSuffix = currentClean.contains("-")
-        val latestHasSuffix = latestClean.contains("-")
-
-        if (currentHasSuffix && !latestHasSuffix) {
-            return true
-        }
-        if (!currentHasSuffix && latestHasSuffix) {
-            return false
-        }
-        if (currentHasSuffix && latestHasSuffix) {
-            val currentSuffix = currentClean.substringAfter("-")
-            val latestSuffix = latestClean.substringAfter("-")
-            return latestSuffix.compareTo(currentSuffix) > 0
-        }
-
-        return false
     }
 }

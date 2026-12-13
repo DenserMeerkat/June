@@ -16,6 +16,7 @@ import com.denser.june.core.domain.billing.BillingHandler
 import com.denser.june.presentation.components.overlay.PaneOverlayHost
 import com.denser.june.presentation.navigation.*
 import com.denser.june.presentation.plus.*
+import com.denser.june.presentation.screens.settings.components.sheets.UpdatesChangelogBottomSheet
 import com.denser.june.presentation.screens.settings.components.sheets.WhatsNewBottomSheet
 import com.denser.june.presentation.theme.*
 import com.denser.june.presentation.utils.*
@@ -51,7 +52,8 @@ fun JuneApp(
 
     val startupManager = koinInject<StartupManager>()
     val pendingWhatsChanged by startupManager.pendingWhatsChanged.collectAsStateWithLifecycle(initialValue = null)
-    val pendingAnnouncement by startupManager.pendingAnnouncement.collectAsStateWithLifecycle(initialValue = null)
+    val pendingAnnouncements by startupManager.pendingAnnouncements.collectAsStateWithLifecycle(initialValue = emptyList())
+    var showFullChangelogSheet by remember { mutableStateOf(false) }
     val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
 
     LaunchedEffect(pendingRoute) {
@@ -257,15 +259,26 @@ fun JuneApp(
 
             val uriHandler = LocalUriHandler.current
 
-            if (pendingWhatsChanged != null || pendingAnnouncement != null) {
+            if (pendingWhatsChanged != null || pendingAnnouncements.isNotEmpty()) {
                 WhatsNewBottomSheet(
                     versionEntry = pendingWhatsChanged,
-                    announcement = pendingAnnouncement,
+                    announcements = pendingAnnouncements,
                     onDismissRequest = {
                         coroutineScope.launch {
                             pendingWhatsChanged?.let { startupManager.dismissWhatsChanged(it.version) }
-                            pendingAnnouncement?.let { startupManager.dismissAnnouncement(it.id) }
+                            if (pendingAnnouncements.isNotEmpty()) {
+                                startupManager.dismissAnnouncements(pendingAnnouncements.map { it.id })
+                            }
                         }
+                    },
+                    onViewFullChangelog = {
+                        coroutineScope.launch {
+                            pendingWhatsChanged?.let { startupManager.dismissWhatsChanged(it.version) }
+                            if (pendingAnnouncements.isNotEmpty()) {
+                                startupManager.dismissAnnouncements(pendingAnnouncements.map { it.id })
+                            }
+                        }
+                        showFullChangelogSheet = true
                     },
                     onAnnouncementAction = { announcement ->
                         coroutineScope.launch {
@@ -277,10 +290,16 @@ fun JuneApp(
                                     onOpenPlus = { plusSheetController.show() }
                                 )
                             }
-                            startupManager.dismissAnnouncement(announcement.id)
+                            startupManager.dismissAnnouncements(pendingAnnouncements.map { it.id })
                             pendingWhatsChanged?.let { startupManager.dismissWhatsChanged(it.version) }
                         }
                     }
+                )
+            }
+
+            if (showFullChangelogSheet) {
+                UpdatesChangelogBottomSheet(
+                    onDismiss = { showFullChangelogSheet = false }
                 )
             }
         }

@@ -1,6 +1,7 @@
 [
   {
     "version": "v2.3.0",
+    "date": "2026-12-08",
     "changes": [
       "Customizable tags with shapes, icons, images, and display names.",
       "Redesigned tag browsing and quicker tag selection in the editor.",
@@ -12,6 +13,7 @@
   },
   {
     "version": "v2.2.2",
+    "date": "2026-11-16",
     "changes": [
       "Cloud sync optimizations for large libraries.",
       "UI refinements and bug fixes."
@@ -19,6 +21,7 @@
   },
   {
     "version": "v2.2.1",
+    "date": "2026-11-16",
     "changes": [
       "Optimized cloud sync throughput and bulk imports.",
       "Cloud sync fixes and improvements."
@@ -26,6 +29,7 @@
   },
   {
     "version": "v2.2.0",
+    "date": "2026-11-15",
     "changes": [
       "Automatic backups to local folder.",
       "Import from Day One, Diarium, Daily You, and StoryPad.",
@@ -36,6 +40,7 @@
   },
   {
     "version": "v2.1.0",
+    "date": "2026-11-10",
     "changes": [
       "Built-in audio recorder with live waveform and recording preview.",
       "Audio attachment cards with playback controls in editor and journal entries.",
@@ -46,6 +51,7 @@
   },
   {
     "version": "v2.0.0",
+    "date": "2026-11-02",
     "changes": [
       {
         "text": "June Plus: Support development and unlock premium features.",
@@ -64,6 +70,7 @@
   },
   {
     "version": "v1.3.1",
+    "date": "2026-10-17",
     "changes": [
       "Fixed map rendering and blank flicker on app resume.",
       "Refined location picker search bar and controls.",
@@ -73,6 +80,7 @@
   },
   {
     "version": "v1.3.0",
+    "date": "2026-10-11",
     "changes": [
       "Revamped media viewer with smooth pinch-to-zoom and pan.",
       "Media info sheet showing camera details and file metadata.",
@@ -83,6 +91,7 @@
   },
   {
     "version": "v1.2.1",
+    "date": "2026-10-02",
     "changes": [
       "Fixed whitespace and saving issues in default editor.",
       "Fixed syllable separation during typing in languages like Korean.",
@@ -98,6 +107,7 @@
   },
   {
     "version": "v1.2.0",
+    "date": "2026-09-27",
     "changes": [
       "Added support for local music files.",
       "Song library with audio trimming, waveform scrubbing, and metadata editing.",
@@ -108,6 +118,7 @@
   },
   {
     "version": "v1.1.0",
+    "date": "2026-09-16",
     "changes": [
       "Integrated search into home screen.",
       "Open markdown files into June.",
@@ -117,6 +128,7 @@
   },
   {
     "version": "v1.0.1",
+    "date": "2026-09-05",
     "changes": [
       "Added Chinese (Simplified) localization support.",
       "Fixed crash when opening libraries screen in release builds.",
@@ -125,6 +137,7 @@
   },
   {
     "version": "v1.0.0",
+    "date": "2026-08-12",
     "changes": [
       "Official v1.0.0 stable release!",
       "Added full RTL support and language switcher.",
@@ -134,6 +147,7 @@
   },
   {
     "version": "v1.0.0-beta04",
+    "date": "2026-07-26",
     "changes": [
       "Added option to export journals as Markdown files.",
       "Overhauled sync engine with improved conflict resolution and progress notifications.",
@@ -144,6 +158,7 @@
   },
   {
     "version": "v1.0.0-beta03",
+    "date": "2026-07-10",
     "changes": [
       "Added security question and answer recovery option for App Lock.",
       "Added option to always open a new note on startup.",
@@ -161,6 +176,7 @@
   },
   {
     "version": "v1.0.0-beta02",
+    "date": "2026-06-20",
     "changes": [
       {
         "text": "Added Google Drive sync to back up and restore your journals.",
@@ -175,6 +191,7 @@
   },
   {
     "version": "v1.0.0-beta01",
+    "date": "2026-06-08",
     "changes": [
       "Multi-Map Provider Support with BYOK model, default Carto provider.",
       "June no longer ships with Maptiler key by default.",
@@ -187,6 +204,7 @@
   },
   {
     "version": "v0.9.0",
+    "date": "2026-05-31",
     "changes": [
       "Added dynamic font customization with Google Fonts.",
       "Updated date-time picker to a unified flow.",
@@ -198,6 +216,7 @@
   },
   {
     "version": "v0.8.0",
+    "date": "2026-04-16",
     "changes": [
       "Added screen privacy settings to prevent screenshots.",
       "Added a dedicated reminders manager.",
@@ -211,6 +230,7 @@
   },
   {
     "version": "v0.7.0",
+    "date": "2026-04-12",
     "changes": [
       "Added Cloud Sync using WebDAV.",
       "Added a Bin system for soft-deleted journals.",
@@ -221,6 +241,7 @@
   },
   {
     "version": "v0.6.0",
+    "date": "2026-03-19",
     "changes": [
       "Added rich text formatting in the editor.",
       "Fixed soft keyboard padding issues.",
@@ -229,12 +250,14 @@
   },
   {
     "version": "v0.5.1",
+    "date": "2026-02-24",
     "changes": [
       "Fixed save button visibility issues in the editor."
     ]
   },
   {
     "version": "v0.5.0",
+    "date": "2026-02-22",
     "changes": [
       "Removed toggle mode; journal screen is now always editable.",
       "Added dynamic colors in music player matching album art.",
@@ -245,6 +268,7 @@
   },
   {
     "version": "v0.4.1",
+    "date": "2026-02-20",
     "changes": [
       "Fixed database migration crashes from older versions.",
       "Ensured old journal data remains intact during updates."
@@ -252,6 +276,7 @@
   },
   {
     "version": "v0.4.0",
+    "date": "2026-02-20",
     "changes": [
       "Added Spaces, People (@), and Topics (#) tagging.",
       "Added smart autocomplete for tag inputs.",
@@ -263,6 +288,7 @@
   },
   {
     "version": "v0.3.0",
+    "date": "2026-01-24",
     "changes": [
       "Added secure independent PIN lock option.",
       "Refined settings screens layout."
@@ -270,6 +296,7 @@
   },
   {
     "version": "v0.2.0",
+    "date": "2026-01-17",
     "changes": [
       "Switched to MapLibre and MapTiler for vector maps.",
       "Updated date picker with timeline month navigation.",
@@ -278,6 +305,7 @@
   },
   {
     "version": "v0.1.0-beta",
+    "date": "2026-01-11",
     "changes": [
       "Initial beta release of June."
     ]

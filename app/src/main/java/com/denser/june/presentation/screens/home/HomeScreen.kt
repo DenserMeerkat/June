@@ -52,6 +52,8 @@ fun HomeScreen() {
 
     val journalsVM: JournalsVM = koinViewModel()
     val tagsVM: TagsVM = koinViewModel()
+    val updateManager = koinInject<com.denser.june.presentation.utils.UpdateManager>()
+    val hasUpdateAvailable by updateManager.hasUpdateAvailable.collectAsStateWithLifecycle()
 
     val pagerState = rememberPagerState(pageCount = { HomeTab.entries.size })
     val scope = rememberCoroutineScope()
@@ -149,10 +151,18 @@ fun HomeScreen() {
                                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
                                 ),
                             ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.settings_24px),
-                                    contentDescription = stringResource(R.string.label_settings)
-                                )
+                                BadgedBox(
+                                    badge = {
+                                        if (hasUpdateAvailable) {
+                                            Badge()
+                                        }
+                                    }
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.settings_24px),
+                                        contentDescription = stringResource(R.string.label_settings)
+                                    )
+                                }
                             }
                         }
                     }

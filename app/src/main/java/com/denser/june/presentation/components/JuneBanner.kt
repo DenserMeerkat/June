@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,8 +56,8 @@ fun JuneBanner(
                     .padding(
                         start = 16.dp,
                         end = if (onDismiss != null || onAction != null || actionIcon != null) 6.dp else 16.dp,
-                        top = 10.dp,
-                        bottom = 10.dp
+                        top = 6.dp,
+                        bottom = 6.dp
                     ),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -75,16 +76,19 @@ fun JuneBanner(
                 )
 
                 if (actionText != null && onAction != null) {
-                    TextButton(
-                        onClick = onAction,
-                        contentPadding = PaddingValues(horizontal = 8.dp)
-                    ) {
-                        Text(
-                            text = actionText,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = iconTint
-                        )
+                    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+                        TextButton(
+                            onClick = onAction,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier.height(32.dp)
+                        ) {
+                            Text(
+                                text = actionText,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = iconTint
+                            )
+                        }
                     }
                 } else if (actionIcon != null && onAction != null) {
                     IconButton(

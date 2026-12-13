@@ -571,6 +571,11 @@
     <string name="changelog_desc">View release history</string>
     <string name="check_for_updates">Check for Updates</string>
     <string name="check_for_updates_desc">Check if a newer version is available</string>
+    <string name="auto_check">Auto-check</string>
+    <string name="manual">Manual</string>
+    <string name="every_launch">Every launch</string>
+    <string name="action_check">Check</string>
+    <string name="action_retry">Retry</string>
     <string name="developer_profile">Developer profile</string>
     <string name="device" translatable="false">Device</string>
     <string name="gpl_license_desc" translatable="false">GPL-3.0 License</string>
@@ -672,6 +677,9 @@
     <string name="entry_saved_default_theme">Entry saved with default theme</string>
     <string name="reset_plus_status">Reset Plus Status</string>
     <string name="plus_status_reset">Plus status has been reset</string>
+    <string name="reset_whats_new">Reset What\'s New</string>
+    <string name="whats_new_reset">What\'s New reset for next launch</string>
+    <string name="simulate_update">Simulate update</string>
     <string name="record_audio">Record Audio</string>
     <string name="attach_audio">Attach Audio</string>
     <string name="add_or_record_audio">Add or record audio</string>
