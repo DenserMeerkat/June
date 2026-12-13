@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="action_confirm">নিশ্চিত করুন</string>
+    <string name="action_cancel">বাতিল করুন</string>
+    <string name="action_save">সংরক্ষণ করুন</string>
+    <string name="action_done">সম্পন্ন</string>
+    <string name="action_delete">মুছুন</string>
+    <string name="action_remove">সরান</string>
+    <string name="action_edit">সম্পাদনা করুন</string>
+    <string name="action_export">রপ্তানি করুন</string>
+    <string name="action_backup">ব্যাকআপ নিন</string>
+    <string name="action_restore">পুনরুদ্ধার করুন</string>
+    <string name="action_share">শেয়ার করুন</string>
+    <string name="action_copy">কপি করুন</string>
+    <string name="action_clear">সাফ করুন</string>
+    <string name="action_reset">রিসেট করুন</string>
+    <string name="action_discard">বাদ দিন</string>
+    <string name="action_back">পিছনে</string>
+    <string name="action_close">বন্ধ করুন</string>
+    <string name="action_lock">লক করুন</string>
+    <string name="action_unlock">আনলক করুন</string>
+    <string name="action_pause">বিরতি দিন</string>
+    <string name="action_resume">পুনরায় শুরু</string>
+    <string name="action_stop">থামান</string>
+    <string name="all">সব</string>
+    <string name="display_name">প্রদর্শনের নাম</string>
+    <string name="handle">হ্যান্ডেল</string>
+    <string name="icon">আইকন</string>
+    <string name="image">পুনরায় ব্যবহার করুন</string>
+</resources>
