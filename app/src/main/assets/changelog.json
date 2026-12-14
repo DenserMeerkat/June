@@ -1,5 +1,16 @@
 [
   {
+    "version": "v2.4.0",
+    "date": "2026-12-14",
+    "changes": [
+      "Redesigned search with date presets and media, tag, and emoji filters.",
+      "Configurable Bin auto-delete retention.",
+      "Automatic update checks and revamped changelog UI.",
+      "Expanded haptic feedback and swipeable home pages.",
+      "UI refinements and bug fixes."
+    ]
+  },
+  {
     "version": "v2.3.0",
     "date": "2026-12-08",
     "changes": [

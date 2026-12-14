@@ -1,0 +1,5 @@
+- Redesigned search with date presets and media, tag, and emoji filters.
+- Configurable Bin auto-delete retention.
+- Automatic update checks and revamped changelog UI.
+- Expanded haptic feedback and swipeable home pages.
+- UI refinements and bug fixes.
