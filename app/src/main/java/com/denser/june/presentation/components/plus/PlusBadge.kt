@@ -14,6 +14,7 @@ import com.denser.june.core.R
 import com.denser.june.presentation.components.JuneConnectedItem
 import com.denser.june.presentation.plus.LocalIsPlus
 import com.denser.june.presentation.utils.UiUtils
+import com.denser.june.presentation.utils.rememberJuneHaptics
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -122,6 +123,11 @@ fun PlusFeatureSwitchTile(
     showPlusLeading: Boolean = !LocalIsPlus.current,
     defaultStartPadding: Dp = 24.dp
 ) {
+    val haptics = rememberJuneHaptics()
+    val handleCheckedChange: (Boolean) -> Unit = { newChecked ->
+        haptics.toggle(newChecked)
+        onCheckedChange(newChecked)
+    }
     JuneConnectedItem(
         title = title,
         shape = CircleShape,
@@ -145,11 +151,11 @@ fun PlusFeatureSwitchTile(
                 }
             }
         } else null,
-        onClick = { onCheckedChange(!checked) },
+        onClick = { handleCheckedChange(!checked) },
         trailingContent = {
             Switch(
                 checked = checked,
-                onCheckedChange = onCheckedChange
+                onCheckedChange = handleCheckedChange
             )
         }
     )

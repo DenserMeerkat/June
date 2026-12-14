@@ -13,6 +13,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.denser.june.presentation.utils.rememberJuneHaptics
 
 @Composable
 fun AudioWaveformScrubber(
@@ -38,6 +39,7 @@ fun AudioWaveformScrubber(
 
     val totalBars = effectiveWaveform.size
     val currentSliderValue by rememberUpdatedState(sliderValue)
+    val haptics = rememberJuneHaptics()
 
     Canvas(
         modifier = modifier
@@ -46,12 +48,14 @@ fun AudioWaveformScrubber(
                     Modifier.pointerInput(totalBars) {
                         awaitEachGesture {
                             val down = awaitFirstDown(pass = PointerEventPass.Initial)
+                            haptics.tick()
                             var accumulated = currentSliderValue
                             val pointerId = down.id
                             while (true) {
                                 val event = awaitPointerEvent(pass = PointerEventPass.Initial)
                                 val change = event.changes.firstOrNull { it.id == pointerId } ?: break
                                 if (!change.pressed) {
+                                    haptics.tick()
                                     onSeekFinished()
                                     break
                                 }
@@ -63,6 +67,7 @@ fun AudioWaveformScrubber(
                                     if (totalWaveformWidth > 0f) {
                                         val fractionDelta = -dragAmount / totalWaveformWidth
                                         accumulated = (accumulated + fractionDelta).coerceIn(0f, 1f)
+                                        haptics.throttledTick(65L)
                                         onSeek(accumulated)
                                     }
                                 }

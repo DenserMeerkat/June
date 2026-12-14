@@ -30,6 +30,7 @@ import com.denser.june.presentation.theme.FontPresets
 import com.denser.june.core.domain.model.FontVariationConfig
 import com.denser.june.core.utils.FontUtils
 import com.denser.june.presentation.components.JuneConnectedButtonGroup
+import com.denser.june.presentation.components.JunePill
 import com.denser.june.presentation.components.JuneSliderTile
 import kotlin.math.round
 
@@ -403,36 +404,16 @@ fun FontAxesTab(
                         .padding(top = 8.dp, bottom = 4.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .height(36.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .clickable { showParametricAxes = !showParametricAxes }
-                            .padding(start = 16.dp, end = 12.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.parametric_axes),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        VerticalDivider(
-                            modifier = Modifier.height(18.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Icon(
-                            painter = painterResource(R.drawable.keyboard_arrow_down_24px),
-                            contentDescription = if (showParametricAxes) "Collapse" else "Expand",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .size(18.dp)
-                                .graphicsLayer { rotationZ = chevronRotation }
-                        )
-                    }
+                    JunePill(
+                        label = stringResource(R.string.parametric_axes),
+                        selected = showParametricAxes,
+                        onClick = { showParametricAxes = !showParametricAxes },
+                        trailingIcon = painterResource(R.drawable.keyboard_arrow_down_24px),
+                        trailingIconDescription = if (showParametricAxes) "Collapse" else "Expand",
+                        trailingIconRotation = chevronRotation,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    )
                 }
 
                 AnimatedVisibility(

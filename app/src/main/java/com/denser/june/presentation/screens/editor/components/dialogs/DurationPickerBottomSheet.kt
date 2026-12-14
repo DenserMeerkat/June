@@ -14,8 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -24,6 +22,7 @@ import androidx.compose.ui.unit.sp
 import com.denser.june.core.R
 import com.denser.june.presentation.components.*
 import com.denser.june.presentation.components.overlay.JuneBottomSheet
+import com.denser.june.presentation.utils.rememberJuneHaptics
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 
@@ -48,15 +47,10 @@ fun DurationPickerBottomSheet(
         pageCount = { secondOptions.size }
     )
     val scope = rememberCoroutineScope()
-    val haptic = LocalHapticFeedback.current
-    var lastHapticTime by remember { mutableLongStateOf(0L) }
+    val haptics = rememberJuneHaptics()
 
     LaunchedEffect(pagerState.currentPage) {
-        val now = System.currentTimeMillis()
-        if (now - lastHapticTime >= 35L) {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            lastHapticTime = now
-        }
+        haptics.throttledTick(35L)
     }
 
     val flingBehavior = PagerDefaults.flingBehavior(
@@ -94,7 +88,7 @@ fun DurationPickerBottomSheet(
 
                 JuneCloseButton(
                     onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        haptics.tick()
                         onDismiss()
                     },
                     colors = IconButtonDefaults.filledIconButtonColors(
@@ -153,7 +147,7 @@ fun DurationPickerBottomSheet(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null
                             ) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                haptics.tick()
                                 scope.launch {
                                     pagerState.animateScrollToPage(index)
                                 }
@@ -180,7 +174,7 @@ fun DurationPickerBottomSheet(
                 JuneFloatingActionBar {
                     JuneFloatingAction(
                         onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptics.tick()
                             val selectedSec = secondOptions[pagerState.currentPage]
                             val selectedMs = if (selectedSec >= totalSeconds) totalDurationMs else selectedSec * 1000L
                             onDurationSelected(selectedMs)

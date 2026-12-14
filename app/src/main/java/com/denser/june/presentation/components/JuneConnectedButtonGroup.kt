@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.denser.june.presentation.utils.rememberJuneHaptics
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -44,6 +45,7 @@ fun <T> JuneConnectedButtonGroup(
     animateWidthOnPress: Boolean = true,
     content: @Composable RowScope.(item: T, isSelected: Boolean) -> Unit
 ) {
+    val haptics = rememberJuneHaptics()
     val interactionSources = remember(options.size) { List(options.size) { MutableInteractionSource() } }
 
     ButtonGroup(
@@ -73,7 +75,10 @@ fun <T> JuneConnectedButtonGroup(
 
                     ToggleButton(
                         checked = isChecked,
-                        onCheckedChange = { onSelect(item) },
+                        onCheckedChange = {
+                            if (!isChecked) haptics.segmentTick()
+                            onSelect(item)
+                        },
                         enabled = enabled && itemEnabled(item),
                         shapes = shape,
                         modifier = itemModifier,

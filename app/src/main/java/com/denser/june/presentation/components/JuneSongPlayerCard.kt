@@ -35,6 +35,7 @@ import com.denser.june.core.domain.model.SongSourceType
 import com.denser.june.core.media.storage.SongMediaStorage
 import com.denser.june.presentation.theme.LocalInternetAllowed
 import com.denser.june.presentation.theme.rememberDynamicThemeColors
+import com.denser.june.presentation.utils.rememberJuneHaptics
 import ir.mahozad.multiplatform.wavyslider.material3.WavySlider
 import kotlinx.coroutines.launch
 
@@ -54,6 +55,7 @@ fun JuneSongPlayerCard(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val haptics = rememberJuneHaptics()
     val isInternetAllowed = LocalInternetAllowed.current
     val localArtFile = remember(details.localThumbnailPath) {
         SongMediaStorage.resolveSongMedia(context, details.localThumbnailPath, "art")
@@ -293,8 +295,14 @@ fun JuneSongPlayerCard(
                     Spacer(Modifier.width(4.dp * scale))
                     WavySlider(
                         value = sliderValue,
-                        onValueChange = onSeek,
-                        onValueChangeFinished = onSeekFinished,
+                        onValueChange = {
+                            haptics.throttledTick(60L)
+                            onSeek(it)
+                        },
+                        onValueChangeFinished = {
+                            haptics.tick()
+                            onSeekFinished()
+                        },
                         enabled = hasAudio,
                         trackThickness = 4.dp * sliderScale,
                         waveThickness = 2.dp * sliderScale,

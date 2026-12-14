@@ -3,6 +3,8 @@ package com.denser.june.presentation.screens.home.components
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.selection.selectable
@@ -71,6 +73,7 @@ fun HomeBottomBar(
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
+    val haptics = rememberJuneHaptics()
     val animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Rect>()
     val boundsTransform = remember {
         BoundsTransform { _, _ -> animationSpec }
@@ -124,6 +127,13 @@ fun HomeBottomBar(
                     ) {
                         HomeTab.entries.forEachIndexed { index, tab ->
                             val isSelected = pagerState.currentPage == index
+                            val tabInteractionSource = remember { MutableInteractionSource() }
+                            val isPressed by tabInteractionSource.collectIsPressedAsState()
+                            val pressScale by animateFloatAsState(
+                                targetValue = if (isPressed) 0.9f else 1f,
+                                animationSpec = tween(durationMillis = 100),
+                                label = "bottom_tab_press_scale"
+                            )
                             Box(
                                 modifier = Modifier.zIndex(if (isSelected) 0f else 1f),
                                 contentAlignment = Alignment.Center,
@@ -137,13 +147,16 @@ fun HomeBottomBar(
                                         .selectable(
                                             selected = isSelected,
                                             onClick = {
-                                                scope.launch {
-                                                    pagerState.animateScrollToPage(index)
+                                                if (!isSelected) {
+                                                    haptics.segmentTick()
+                                                    scope.launch {
+                                                        pagerState.animateScrollToPage(index)
+                                                    }
                                                 }
                                             },
                                             role = Role.Tab,
-                                            indication = null,
-                                            interactionSource = null,
+                                            indication = ripple(),
+                                            interactionSource = tabInteractionSource,
                                         )
                                         .padding(horizontal = 16.dp, vertical = 12.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -159,7 +172,12 @@ fun HomeBottomBar(
                                         Icon(
                                             painter = painterResource(if (isSelected) tab.filledIconRes else tab.iconRes),
                                             contentDescription = stringResource(tab.labelRes),
-                                            modifier = Modifier.size(24.dp),
+                                            modifier = Modifier
+                                                .size(24.dp)
+                                                .graphicsLayer {
+                                                    scaleX = pressScale
+                                                    scaleY = pressScale
+                                                },
                                         )
                                     }
                                 }
@@ -185,6 +203,7 @@ private fun HomeFab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val haptics = rememberJuneHaptics()
     val fabConfig = rememberHomeFabConfig(currentTab, selectedCategory)
 
     val animatedFabContainerColor by animateColorAsState(
@@ -203,7 +222,10 @@ private fun HomeFab(
         contentAlignment = Alignment.Center,
     ) {
         FloatingActionButton(
-            onClick = onClick,
+            onClick = {
+                haptics.confirm()
+                onClick()
+            },
             shape = MaterialTheme.shapes.large,
             containerColor = animatedFabContainerColor,
             contentColor = animatedFabContentColor,

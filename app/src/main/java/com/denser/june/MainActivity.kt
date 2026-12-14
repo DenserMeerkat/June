@@ -19,9 +19,11 @@ import android.graphics.Color as AndroidColor
 import androidx.core.graphics.drawable.toDrawable
 import com.denser.june.core.domain.preferences.PrivacyPreferences
 import com.denser.june.core.domain.preferences.JournalPreferences
+import androidx.compose.ui.platform.LocalHapticFeedback
 import com.denser.june.presentation.JuneApp
 import com.denser.june.presentation.navigation.Route
 import com.denser.june.presentation.utils.ExternalIntentProcessor
+import com.denser.june.presentation.utils.rememberGatedHapticFeedback
 import com.denser.june.presentation.screens.settings.screens.lock.LockSessionVM
 import com.denser.june.presentation.screens.settings.screens.lock.LockGate
 import com.denser.june.presentation.screens.settings.screens.lock.LockTarget
@@ -155,21 +157,26 @@ class MainActivity : AppCompatActivity() {
             }
 
             MaterialTheme(colorScheme = systemColorScheme) {
+                val isHapticFeedbackEnabled by journalPreferences.isHapticFeedbackEnabled()
+                    .collectAsStateWithLifecycle(initialValue = true)
+                val gatedHapticFeedback = rememberGatedHapticFeedback(isHapticFeedbackEnabled)
                 val isUnlocked by lockSessionVM.isAppUnlocked.collectAsStateWithLifecycle()
                 val isLockEnabled = isAppLockConfigured ?: false
 
-                if (!isLockEnabled || isUnlocked) {
-                    JuneApp(
-                        pendingRoute = pendingRoute,
-                        onRouteConsumed = { pendingRoute = null }
-                    )
-                } else {
-                    LockGate(
-                        target = LockTarget.APP,
-                        showBackButton = false,
-                        onUnlocked = { onUnlocked() },
-                        onDismiss = { finish() }
-                    )
+                CompositionLocalProvider(LocalHapticFeedback provides gatedHapticFeedback) {
+                    if (!isLockEnabled || isUnlocked) {
+                        JuneApp(
+                            pendingRoute = pendingRoute,
+                            onRouteConsumed = { pendingRoute = null }
+                        )
+                    } else {
+                        LockGate(
+                            target = LockTarget.APP,
+                            showBackButton = false,
+                            onUnlocked = { onUnlocked() },
+                            onDismiss = { finish() }
+                        )
+                    }
                 }
             }
         }

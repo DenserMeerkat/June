@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.denser.june.presentation.utils.rememberJuneHaptics
 
 @Composable
 fun JuneSwitchTile(
@@ -36,10 +37,21 @@ fun JuneSwitchTile(
         { onCheckedChange(!checked) }
     } else null
 ) {
+    val haptics = rememberJuneHaptics()
+    val handleCheckedChange: ((Boolean) -> Unit)? = onCheckedChange?.let { callback ->
+        { newChecked ->
+            haptics.toggle(newChecked)
+            callback(newChecked)
+        }
+    }
+    val resolvedRowClick: (() -> Unit)? = if (handleCheckedChange != null && enabled) {
+        { handleCheckedChange(!checked) }
+    } else onClick
+
     val switchComposable = @Composable {
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = handleCheckedChange,
             enabled = enabled
         )
     }
@@ -63,7 +75,7 @@ fun JuneSwitchTile(
         shape = shape,
         containerColor = containerColor,
         contentPadding = contentPadding,
-        onClick = onClick,
+        onClick = resolvedRowClick,
         index = index,
         count = count,
         pressedRadius = pressedRadius,

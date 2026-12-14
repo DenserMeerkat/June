@@ -34,6 +34,7 @@ import com.denser.june.presentation.components.JuneConnectedActionBar
 import com.denser.june.presentation.screens.settings.components.LocalSettingsTriggers
 import com.denser.june.presentation.screens.settings.components.sheets.TranslateBottomSheet
 import com.denser.june.presentation.utils.UpdateManager
+import com.denser.june.presentation.utils.rememberJuneHaptics
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -44,6 +45,7 @@ fun AboutHeaderTile() {
     val uriHandler = LocalUriHandler.current
     val triggers = LocalSettingsTriggers.current
     val context = LocalContext.current
+    val haptics = rememberJuneHaptics()
     val scope = rememberCoroutineScope()
     val syncPrefs = koinInject<SyncPreferences>()
     val updateManager = koinInject<UpdateManager>()
@@ -79,12 +81,14 @@ fun AboutHeaderTile() {
                 .combinedClickable(
                     onLongClick = triggers.onAboutHeaderClick,
                     onClick = {
+                        haptics.segmentTick()
                         shapeIndex = (shapeIndex + 1) % totalShapes
                         scope.launch {
                             val isDev = syncPrefs.isDeveloperModeEnabled().first()
                             if (!isDev) {
                                 tapCount++
                                 if (tapCount >= 7) {
+                                    haptics.confirm()
                                     syncPrefs.setDeveloperModeEnabled(true)
                                     activeToast?.cancel()
                                     val toast = Toast.makeText(

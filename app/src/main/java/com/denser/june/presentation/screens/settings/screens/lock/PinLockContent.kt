@@ -11,12 +11,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.denser.june.core.R
+import com.denser.june.presentation.utils.rememberJuneHaptics
 import kotlinx.coroutines.delay
 
 private const val DELAY_AUTO_SUBMIT = 100L
@@ -41,7 +40,7 @@ fun PinLockContent(
     var pin by remember { mutableStateOf("") }
     var waveTrigger by remember { mutableIntStateOf(0) }
     val shakeOffset = rememberShakeOffset()
-    val haptic = LocalHapticFeedback.current
+    val haptics = rememberJuneHaptics()
 
     LaunchedEffect(title) {
         pin = ""
@@ -53,7 +52,7 @@ fun PinLockContent(
             pin = ""
             onPinChange?.invoke("")
             waveTrigger++
-            haptic.performHapticFeedback(HapticFeedbackType.Reject)
+            haptics.reject()
             shakeOffset.animateLockShake()
             onErrorDismissed()
         }
@@ -131,7 +130,7 @@ fun PinLockContent(
                     isNextConfirm = isNextConfirm,
                     onNumberClick = {
                         if (pin.length < maxPinLength) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptics.tick()
                             pin += it
                             onPinChange?.invoke(pin)
                             if (isError) onErrorDismissed()
@@ -139,7 +138,7 @@ fun PinLockContent(
                     },
                     onDeleteClick = {
                         if (pin.isNotEmpty()) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptics.tick()
                             pin = pin.dropLast(1)
                             onPinChange?.invoke(pin)
                             if (isError) onErrorDismissed()
@@ -147,7 +146,7 @@ fun PinLockContent(
                     },
                     onClearAll = {
                         if (pin.isNotEmpty()) {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            haptics.longPress()
                             pin = ""
                             onPinChange?.invoke("")
                             if (isError) onErrorDismissed()

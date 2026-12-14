@@ -84,4 +84,7 @@ interface JournalPreferences {
 
     fun binRetention(): Flow<BinRetention>
     suspend fun setBinRetention(retention: BinRetention)
+
+    fun isHapticFeedbackEnabled(): Flow<Boolean>
+    suspend fun setHapticFeedbackEnabled(enabled: Boolean)
 }

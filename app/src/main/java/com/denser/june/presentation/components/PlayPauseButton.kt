@@ -14,6 +14,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.denser.june.core.R
+import com.denser.june.presentation.utils.rememberJuneHaptics
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -29,6 +30,7 @@ fun PlayPauseButton(
     iconSize: Dp = 32.dp,
     checkedCornerRadius: Dp = 16.dp
 ) {
+    val haptics = rememberJuneHaptics()
     val buttonScale = remember { Animatable(1f) }
     val coroutineScope = rememberCoroutineScope()
 
@@ -36,6 +38,7 @@ fun PlayPauseButton(
         checked = isPlaying,
         onCheckedChange = {
             if (!isLoading) {
+                haptics.toggle(!isPlaying)
                 coroutineScope.launch {
                     buttonScale.animateTo(1.05f, tween(300))
                     buttonScale.animateTo(
@@ -88,9 +91,15 @@ fun SmallPlayPauseButton(
     contentColor: Color,
     modifier: Modifier = Modifier
 ) {
+    val haptics = rememberJuneHaptics()
     FilledIconToggleButton(
         checked = isPlaying,
-        onCheckedChange = { if (!isLoading) onClick() },
+        onCheckedChange = {
+            if (!isLoading) {
+                haptics.toggle(!isPlaying)
+                onClick()
+            }
+        },
         enabled = enabled,
         modifier = modifier.size(width = 52.dp, height = 40.dp),
         shapes = IconButtonDefaults.toggleableShapes(),

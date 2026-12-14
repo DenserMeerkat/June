@@ -96,7 +96,7 @@
     <string name="no_audio_this_month">本月沒有錄音筆記。</string>
     <string name="no_music_this_month">本月未追蹤任何音樂。</string>
     <string name="empty_library">音樂庫為空</string>
-    <string name="empty_library_desc">透過貼上連結或使用上方按鈕從裝置中選取音訊檔案來新增歌曲。</string>
+    <string name="empty_library_desc">在上方貼上連結或選取音訊檔案。</string>
     <string name="scope_affects_library">此變更將影響音樂庫和未來的日記</string>
     <string name="scope_affects_journal_only">此變更僅影響目前的日記</string>
     <string name="not_synced">尚未同步</string>
@@ -656,4 +656,5 @@
     <plurals name="bin_shorten_confirm_desc">
         <item quantity="other">將永久刪除 %1$d 筆超過 %2$d 天的項目。</item>
     </plurals>
+    <string name="haptic_feedback">觸覺回饋</string>
 </resources>

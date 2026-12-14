@@ -154,6 +154,7 @@ class SettingsBackupTest {
     fun `restoreSettingsJson defaults binRetention to 30 days when omitted in legacy backup`() = runTest {
         val fakeJournalPrefs = FakeJournalPreferences()
         fakeJournalPrefs.setBinRetention(BinRetention.NEVER)
+        fakeJournalPrefs.setHapticFeedbackEnabled(false)
         val repo = SettingsBackupRepoImpl(
             journalPreferences = fakeJournalPrefs,
             themePreferences = FakeThemePreferences(),
@@ -172,6 +173,7 @@ class SettingsBackupTest {
         val result = repo.restoreSettingsJson(legacyJson)
         assertTrue(result.isSuccess)
         assertEquals(BinRetention.THIRTY_DAYS, fakeJournalPrefs.binRetention().first())
+        assertTrue(fakeJournalPrefs.isHapticFeedbackEnabled().first())
     }
 
     @Test
@@ -292,7 +294,8 @@ class SettingsBackupTest {
                 videoCompressionQuality = 720,
                 compressAudioEnabled = true,
                 audioCompressionQuality = 64,
-                binRetention = "SEVEN_DAYS"
+                binRetention = "SEVEN_DAYS",
+                hapticFeedbackEnabled = false
             ),
             map = MapSettingsBackup(
                 mapTheme = "DARK",
@@ -333,6 +336,7 @@ class SettingsBackupTest {
         assertEquals("18:00", fakeJournalPrefs.reminderTime().first())
         assertTrue(fakeJournalPrefs.reminderDays().first().contains(DayOfWeek.SATURDAY))
         assertEquals(BinRetention.SEVEN_DAYS, fakeJournalPrefs.binRetention().first())
+        assertFalse(fakeJournalPrefs.isHapticFeedbackEnabled().first())
 
         // Verify map
         assertEquals(MapStyleProvider.STADIA, fakeJournalPrefs.mapStyleProvider().first())
@@ -375,6 +379,7 @@ class SettingsBackupTest {
         private val _audioQuality = MutableStateFlow(128)
         private val _mapAccent = MutableStateFlow(true)
         private val _binRetention = MutableStateFlow(BinRetention.THIRTY_DAYS)
+        private val _hapticFeedbackEnabled = MutableStateFlow(true)
 
         override fun isAutoTimeEnabled(): Flow<Boolean> = _autoTime
         override suspend fun setAutoTimeEnabled(enabled: Boolean) { _autoTime.value = enabled }
@@ -426,6 +431,8 @@ class SettingsBackupTest {
         override suspend fun setMapThemeAccentEnabled(enabled: Boolean) { _mapAccent.value = enabled }
         override fun binRetention(): Flow<BinRetention> = _binRetention
         override suspend fun setBinRetention(retention: BinRetention) { _binRetention.value = retention }
+        override fun isHapticFeedbackEnabled(): Flow<Boolean> = _hapticFeedbackEnabled
+        override suspend fun setHapticFeedbackEnabled(enabled: Boolean) { _hapticFeedbackEnabled.value = enabled }
     }
 
     private class FakeThemePreferences : ThemePreferences {

@@ -9,11 +9,10 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
+import com.denser.june.presentation.utils.rememberJuneHaptics
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -140,13 +139,13 @@ fun JunePill(
         end = if (trailingIcon != null) 12.dp else 16.dp
     )
 ) {
-    val haptic = LocalHapticFeedback.current
+    val haptics = rememberJuneHaptics()
 
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
         ToggleButton(
             checked = selected,
             onCheckedChange = {
-                haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                haptics.segmentTick()
                 onClick()
             },
             enabled = enabled,

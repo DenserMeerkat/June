@@ -85,7 +85,7 @@
     <string name="no_audio_this_month">Nu sunt note audio luna aceasta.</string>
     <string name="no_music_this_month">Nicio muzică însemnată luna aceasta.</string>
     <string name="empty_library">Librăria ta este goală</string>
-    <string name="empty_library_desc">Adaugă melodii prin a insera un link sau alege un fișier audio din dispozitivul tău folosind butoanele de mai sus.</string>
+    <string name="empty_library_desc">Lipește un link sau alege un fișier audio de mai sus.</string>
     <string name="scope_affects_library">Schimbările afectează librăria și jurnalele viitoare</string>
     <string name="scope_affects_journal_only">Schimbările afectează doar jurnalul curent</string>
     <string name="not_synced">Nesincronizat</string>
@@ -625,4 +625,5 @@
         <item quantity="few">%1$d intrări mai vechi de %2$d zile vor fi șterse permanent.</item>
         <item quantity="other">%1$d de intrări mai vechi de %2$d zile vor fi șterse permanent.</item>
     </plurals>
+    <string name="haptic_feedback">Feedback haptic</string>
 </resources>

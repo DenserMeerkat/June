@@ -86,7 +86,7 @@
     <string name="no_audio_this_month">Keine Sprachnotizen in diesem Monat.</string>
     <string name="no_music_this_month">In diesem Monat wurde keine Musik erfasst.</string>
     <string name="empty_library">Deine Mediathek ist leer</string>
-    <string name="empty_library_desc">Füge Titel hinzu, indem du einen Link einfügst oder über die obigen Schaltflächen eine Audiodatei von deinem Gerät auswählst.</string>
+    <string name="empty_library_desc">Link einfügen oder oben eine Audiodatei wählen.</string>
     <string name="scope_affects_library">Änderungen betreffen Mediathek und zukünftige Tagebucheinträge</string>
     <string name="scope_affects_journal_only">Änderungen betreffen nur den aktuellen Eintrag</string>
     <string name="not_synced">Nicht synchronisiert</string>
@@ -616,4 +616,5 @@
         <item quantity="one">%1$d Eintrag älter als %2$d Tage wird dauerhaft gelöscht.</item>
         <item quantity="other">%1$d Einträge älter als %2$d Tage werden dauerhaft gelöscht.</item>
     </plurals>
+    <string name="haptic_feedback">Haptisches Feedback</string>
 </resources>

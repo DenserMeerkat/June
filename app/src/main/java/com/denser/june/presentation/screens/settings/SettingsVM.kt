@@ -161,7 +161,8 @@ class SettingsVM(
             autoBackupPrefs.getIncludeAudios(),
             autoBackupPrefs.getIncludeSongs(),
             autoBackupPrefs.getIncludeSettings(),
-            journalPrefs.binRetention()
+            journalPrefs.binRetention(),
+            journalPrefs.isHapticFeedbackEnabled()
         )
     ) { array ->
         val local = array[0] as SettingsState
@@ -205,6 +206,7 @@ class SettingsVM(
             autoBackupIncludeSongs = array[42] as Boolean,
             autoBackupIncludeSettings = array[43] as Boolean,
             binRetention = array[44] as BinRetention,
+            isHapticFeedbackEnabled = array[45] as Boolean,
 
             appTheme = local.appTheme.copy(
                 seedColor = array[1] as Int,
@@ -345,6 +347,7 @@ class SettingsVM(
                 is SettingsAction.UpdateSecurityQuestionAndAnswer -> privacyPrefs.updateSecurityQuestionAndAnswer(action.question, action.answerHash)
                 is SettingsAction.OnScreenPrivacyToggle -> privacyPrefs.updateScreenPrivacy(action.enabled)
                 is SettingsAction.OnAutoTimeToggle -> journalPrefs.setAutoTimeEnabled(action.enabled)
+                is SettingsAction.OnHapticFeedbackToggle -> journalPrefs.setHapticFeedbackEnabled(action.enabled)
                 is SettingsAction.OnStartOfWeekChange -> journalPrefs.setStartOfWeek(action.startOfWeek)
                 is SettingsAction.OnTimeFormatChange -> journalPrefs.setTimeFormat(action.timeFormat)
                 is SettingsAction.OnMapThemeChange -> journalPrefs.setMapTheme(action.theme)

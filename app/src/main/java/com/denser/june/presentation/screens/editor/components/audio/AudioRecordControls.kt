@@ -19,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.denser.june.core.R
+import com.denser.june.presentation.utils.rememberJuneHaptics
 import kotlinx.coroutines.launch
 
 @Composable
@@ -30,6 +31,7 @@ fun AudioRecordControls(
     onStop: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val haptics = rememberJuneHaptics()
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -51,7 +53,10 @@ fun AudioRecordControls(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     FilledTonalButton(
-                        onClick = onPauseToggle,
+                        onClick = {
+                            haptics.toggle(isPaused)
+                            onPauseToggle()
+                        },
                         shape = CircleShape,
                         colors = ButtonDefaults.filledTonalButtonColors(
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -75,7 +80,10 @@ fun AudioRecordControls(
                     }
 
                     Button(
-                        onClick = onStop,
+                        onClick = {
+                            haptics.confirm()
+                            onStop()
+                        },
                         shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.error,
@@ -112,9 +120,11 @@ private fun RecordStartButton(
 ) {
     val scale = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
+    val haptics = rememberJuneHaptics()
 
     Surface(
         onClick = {
+            haptics.confirm()
             scope.launch {
                 scale.animateTo(0.92f, tween(80))
                 scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))

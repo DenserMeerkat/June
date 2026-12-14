@@ -72,5 +72,6 @@ data class SettingsState(
     val autoBackupIncludeAudios: Boolean = true,
     val autoBackupIncludeSongs: Boolean = true,
     val autoBackupIncludeSettings: Boolean = true,
-    val binRetention: BinRetention = BinRetention.THIRTY_DAYS
+    val binRetention: BinRetention = BinRetention.THIRTY_DAYS,
+    val isHapticFeedbackEnabled: Boolean = true
 )

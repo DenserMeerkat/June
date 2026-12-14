@@ -123,7 +123,7 @@
     <string name="no_audio_this_month">No audio notes this month.</string>
     <string name="no_music_this_month">No music tracked this month.</string>
     <string name="empty_library">Your library is empty</string>
-    <string name="empty_library_desc">Add songs by pasting a link or choosing an audio file from your device using the buttons above.</string>
+    <string name="empty_library_desc">Paste a link or choose an audio file above.</string>
     <string name="scope_affects_library">Changes affect library and future journals</string>
     <string name="scope_affects_journal_only">Changes only affect current journal</string>
     <string name="not_synced">Not synced</string>
@@ -712,4 +712,5 @@
     <string name="move_down">Move down</string>
     <string name="clear_filters">Clear filters</string>
     <string name="vault_no_lock_warning">No Vault lock set</string>
+    <string name="haptic_feedback">Haptic feedback</string>
 </resources>

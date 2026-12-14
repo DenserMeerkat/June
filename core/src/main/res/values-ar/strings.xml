@@ -86,7 +86,7 @@
     <string name="no_audio_this_month">لا توجد تسجيلات صوتية هذا الشهر.</string>
     <string name="no_music_this_month">لم يتم تسجيل أي موسيقى هذا الشهر.</string>
     <string name="empty_library">مكتبتك فارغة</string>
-    <string name="empty_library_desc">أضف أغانٍ عن طريق لصق رابط أو اختيار ملف صوتي من جهازك باستخدام الأزرار أعلاه.</string>
+    <string name="empty_library_desc">الصق رابطًا أو اختر ملفًا صوتيًا أعلاه.</string>
     <string name="scope_affects_library">التغييرات تؤثر على المكتبة واليوميات المستقبلية</string>
     <string name="scope_affects_journal_only">التغييرات تؤثر فقط على اليوميات الحالية</string>
     <string name="not_synced">غير متزامن</string>
@@ -656,4 +656,5 @@
         <item quantity="many">سيتم حذف %1$d إدخالًا أقدم من %2$d يومًا نهائيًا.</item>
         <item quantity="other">سيتم حذف %1$d إدخال أقدم من %2$d يومًا نهائيًا.</item>
     </plurals>
+    <string name="haptic_feedback">الاستجابة اللمسية</string>
 </resources>

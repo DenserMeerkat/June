@@ -90,7 +90,7 @@
     <string name="no_audio_this_month">本月没有音频笔记。</string>
     <string name="no_music_this_month">本月未录制任何音乐。</string>
     <string name="empty_library">此库为空</string>
-    <string name="empty_library_desc">通过粘贴链接或使用上方按钮从设备中选择音频文件来添加歌曲。</string>
+    <string name="empty_library_desc">在上方粘贴链接或选择音频文件。</string>
     <string name="scope_affects_library">更改将会影响库和未来的日记</string>
     <string name="scope_affects_journal_only">更改仅影响当前日记</string>
     <string name="not_synced">未同步</string>
@@ -630,4 +630,5 @@
     <plurals name="bin_shorten_confirm_desc">
         <item quantity="other">将永久删除 %1$d 条超过 %2$d 天的条目。</item>
     </plurals>
+    <string name="haptic_feedback">触感反馈</string>
 </resources>

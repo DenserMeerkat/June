@@ -7,11 +7,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.denser.june.core.media.compress.model.CompressionPreset
+import com.denser.june.presentation.utils.rememberJuneHaptics
 import kotlin.math.roundToInt
 
 @Composable
@@ -21,7 +20,7 @@ fun LightboxCompressionSliderCard(
     onPresetChanged: (CompressionPreset) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val haptic = LocalHapticFeedback.current
+    val haptics = rememberJuneHaptics()
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -60,7 +59,7 @@ fun LightboxCompressionSliderCard(
                     val step = pos.roundToInt().coerceIn(0, 3)
                     val newPreset = CompressionPreset.fromStepIndex(step)
                     if (newPreset != selectedPreset) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        haptics.tick()
                         onPresetChanged(newPreset)
                     }
                 },

@@ -16,9 +16,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
+import com.denser.june.presentation.utils.rememberJuneHaptics
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -36,7 +35,7 @@ fun ControlsRow(
     modifier: Modifier = Modifier
 ) {
     var showDurationBottomSheet by remember { mutableStateOf(false) }
-    val haptic = LocalHapticFeedback.current
+    val haptics = rememberJuneHaptics()
     var isDraggingTrack by remember { mutableStateOf(false) }
     var lastHapticSeekMs by remember { mutableLongStateOf(0L) }
 
@@ -70,7 +69,7 @@ fun ControlsRow(
                 .size(44.dp)
                 .clip(CircleShape)
                 .clickable {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    haptics.tick()
                     showDurationBottomSheet = true
                 },
             shape = CircleShape,
@@ -120,7 +119,7 @@ fun ControlsRow(
                                 detectHorizontalDragGestures(
                                     onDragStart = { offset ->
                                         isDraggingTrack = true
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        haptics.tick()
                                         val widthPx = size.width.toFloat()
                                         if (widthPx > 0f) {
                                             val maxStartMs = (totalDurationMs - clipDurationMs).coerceAtLeast(0L)
@@ -133,7 +132,7 @@ fun ControlsRow(
                                     },
                                     onDragEnd = {
                                         isDraggingTrack = false
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        haptics.tick()
                                     },
                                     onDragCancel = {
                                         isDraggingTrack = false
@@ -147,7 +146,7 @@ fun ControlsRow(
                                             val targetCenterMs = (centerFraction * totalDurationMs).toLong()
                                             val newStart = (targetCenterMs - clipDurationMs / 2).coerceIn(0L, maxStartMs)
                                             if (kotlin.math.abs(newStart - lastHapticSeekMs) >= 1_000L || newStart == 0L || newStart == maxStartMs) {
-                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                haptics.tick()
                                                 lastHapticSeekMs = newStart
                                             }
                                             onSeekStartMs(newStart)
@@ -188,7 +187,7 @@ fun ControlsRow(
 
         FilledIconButton(
             onClick = {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                haptics.tick()
                 onPlayPause()
             },
             modifier = Modifier.size(44.dp),

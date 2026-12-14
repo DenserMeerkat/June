@@ -9,7 +9,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
@@ -33,6 +32,7 @@ import com.denser.june.presentation.components.JuneConnectedRowItem
 import com.denser.june.presentation.components.RestrictedAsyncImage
 import com.denser.june.presentation.components.getPlatformIcon
 import com.denser.june.presentation.components.toAvailableLinks
+import com.denser.june.presentation.utils.rememberJuneHaptics
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -44,7 +44,7 @@ fun SongInfoSheet(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val haptic = LocalHapticFeedback.current
+    val haptics = rememberJuneHaptics()
     val uriHandler = LocalUriHandler.current
     val clipboardManager = LocalClipboardManager.current
 
@@ -260,7 +260,7 @@ fun SongInfoSheet(
 
                 val copyAction = {
                     clipboardManager.setText(AnnotatedString(url))
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    haptics.longPress()
                     Toast.makeText(context.applicationContext, "Link copied!", Toast.LENGTH_SHORT).show()
                 }
 

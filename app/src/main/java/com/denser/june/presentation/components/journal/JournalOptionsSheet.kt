@@ -188,7 +188,7 @@ fun JournalOptionsSheet(
                         } else {
                             stringResource(R.string.delete_journal_local_desc)
                         },
-                        confirmButtonText = stringResource(R.string.permanently_delete),
+                        confirmButtonText = stringResource(R.string.delete_forever),
                         confirmColor = MaterialTheme.colorScheme.error,
                         isDestructive = true,
                         confirmIcon = R.drawable.check_24px,

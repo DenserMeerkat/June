@@ -86,7 +86,7 @@
     <string name="no_audio_this_month">В этом месяце нет голосовых заметок.</string>
     <string name="no_music_this_month">В этом месяце нет добавленной музыки.</string>
     <string name="empty_library">Ваша фонотека пуста</string>
-    <string name="empty_library_desc">Добавляйте аудиозаписи, вставив ссылку или выбрав файл на устройстве с помощью кнопок выше.</string>
+    <string name="empty_library_desc">Вставьте ссылку или выберите аудиофайл выше.</string>
     <string name="scope_affects_library">Изменения повлияют на фонотеку и будущие записи</string>
     <string name="scope_affects_journal_only">Изменения повлияют только на текущую запись</string>
     <string name="not_synced">Не синхронизировано</string>
@@ -636,4 +636,5 @@
         <item quantity="many">%1$d записей старше %2$d дн. будут удалены навсегда.</item>
         <item quantity="other">%1$d записи старше %2$d дн. будут удалены навсегда.</item>
     </plurals>
+    <string name="haptic_feedback">Тактильный отклик</string>
 </resources>

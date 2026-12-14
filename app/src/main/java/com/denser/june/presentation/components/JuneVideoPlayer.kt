@@ -29,6 +29,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.denser.june.core.R
 import com.denser.june.core.utils.toHoursMinutesSeconds
+import com.denser.june.presentation.utils.rememberJuneHaptics
 import com.denser.june.presentation.utils.rememberManagedExoPlayer
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -56,6 +57,7 @@ fun JuneVideoPlayer(
     var zoomScale by remember { mutableFloatStateOf(1f) }
     var panOffsetX by remember { mutableFloatStateOf(0f) }
     var panOffsetY by remember { mutableFloatStateOf(0f) }
+    val haptics = rememberJuneHaptics()
 
     val exoPlayer = rememberManagedExoPlayer(
         uri = uri,
@@ -368,10 +370,12 @@ fun JuneVideoPlayer(
                         Slider(
                             value = currentTime.toFloat(),
                             onValueChange = {
+                                haptics.throttledTick(60L)
                                 currentTime = it.toLong()
                                 exoPlayer.seekTo(it.toLong())
                                 onVisibilityChange(true)
                             },
+                            onValueChangeFinished = { haptics.tick() },
                             valueRange = 0f..totalDuration.toFloat().coerceAtLeast(1f),
                             colors = sliderColors,
                             track = { sliderState ->

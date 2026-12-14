@@ -26,6 +26,7 @@ import com.denser.june.core.R
 import com.denser.june.core.domain.model.enums.LockType
 import com.denser.june.core.domain.preferences.PrivacyPreferences
 import com.denser.june.core.utils.SecurityUtils
+import com.denser.june.presentation.utils.rememberJuneHaptics
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -117,6 +118,7 @@ fun LockGate(
     }
 
     val currentLockType = effectiveLockType ?: return
+    val haptics = rememberJuneHaptics()
 
     if (showRecovery && effectiveSecurityQuestion != null && effectiveSecurityAnswerHash != null) {
         LockRecoveryContent(
@@ -167,6 +169,7 @@ fun LockGate(
                             object : BiometricPrompt.AuthenticationCallback() {
                                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                                     super.onAuthenticationSucceeded(result)
+                                    haptics.confirm()
                                     onUnlocked()
                                 }
 
@@ -227,6 +230,7 @@ fun LockGate(
                     onPinSubmitted = { pin ->
                         val inputHash = SecurityUtils.hashPin(pin)
                         if (effectivePinHash != null && inputHash == effectivePinHash) {
+                            haptics.confirm()
                             onUnlocked()
                         } else {
                             isError = true
@@ -244,6 +248,7 @@ fun LockGate(
                     onPasswordSubmitted = { pass ->
                         val inputHash = SecurityUtils.hashPassword(pass)
                         if (effectivePasswordHash != null && inputHash == effectivePasswordHash) {
+                            haptics.confirm()
                             onUnlocked()
                         } else {
                             isError = true
@@ -261,6 +266,7 @@ fun LockGate(
                     onPatternSubmitted = { pattern ->
                         val inputHash = SecurityUtils.hashPattern(pattern)
                         if (effectivePatternHash != null && inputHash == effectivePatternHash) {
+                            haptics.confirm()
                             onUnlocked()
                         } else {
                             isError = true

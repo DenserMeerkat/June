@@ -15,8 +15,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -26,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import com.denser.june.core.R
 import com.denser.june.core.utils.*
 import com.denser.june.presentation.components.overlay.PaneOverlay
+import com.denser.june.presentation.utils.PagerSwipeHapticEffect
+import com.denser.june.presentation.utils.rememberJuneHaptics
 import com.denser.june.presentation.utils.safeHorizontalInsetsPadding
 import kotlinx.coroutines.launch
 import java.time.*
@@ -107,6 +107,8 @@ fun JuneDateTimePicker(
     )
     val initialPageIndex = Int.MAX_VALUE / 2
     val pagerState = rememberPagerState(initialPage = initialPageIndex) { Int.MAX_VALUE }
+    val haptics = rememberJuneHaptics()
+    PagerSwipeHapticEffect(pagerState) { haptics.gestureThreshold() }
     val currentMonth by remember {
         derivedStateOf {
             val monthsToAdd = pagerState.currentPage - initialPageIndex
@@ -617,7 +619,7 @@ fun DialogDateMonthStrip(
     currentMonth: YearMonth,
     onMonthSelect: (YearMonth) -> Unit
 ) {
-    val haptic = LocalHapticFeedback.current
+    val haptics = rememberJuneHaptics()
     InfiniteMonthStrip(
         currentMonth = currentMonth,
         modifier = Modifier.height(56.dp),
@@ -635,7 +637,7 @@ fun DialogDateMonthStrip(
                 ToggleButton(
                     checked = isSelected,
                     onCheckedChange = {
-                        haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        haptics.segmentTick()
                         onMonthSelect(ym)
                     },
                     shapes = ToggleButtonDefaults.shapes(

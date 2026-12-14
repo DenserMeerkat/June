@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.denser.june.core.utils.toAudioTimestamp
 import com.denser.june.presentation.utils.AudioPlayerState
 import com.denser.june.presentation.utils.formatRemainingTimestamp
+import com.denser.june.presentation.utils.rememberJuneHaptics
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -37,6 +38,7 @@ fun AudioSpeedTimeRow(
             modifier = Modifier.weight(1f)
         )
 
+        val haptics = rememberJuneHaptics()
         val speedText = when (playerState.playbackSpeed) {
             1.5f -> "1.5x"
             2.0f -> "2.0x"
@@ -46,7 +48,12 @@ fun AudioSpeedTimeRow(
         CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
             ToggleButton(
                 checked = playerState.playbackSpeed > 1.0f,
-                onCheckedChange = { if (!isProcessing) playerState.onToggleSpeed() },
+                onCheckedChange = {
+                    if (!isProcessing) {
+                        haptics.segmentTick()
+                        playerState.onToggleSpeed()
+                    }
+                },
                 enabled = !isProcessing,
                 shapes = ToggleButtonDefaults.shapes(
                     shape = RoundedCornerShape(10.dp),

@@ -43,6 +43,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.denser.june.core.R
 import com.denser.june.core.media.exif.ExifUtils
+import com.denser.june.presentation.utils.rememberJuneHaptics
 import com.denser.june.core.media.storage.MediaStorageManager
 import com.denser.june.core.utils.toHoursMinutesSeconds
 import com.denser.june.presentation.utils.rememberManagedExoPlayer
@@ -71,6 +72,7 @@ fun JournalMediaItem(
     isProcessing: Boolean = false,
 ) {
     val context = LocalContext.current
+    val haptics = rememberJuneHaptics()
     val interactionSource = remember { MutableInteractionSource() }
 
     var showMenu by remember { mutableStateOf(false) }
@@ -134,10 +136,14 @@ fun JournalMediaItem(
                             onTap = { operations.onMediaClick?.invoke(path) },
                             onLongPress = { offset ->
                                 if (enableContextMenu) {
+                                    haptics.longPress()
                                     showMenu = true
                                     pressOffset = DpOffset(offset.x.toDp(), offset.y.toDp())
                                 } else {
-                                    operations.onMediaLongClick?.invoke(path)
+                                    operations.onMediaLongClick?.let { longClick ->
+                                        haptics.longPress()
+                                        longClick(path)
+                                    }
                                 }
                             },
                             onPress = { offset ->

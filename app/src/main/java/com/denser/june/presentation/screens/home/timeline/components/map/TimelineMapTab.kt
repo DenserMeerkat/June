@@ -1,6 +1,8 @@
 package com.denser.june.presentation.screens.home.timeline.components.map
 
+import android.annotation.SuppressLint
 import android.graphics.Bitmap
+import android.view.MotionEvent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -111,12 +113,27 @@ fun TimelineMapTab(
     val styleUrl by produceState(initialValue = "", mapStyleProvider, isDarkMap) {
         value = MapProviderUtils.getStyleUrl(mapStyleProvider, isDarkMap)
     }
+    @SuppressLint("ClickableViewAccessibility")
     val mapView = remember(isInternetAllowed) {
         if (isInternetAllowed) {
             val options = MapLibreMapOptions.createFromAttributes(context).apply {
                 textureMode(true)
             }
-            MapView(context, options).apply { isClickable = true; isFocusable = true }
+            MapView(context, options).apply {
+                isClickable = true
+                isFocusable = true
+                setOnTouchListener { v, event ->
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                            v.parent?.requestDisallowInterceptTouchEvent(true)
+                        }
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                            v.parent?.requestDisallowInterceptTouchEvent(false)
+                        }
+                    }
+                    false
+                }
+            }
         } else null
     }
 

@@ -13,10 +13,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
+import com.denser.june.presentation.utils.rememberJuneHaptics
 
 @Composable
 fun AlternatingWaveformScrubber(
@@ -46,7 +45,7 @@ fun AlternatingWaveformScrubber(
     val currentPlaybackFraction by rememberUpdatedState(playbackFraction)
     val currentIsPlaying by rememberUpdatedState(isPlaying)
 
-    val haptic = LocalHapticFeedback.current
+    val haptics = rememberJuneHaptics()
     var isScrubbing by remember { mutableStateOf(false) }
     var lastScrubHapticMs by remember { mutableLongStateOf(0L) }
     var dragStartMs by remember { mutableLongStateOf(0L) }
@@ -89,11 +88,11 @@ fun AlternatingWaveformScrubber(
                                     dragStartMs = currentStartMs
                                     dragAccumulator = 0f
                                     lastScrubHapticMs = currentStartMs
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    haptics.tick()
                                 },
                                 onDragEnd = {
                                     isScrubbing = false
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    haptics.tick()
                                     currentOnDragFinished()
                                 },
                                 onDragCancel = {
@@ -108,7 +107,7 @@ fun AlternatingWaveformScrubber(
                                         val maxStart = (currentTotalDurationMs - currentClipDurationMs).coerceAtLeast(0L)
                                         val newStart = (dragStartMs + dragAccumulator.toLong()).coerceIn(0L, maxStart)
                                         if (kotlin.math.abs(newStart - lastScrubHapticMs) >= 500L || newStart == 0L || newStart == maxStart) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            haptics.tick()
                                             lastScrubHapticMs = newStart
                                         }
                                         currentOnScrollStartMs(newStart)

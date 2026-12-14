@@ -24,6 +24,7 @@ import com.denser.june.core.media.storage.SongMediaStorage
 import com.denser.june.presentation.components.JuneDropdownMenu
 import com.denser.june.presentation.components.JuneDropdownMenuItem
 import com.denser.june.presentation.components.JuneSongPlayerCard
+import com.denser.june.presentation.utils.rememberJuneHaptics
 import com.denser.june.presentation.utils.rememberSongPlayerState
 
 @Composable
@@ -40,6 +41,7 @@ fun JournalSongItem(
     modifier: Modifier = Modifier.fillMaxWidth().aspectRatio(1.7f)
 ) {
     val context = LocalContext.current
+    val haptics = rememberJuneHaptics()
     val playerState = rememberSongPlayerState(
         previewUrl = details?.previewUrl,
         localPreviewPath = details?.localPreviewPath,
@@ -72,6 +74,7 @@ fun JournalSongItem(
                             onTap = { onOpenLibrary?.invoke() },
                             onLongPress = { offset ->
                                 if (isMenuEnabled) {
+                                    haptics.longPress()
                                     pressOffset = DpOffset(offset.x.toDp(), offset.y.toDp())
                                     showMenu = true
                                 }

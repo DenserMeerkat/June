@@ -4,11 +4,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -18,6 +15,8 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.denser.june.presentation.utils.rememberJuneHaptics
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -33,6 +32,21 @@ fun JuneSliderTile(
     thumbColor: Color? = null,
     enabled: Boolean = true
 ) {
+    val haptics = rememberJuneHaptics()
+    val span = (valueRange.endInclusive - valueRange.start).takeIf { it > 0f } ?: 1f
+    val buckets = if (steps > 0) steps + 1 else 20
+    val currentBucket = (((value - valueRange.start) / span) * buckets).roundToInt()
+    var lastBucket by remember(valueRange, steps) { mutableIntStateOf(currentBucket) }
+    LaunchedEffect(currentBucket) { lastBucket = currentBucket }
+    val handleValueChange: (Float) -> Unit = { newValue ->
+        val newBucket = (((newValue - valueRange.start) / span) * buckets).roundToInt()
+        if (newBucket != lastBucket) {
+            lastBucket = newBucket
+            if (steps > 0) haptics.segmentTick() else haptics.throttledTick(55L)
+        }
+        onValueChange(newValue)
+    }
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(if (trackBrush != null) 6.dp else 4.dp)
@@ -133,7 +147,7 @@ fun JuneSliderTile(
                 val activeThumbColor = thumbColor ?: MaterialTheme.colorScheme.primary
                 Slider(
                     value = value,
-                    onValueChange = onValueChange,
+                    onValueChange = handleValueChange,
                     valueRange = valueRange,
                     enabled = enabled,
                     modifier = Modifier.fillMaxWidth(),
@@ -155,7 +169,7 @@ fun JuneSliderTile(
         } else {
             Slider(
                 value = value,
-                onValueChange = onValueChange,
+                onValueChange = handleValueChange,
                 valueRange = valueRange,
                 steps = steps,
                 enabled = enabled

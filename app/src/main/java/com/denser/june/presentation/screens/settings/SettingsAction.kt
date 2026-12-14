@@ -81,4 +81,5 @@ sealed interface SettingsAction {
     data class OnAutoBackupIncludeSettingsToggle(val include: Boolean) : SettingsAction
     data object OnAutoBackupFolderCleared : SettingsAction
     data object OnTriggerAutoBackupNow : SettingsAction
+    data class OnHapticFeedbackToggle(val enabled: Boolean) : SettingsAction
 }

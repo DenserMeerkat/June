@@ -34,6 +34,7 @@ import com.denser.june.presentation.components.rememberMapDarkMode
 import com.denser.june.presentation.utils.MapProviderUtils
 import com.denser.june.presentation.utils.MapAccentColorizer
 import com.denser.june.presentation.utils.MapAccentColorizer.getMapLibreMap
+import com.denser.june.presentation.utils.rememberJuneHaptics
 import com.denser.june.core.domain.preferences.JournalPreferences
 import org.koin.compose.koinInject
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -62,6 +63,7 @@ fun JournalMapItem(
     var pressOffset by remember { mutableStateOf(DpOffset.Zero) }
     val interactionSource = remember { MutableInteractionSource() }
     val context = LocalContext.current
+    val haptics = rememberJuneHaptics()
     val journalPreferences = koinInject<JournalPreferences>()
     val savedMapTheme by journalPreferences.mapTheme()
         .collectAsStateWithLifecycle(initialValue = MapTheme.APP)
@@ -197,6 +199,7 @@ fun JournalMapItem(
                             onTap = { onMapClick?.invoke() },
                             onLongPress = { offset ->
                                 if (isMenuEnabled) {
+                                    haptics.longPress()
                                     showMenu = true
                                     pressOffset = DpOffset(offset.x.toDp(), offset.y.toDp())
                                 }

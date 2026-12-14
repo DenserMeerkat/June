@@ -48,6 +48,7 @@ class JournalPreferencesImpl(
         val AUDIO_COMPRESSION_QUALITY = intPreferencesKey("audio_compression_quality")
         val MAP_THEME_ACCENT_ENABLED = booleanPreferencesKey("map_theme_accent_enabled")
         val BIN_RETENTION = stringPreferencesKey("bin_retention")
+        val HAPTIC_FEEDBACK_ENABLED = booleanPreferencesKey("haptic_feedback_enabled")
         const val DEFAULT_REMINDER_TIME = "21:14"
     }
 
@@ -322,6 +323,15 @@ class JournalPreferencesImpl(
     override suspend fun setBinRetention(retention: BinRetention) {
         dataStore.edit { preferences ->
             preferences[BIN_RETENTION] = retention.name
+        }
+    }
+
+    override fun isHapticFeedbackEnabled(): Flow<Boolean> = dataStore.data
+        .map { preferences -> preferences[HAPTIC_FEEDBACK_ENABLED] ?: true }
+
+    override suspend fun setHapticFeedbackEnabled(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[HAPTIC_FEEDBACK_ENABLED] = enabled
         }
     }
 }

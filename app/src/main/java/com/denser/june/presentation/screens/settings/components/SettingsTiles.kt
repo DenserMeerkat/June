@@ -67,6 +67,14 @@ object SettingsTileRegistry {
                 content = { IncludeTimeTile() }
             ),
             SettingTile(
+                key = "HAPTIC_FEEDBACK",
+                title = stringResource(R.string.haptic_feedback),
+                subtitle = { _, _ -> null },
+                category = "General",
+                keywords = listOf("haptic", "feedback", "vibration", "touch", "tactile"),
+                content = { HapticFeedbackTile() }
+            ),
+            SettingTile(
                 key = "TIME_FORMAT",
                 title = stringResource(R.string.time_format),
                 subtitle = { context, state ->

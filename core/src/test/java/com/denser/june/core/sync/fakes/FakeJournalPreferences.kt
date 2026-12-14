@@ -33,6 +33,7 @@ class FakeJournalPreferences(
     private val _audioQuality = MutableStateFlow(128)
     private val _mapAccent = MutableStateFlow(true)
     private val _binRetention = MutableStateFlow(initialBinRetention)
+    private val _hapticFeedbackEnabled = MutableStateFlow(true)
 
     override fun isAutoTimeEnabled(): Flow<Boolean> = _autoTime
     override suspend fun setAutoTimeEnabled(enabled: Boolean) { _autoTime.value = enabled }
@@ -84,4 +85,6 @@ class FakeJournalPreferences(
     override suspend fun setMapThemeAccentEnabled(enabled: Boolean) { _mapAccent.value = enabled }
     override fun binRetention(): Flow<BinRetention> = _binRetention
     override suspend fun setBinRetention(retention: BinRetention) { _binRetention.value = retention }
+    override fun isHapticFeedbackEnabled(): Flow<Boolean> = _hapticFeedbackEnabled
+    override suspend fun setHapticFeedbackEnabled(enabled: Boolean) { _hapticFeedbackEnabled.value = enabled }
 }

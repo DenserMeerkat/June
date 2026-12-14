@@ -16,8 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -27,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.denser.june.core.R
 import com.denser.june.presentation.components.JuneBackButton
 import com.denser.june.presentation.components.JuneSecureTextField
+import com.denser.june.presentation.utils.rememberJuneHaptics
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -47,7 +46,7 @@ fun PasswordLockContent(
     var isPasswordVisible by remember { mutableStateOf(false) }
 
     val shakeOffset = rememberShakeOffset()
-    val haptic = LocalHapticFeedback.current
+    val haptics = rememberJuneHaptics()
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
     val interactionSource = remember { MutableInteractionSource() }
@@ -69,7 +68,7 @@ fun PasswordLockContent(
 
     LaunchedEffect(isError) {
         if (isError) {
-            haptic.performHapticFeedback(HapticFeedbackType.Reject)
+            haptics.reject()
             shakeOffset.animateLockShake()
             passwordState.clearText()
             onErrorDismissed()

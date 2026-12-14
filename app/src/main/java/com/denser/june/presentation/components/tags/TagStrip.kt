@@ -16,10 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -50,17 +48,10 @@ fun TagStrip(
 ) {
     if (tags.isEmpty()) return
 
-    val haptics = LocalHapticFeedback.current
     val groupedTags = remember(tags) {
         TAG_STRIP_CATEGORY_ORDER.mapNotNull { category ->
             val items = tags.filter { it.category == category }
             if (items.isNotEmpty()) category to items else null
-        }
-    }
-    val longClickHandler: (() -> Unit)? = onLongClick?.let { callback ->
-        {
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            callback()
         }
     }
 
@@ -68,13 +59,13 @@ fun TagStrip(
         modifier = modifier
             .fillMaxWidth()
             .then(
-                if (longClickHandler != null) {
+                if (onLongClick != null) {
                     Modifier.combinedClickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         enabled = enabled,
                         onClick = {},
-                        onLongClick = longClickHandler
+                        onLongClick = onLongClick
                     )
                 } else {
                     Modifier
@@ -101,7 +92,7 @@ fun TagStrip(
                     tags = categoryGroup,
                     enabled = enabled,
                     resetKey = resetKey,
-                    onLongClick = longClickHandler,
+                    onLongClick = onLongClick,
                     avatarBorderColor = avatarBorderColor,
                     chipContainerColor = chipContainerColor
                 )

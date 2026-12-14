@@ -394,44 +394,61 @@ fun AddSongScreen(
                         .fillMaxSize()
                         .padding(paddingValues)
                 ) {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        item(key = "overlay_top_spacer") {
-                            val animatedSpacerHeight by animateDpAsState(
-                                targetValue = if (showLinkInput) overlayHeightDp else 0.dp,
-                                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                                label = "overlaySpacer"
-                            )
-                            if (animatedSpacerHeight > 0.dp) {
-                                Spacer(modifier = Modifier.height(animatedSpacerHeight))
-                            }
-                        }
+                    val isLibraryEmpty = state.librarySongs.isEmpty() && state.unimportedJournalSongs.isEmpty()
+                    val animatedSpacerHeight by animateDpAsState(
+                        targetValue = if (showLinkInput) overlayHeightDp else 0.dp,
+                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                        label = "overlaySpacer"
+                    )
 
-                        if (!isInternetAllowed) {
-                            item {
+                    if (isLibraryEmpty) {
+                        Column(
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            if (animatedSpacerHeight > 0.dp) {
+                                Spacer(modifier = Modifier.height(animatedSpacerHeight + 8.dp))
+                            }
+                            if (!isInternetAllowed) {
                                 InternetRestrictedBanner(
                                     description = stringResource(R.string.internet_maybe_required),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(bottom = 4.dp)
+                                        .padding(horizontal = 16.dp, vertical = 8.dp)
                                 )
                             }
+                            JunePlaceholderPage(
+                                icon = R.drawable.music_note_24px,
+                                title = stringResource(R.string.empty_library),
+                                subtitle = stringResource(R.string.empty_library_desc),
+                                fillMaxSize = false,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                            )
                         }
-
-                        if (state.librarySongs.isEmpty() && state.unimportedJournalSongs.isEmpty()) {
-                            item {
-                                JunePlaceholderPage(
-                                    icon = R.drawable.music_note_24px,
-                                    title = stringResource(R.string.empty_library),
-                                    subtitle = stringResource(R.string.empty_library_desc),
-                                    fillMaxSize = false,
-                                    modifier = Modifier.padding(vertical = 24.dp)
-                                )
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            item(key = "overlay_top_spacer") {
+                                if (animatedSpacerHeight > 0.dp) {
+                                    Spacer(modifier = Modifier.height(animatedSpacerHeight))
+                                }
                             }
-                        } else {
+
+                            if (!isInternetAllowed) {
+                                item {
+                                    InternetRestrictedBanner(
+                                        description = stringResource(R.string.internet_maybe_required),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(bottom = 4.dp)
+                                    )
+                                }
+                            }
+
                             if (state.librarySongs.isNotEmpty()) {
                                 items(
                                     items = state.librarySongs,
@@ -491,10 +508,10 @@ fun AddSongScreen(
                                     )
                                 }
                             }
-                        }
 
-                        item {
-                            Spacer(modifier = Modifier.height(80.dp))
+                            item {
+                                Spacer(modifier = Modifier.height(80.dp))
+                            }
                         }
                     }
 

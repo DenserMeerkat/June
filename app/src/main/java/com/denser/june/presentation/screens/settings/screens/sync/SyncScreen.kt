@@ -35,6 +35,7 @@ import com.denser.june.presentation.screens.settings.screens.sync.components.Syn
 import com.denser.june.presentation.screens.settings.screens.sync.sections.*
 import com.denser.june.presentation.theme.LocalInternetAllowed
 import com.denser.june.presentation.utils.UiUtils
+import com.denser.june.presentation.utils.rememberJuneHaptics
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -49,6 +50,7 @@ fun SyncScreen() {
     val state by syncVM.state.collectAsStateWithLifecycle()
     val navigator = koinInject<AppNavigator>()
     val context = LocalContext.current
+    val haptics = rememberJuneHaptics()
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val lazyListState = rememberLazyListState()
     val isInternetAllowed = LocalInternetAllowed.current
@@ -149,7 +151,10 @@ fun SyncScreen() {
                                 trailingContent = {
                                     Switch(
                                         checked = state.isEnabled,
-                                        onCheckedChange = { syncVM.toggleSync(it) },
+                                        onCheckedChange = {
+                                            haptics.toggle(it)
+                                            syncVM.toggleSync(it)
+                                        },
                                         enabled = isInternetAllowed
                                     )
                                 },

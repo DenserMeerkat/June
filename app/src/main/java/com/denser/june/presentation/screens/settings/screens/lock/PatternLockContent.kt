@@ -19,10 +19,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -30,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.denser.june.core.R
+import com.denser.june.presentation.utils.rememberJuneHaptics
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.sqrt
@@ -56,7 +55,7 @@ fun PatternLockContent(
     var isLocalError by remember { mutableStateOf(false) }
 
     val shakeOffset = rememberShakeOffset()
-    val haptic = LocalHapticFeedback.current
+    val haptics = rememberJuneHaptics()
     val view = LocalView.current
 
     val showingError = isError || isLocalError
@@ -80,7 +79,7 @@ fun PatternLockContent(
 
     LaunchedEffect(isError) {
         if (isError) {
-            haptic.performHapticFeedback(HapticFeedbackType.Reject)
+            haptics.reject()
             shakeOffset.animateLockShake()
             delay(ERROR_DISPLAY_DURATION)
             selectedDots = emptyList()
@@ -92,7 +91,7 @@ fun PatternLockContent(
 
     LaunchedEffect(isLocalError) {
         if (isLocalError) {
-            haptic.performHapticFeedback(HapticFeedbackType.Reject)
+            haptics.reject()
             shakeOffset.animateLockShake()
             delay(ERROR_DISPLAY_DURATION)
             selectedDots = emptyList()
@@ -182,7 +181,7 @@ fun PatternLockContent(
                             selectedDots = updatedList
                             onPatternChange?.invoke(updatedList)
                             view.playSoundEffect(SoundEffectConstants.CLICK)
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptics.tick()
                         },
                         onTouchMove = { offset ->
                             currentTouchPos = offset

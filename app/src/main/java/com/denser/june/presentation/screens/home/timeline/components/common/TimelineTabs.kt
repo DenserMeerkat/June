@@ -19,6 +19,7 @@ import com.denser.june.presentation.screens.home.timeline.components.journal.Tim
 import com.denser.june.presentation.screens.home.timeline.components.map.TimelineMapTab
 import com.denser.june.presentation.screens.home.timeline.components.media.TimelineMediaTab
 import com.denser.june.presentation.screens.home.timeline.components.music.TimelineMusicTab
+import com.denser.june.presentation.utils.rememberJuneHaptics
 import java.time.LocalDate
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -36,6 +37,7 @@ fun TimelineTabs(
     onToggleBookmark: ((String) -> Unit)? = null,
     onLongClickJournal: ((Journal) -> Unit)? = null
 ) {
+    val haptics = rememberJuneHaptics()
     val interactionSources = remember { List(TimelineTab.entries.size) { MutableInteractionSource() } }
 
     CompositionLocalProvider(
@@ -64,7 +66,10 @@ fun TimelineTabs(
 
                             ToggleButton(
                                 checked = isSelected,
-                                onCheckedChange = { onTabSelected(tab) },
+                                onCheckedChange = {
+                                    if (!isSelected) haptics.segmentTick()
+                                    onTabSelected(tab)
+                                },
                                 shapes = shape,
                                 modifier = Modifier
                                     .weight(if (isSelected) 1.25f else 1f)

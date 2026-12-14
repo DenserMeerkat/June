@@ -96,7 +96,7 @@
     <string name="no_audio_this_month">Sin notas de audio este mes.</string>
     <string name="no_music_this_month">No se registró música este mes.</string>
     <string name="empty_library">Tu biblioteca está vacía</string>
-    <string name="empty_library_desc">Agrega canciones pegando un enlace o seleccionando un archivo de audio desde tu dispositivo mediante los botones de arriba.</string>
+    <string name="empty_library_desc">Pega un enlace o elige un archivo de audio arriba.</string>
     <string name="scope_affects_library">Los cambios afectarán a la biblioteca y a los futuros diarios</string>
     <string name="scope_affects_journal_only">Los cambios solo afectarán al diario actual</string>
     <string name="not_synced">No sincronizado</string>
@@ -666,4 +666,5 @@
         <item quantity="one">%1$d entrada con más de %2$d días se eliminará permanentemente.</item>
         <item quantity="other">%1$d entradas con más de %2$d días se eliminarán permanentemente.</item>
     </plurals>
+    <string name="haptic_feedback">Respuesta háptica</string>
 </resources>

@@ -9,12 +9,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.denser.june.presentation.utils.rememberJuneHaptics
 import java.time.DayOfWeek
 import java.time.YearMonth
 
@@ -31,7 +31,7 @@ fun InfiniteMonthStrip(
     monthContent: @Composable (YearMonth, Boolean) -> Unit
 ) {
     val density = LocalDensity.current
-    val haptic = LocalHapticFeedback.current
+    val haptics = rememberJuneHaptics()
 
     val startYear = remember(currentMonth) { currentMonth.year - 50 }
     val endYear = remember(currentMonth) { currentMonth.year + 50 }
@@ -39,7 +39,6 @@ fun InfiniteMonthStrip(
 
     var isProgrammaticScroll by remember { mutableStateOf(false) }
     var lastHapticIndex by remember { mutableIntStateOf(-1) }
-    var lastHapticTime by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(currentMonth) {
         val yearDiff = currentMonth.year - startYear
@@ -58,12 +57,8 @@ fun InfiniteMonthStrip(
             .collect { (firstIndex, isScrolling) ->
                 if (isScrolling && !isProgrammaticScroll) {
                     if (firstIndex != lastHapticIndex) {
-                        val now = System.currentTimeMillis()
-                        if (now - lastHapticTime >= 35L) {
-                            haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            lastHapticTime = now
-                            lastHapticIndex = firstIndex
-                        }
+                        haptics.throttledSegmentTick(35L)
+                        lastHapticIndex = firstIndex
                     }
                 }
             }

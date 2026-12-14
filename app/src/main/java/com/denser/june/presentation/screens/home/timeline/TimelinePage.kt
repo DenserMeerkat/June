@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.*
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.painterResource
@@ -194,7 +193,7 @@ fun TimelinePage(
         pageCount = { Int.MAX_VALUE }
     )
 
-    val haptic = LocalHapticFeedback.current
+    val haptics = rememberJuneHaptics()
     var isProgrammaticScroll by remember { mutableStateOf(false) }
 
     LaunchedEffect(pagerState) {
@@ -202,7 +201,7 @@ fun TimelinePage(
             if (!isProgrammaticScroll) {
                 val newMonth = viewModel.getMonthForPage(page)
                 if (newMonth != currentMonth) {
-                    haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                    haptics.gestureThreshold()
                     viewModel.onMonthChange(newMonth)
                 }
             }
@@ -444,7 +443,7 @@ private fun TimelineYearOverlay(
         enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.97f, animationSpec = tween(220)),
         exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.97f, animationSpec = tween(150))
     ) {
-        val haptic = LocalHapticFeedback.current
+        val haptics = rememberJuneHaptics()
         val currentDisplayedYear by rememberUpdatedState(displayedYear)
         val currentIsActive by rememberUpdatedState(visible)
         val yearPagerState = rememberPagerState(
@@ -458,7 +457,7 @@ private fun TimelineYearOverlay(
                 if (currentIsActive && !isProgrammaticYearScroll) {
                     val newYear = getYearForPage(page)
                     if (newYear != currentDisplayedYear) {
-                        haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                        haptics.gestureThreshold()
                         onYearChange(newYear)
                     }
                 }

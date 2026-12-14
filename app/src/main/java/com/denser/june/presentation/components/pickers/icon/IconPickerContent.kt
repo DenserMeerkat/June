@@ -12,8 +12,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -299,15 +297,11 @@ private fun IconTile(
         }
     }
     var showRemoveMenu by remember { mutableStateOf(false) }
-    val haptic = if (onRemoveFromRecents != null) LocalHapticFeedback.current else null
 
     val clickModifier = if (onRemoveFromRecents != null) {
         Modifier.combinedClickable(
             onClick = { onClick(icon.id) },
-            onLongClick = {
-                haptic?.performHapticFeedback(HapticFeedbackType.LongPress)
-                showRemoveMenu = true
-            }
+            onLongClick = { showRemoveMenu = true }
         )
     } else {
         Modifier.clickable { onClick(icon.id) }

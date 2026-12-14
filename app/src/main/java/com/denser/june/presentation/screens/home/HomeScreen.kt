@@ -26,6 +26,8 @@ import com.denser.june.presentation.screens.home.journals.JournalsVM
 import com.denser.june.presentation.screens.home.tags.TagsPage
 import com.denser.june.presentation.screens.home.tags.TagsVM
 import com.denser.june.presentation.screens.home.timeline.TimelinePage
+import com.denser.june.presentation.utils.PagerSwipeHapticEffect
+import com.denser.june.presentation.utils.rememberJuneHaptics
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -57,6 +59,8 @@ fun HomeScreen() {
 
     val pagerState = rememberPagerState(pageCount = { HomeTab.entries.size })
     val scope = rememberCoroutineScope()
+    val haptics = rememberJuneHaptics()
+    PagerSwipeHapticEffect(pagerState) { haptics.segmentTick() }
 
     val selectedTagCategory by tagsVM.selectedCategory.collectAsStateWithLifecycle()
     val isHomeActive = LocalActivePrimaryHomeRoute.current == Route.Home
@@ -170,7 +174,6 @@ fun HomeScreen() {
             }
         ) { _ ->
             HorizontalPager(
-                userScrollEnabled = false,
                 state = pagerState,
                 modifier = Modifier.fillMaxSize()
             ) { page ->

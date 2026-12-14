@@ -16,8 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -41,24 +39,17 @@ fun EmojiTile(
 ) {
     var expanded by remember { mutableStateOf(false) }
     var showRemoveMenu by remember { mutableStateOf(false) }
-    val haptic = if (hasVariants || onRemoveFromRecents != null) LocalHapticFeedback.current else null
     val indicatorColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
 
     val clickModifier = if (onRemoveFromRecents != null) {
         Modifier.combinedClickable(
             onClick = { onClick(emoji) },
-            onLongClick = {
-                haptic?.performHapticFeedback(HapticFeedbackType.LongPress)
-                showRemoveMenu = true
-            },
+            onLongClick = { showRemoveMenu = true },
         )
     } else if (hasVariants) {
         Modifier.combinedClickable(
             onClick = { onClick(emoji) },
-            onLongClick = {
-                haptic?.performHapticFeedback(HapticFeedbackType.LongPress)
-                expanded = true
-            },
+            onLongClick = { expanded = true },
         )
     } else {
         Modifier.clickable(onClick = { onClick(emoji) })

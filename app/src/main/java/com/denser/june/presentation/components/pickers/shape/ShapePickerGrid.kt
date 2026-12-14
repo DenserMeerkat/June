@@ -16,14 +16,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
 import com.denser.june.core.domain.model.enums.TagShape
 import com.denser.june.presentation.components.plus.PlusDivider
 import com.denser.june.presentation.utils.TagUiUtils.toComposeShape
+import com.denser.june.presentation.utils.rememberJuneHaptics
 
 private const val SHAPE_GRID_COLUMNS = 5
 private val SHAPE_GRID_GAP = 3.dp
@@ -141,7 +140,7 @@ private fun ShapeGridButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val haptic = LocalHapticFeedback.current
+    val haptics = rememberJuneHaptics()
     val pressed by interactionSource.collectIsPressedAsState()
 
     val rotationState = animateFloatAsState(
@@ -174,7 +173,7 @@ private fun ShapeGridButton(
     FilledIconToggleButton(
         checked = checked,
         onCheckedChange = {
-            if (!checked) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            if (!checked) haptics.tick()
             onClick()
         },
         shapes = IconButtonDefaults.toggleableShapes(
