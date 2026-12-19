@@ -17,6 +17,7 @@ import com.denser.june.core.domain.model.SongFetchEvent
 import com.denser.june.core.domain.model.SongFetchProgress
 import com.denser.june.core.media.storage.AudioStorageManager
 import com.denser.june.core.media.storage.MediaStorageManager
+import com.denser.june.core.utils.ExistingTopicTagSession
 import com.denser.june.core.utils.getTodayAtMidnight
 import com.denser.hyphen.model.TriggerConfig
 import com.denser.hyphen.state.HyphenTextState
@@ -60,6 +61,9 @@ class EditorVM(
 
     private var existingJournal: Journal? = null
     private val sessionCreatedAudioPaths = mutableSetOf<String>()
+    private val existingTopicTagSession = ExistingTopicTagSession()
+    private var knownTopicTags = emptyList<String>()
+    private var shouldMatchExistingTopics = journalId == null && (editorRoute?.initialContent?.isNotBlank() == true)
 
     private var searchTagsJob: Job? = null
 
@@ -94,6 +98,15 @@ class EditorVM(
     )
 
     init {
+        viewModelScope.launch {
+            journalRepo.getUniqueTags().collect { tags ->
+                knownTopicTags = tags
+                if (shouldMatchExistingTopics) {
+                    syncExistingTopicTags(currentTopicText())
+                }
+            }
+        }
+
         viewModelScope.launch {
             journalPrefs.startOfWeek().collect { startDay ->
                 _state.update { it.copy(startOfWeek = startDay) }
@@ -183,10 +196,15 @@ class EditorVM(
         when (action) {
             is EditorAction.ChangeTitle -> updateState { it.copy(title = action.title) }
             is EditorAction.ChangeContent -> {
+                val previousContent = _state.value.content
                 if (!_state.value.isMarkdownEnabled) {
                     hyphenState.setMarkdown(action.content)
                 }
                 updateState { it.copy(content = action.content) }
+                if (action.content != previousContent) {
+                    shouldMatchExistingTopics = true
+                    syncExistingTopicTags(currentTopicText(action.content))
+                }
             }
             is EditorAction.SnapContentBaseline -> {
                 _state.update { it.copy(content = action.content) }
@@ -232,6 +250,16 @@ class EditorVM(
             is EditorAction.Refresh -> updateState { it }
 
             is EditorAction.UpdateTags -> updateState { it.copy(tags = action.tags) }
+            is EditorAction.SaveTags -> {
+                val mergedTags = existingTopicTagSession.mergeDialogChanges(
+                    openingTags = action.openingTags,
+                    editedTags = action.editedTags,
+                    latestTags = _state.value.tags,
+                    body = currentTopicText(),
+                    existingTags = knownTopicTags + action.openingTags
+                )
+                updateState { it.copy(tags = mergedTags) }
+            }
             is EditorAction.SetJournalFont -> {
                 updateState { it.copy(font = action.fontName, fontVariation = action.variation) }
             }
@@ -459,6 +487,17 @@ class EditorVM(
                 _saveTrigger.tryEmit(newState)
             }
             newState.copy(isDirty = dirty)
+        }
+    }
+
+    private fun currentTopicText(rawContent: String = _state.value.content): String =
+        if (_state.value.isMarkdownEnabled) hyphenState.text else rawContent
+
+    private fun syncExistingTopicTags(body: String) {
+        val currentTags = _state.value.tags
+        val mergedTags = existingTopicTagSession.updateBody(body, knownTopicTags, currentTags)
+        if (mergedTags != currentTags) {
+            updateState { it.copy(tags = mergedTags) }
         }
     }
 

@@ -23,6 +23,7 @@ sealed interface EditorAction {
     data object Refresh : EditorAction
 
     data class UpdateTags(val tags: List<String>) : EditorAction
+    data class SaveTags(val openingTags: List<String>, val editedTags: List<String>) : EditorAction
     data class SearchTags(val query: String) : EditorAction
 
     data class SetJournalFont(

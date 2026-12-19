@@ -43,12 +43,13 @@ import com.denser.june.presentation.utils.UiUtils
 fun JournalTagsDialog(
     tags: List<String>,
     suggestions: List<String>,
-    onSaveTags: (List<String>) -> Unit,
+    onSaveTags: (openingTags: List<String>, editedTags: List<String>) -> Unit,
     onSearchTags: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var localTags by remember { mutableStateOf(tags) }
-    val hasChanges = localTags != tags
+    val openingTags = remember { tags.toList() }
+    var localTags by remember { mutableStateOf(openingTags) }
+    val hasChanges = localTags != openingTags
 
     var tagInput by remember { mutableStateOf("") }
     var showInfoDialog by remember { mutableStateOf(false) }
@@ -80,7 +81,7 @@ fun JournalTagsDialog(
         JuneActionSheet(
             onDismiss = { showExitDialog = false },
             onConfirm = {
-                onSaveTags(localTags)
+                onSaveTags(openingTags, localTags)
                 onDismiss()
             },
             title = stringResource(R.string.save_changes_title),
@@ -128,7 +129,7 @@ fun JournalTagsDialog(
             floatingActionButton = {
                 JuneFloatingActionBar {
                     JuneFloatingAction(
-                        onClick = { if (hasChanges) localTags = tags },
+                        onClick = { if (hasChanges) localTags = openingTags },
                         label = stringResource(R.string.action_reset),
                         icon = { Icon(painterResource(R.drawable.replay_24px), null) },
                         enabled = hasChanges,
@@ -138,7 +139,7 @@ fun JournalTagsDialog(
                     JuneFloatingAction(
                         onClick = {
                             if (hasChanges) {
-                                onSaveTags(localTags)
+                                onSaveTags(openingTags, localTags)
                             }
                             onDismiss()
                         },

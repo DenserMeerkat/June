@@ -304,7 +304,9 @@ fun EditorModals(
         JournalTagsDialog(
             tags = editorState.tags,
             suggestions = editorState.tagSuggestions,
-            onSaveTags = { newTags -> onAction(EditorAction.UpdateTags(newTags)) },
+            onSaveTags = { openingTags, editedTags ->
+                onAction(EditorAction.SaveTags(openingTags, editedTags))
+            },
             onSearchTags = { onAction(EditorAction.SearchTags(it)) },
             onDismiss = { dialogState.showTagsDialog = false }
         )
