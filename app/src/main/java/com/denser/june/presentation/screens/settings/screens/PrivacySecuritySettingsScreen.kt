@@ -19,11 +19,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.denser.june.core.R
-import com.denser.june.presentation.components.JuneAppBarType
-import com.denser.june.presentation.components.JuneBackButton
-import com.denser.june.presentation.components.JuneConnectedItemShape
-import com.denser.june.presentation.components.JuneTopAppBar
+import com.denser.june.presentation.components.*
 import com.denser.june.presentation.navigation.AppNavigator
+import com.denser.june.presentation.navigation.LocalIsDockedSecondaryPane
 import com.denser.june.presentation.screens.settings.components.SettingSection
 import com.denser.june.presentation.screens.settings.components.SettingsTileRegistry
 import com.denser.june.presentation.screens.settings.components.sheets.PermissionsInfoSheet
@@ -49,7 +47,9 @@ fun PrivacySecuritySettingsScreen() {
         SettingsTileRegistry.getTile("MICROPHONE_PERMISSION")
     )
 
-    Scaffold(
+    val isDockedSecondaryPane = LocalIsDockedSecondaryPane.current
+
+    JuneScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             JuneTopAppBar(
@@ -57,16 +57,16 @@ fun PrivacySecuritySettingsScreen() {
                 scrollBehavior = scrollBehavior,
                 title = { Text(text = stringResource(R.string.privacy_and_security)) },
                 navigationIcon = {
-                    JuneBackButton(onClick = { navigator.navigateBack() })
+                    if (!isDockedSecondaryPane) {
+                        JuneBackButton(onClick = { navigator.navigateBack() })
+                    }
                 }
             )
         }
     ) { innerPadding ->
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = innerPadding.calculateTopPadding()),
-            contentPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding())
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = innerPadding
         ) {
             item {
                 SettingSection {
@@ -134,7 +134,7 @@ fun PrivacySecuritySettingsScreen() {
                             Box(
                                 modifier = Modifier
                                     .clickable { showPermissionsInfoSheet = true }
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                    .padding(horizontal = 24.dp, vertical = 14.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(

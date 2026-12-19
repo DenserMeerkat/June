@@ -9,9 +9,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -20,6 +18,7 @@ import com.denser.june.core.domain.model.enums.TagCategory
 import com.denser.june.core.utils.TagUtils
 import com.denser.june.presentation.components.JuneFloatingAction
 import com.denser.june.presentation.components.JuneFloatingActionBar
+import com.denser.june.presentation.components.overlay.JuneBottomSheet
 import com.denser.june.presentation.utils.TagUiUtils
 
 @Composable
@@ -63,10 +62,9 @@ fun FilterFab(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FilterBottomSheet(
-    sheetState: SheetState,
     availableFilters: List<String>,
     selectedFilters: Set<String>,
     onToggle: (String) -> Unit,
@@ -80,9 +78,8 @@ fun FilterBottomSheet(
             .toSortedMap(compareBy { it.ordinal })
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
+    JuneBottomSheet(
+        onDismiss = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         dragHandle = null
     ) {

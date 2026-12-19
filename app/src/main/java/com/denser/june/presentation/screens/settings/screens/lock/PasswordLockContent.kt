@@ -1,17 +1,14 @@
 package com.denser.june.presentation.screens.settings.screens.lock
-import com.denser.june.presentation.components.JuneBackButton
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
+import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.*
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -28,6 +25,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.denser.june.core.R
+import com.denser.june.presentation.components.JuneBackButton
 import com.denser.june.presentation.components.JuneSecureTextField
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -134,6 +132,7 @@ fun PasswordLockContent(
             Column(
                 modifier = Modifier
                     .offset(x = shakeOffset.value.dp)
+                    .widthIn(max = 420.dp)
                     .fillMaxWidth()
                     .padding(horizontal = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally

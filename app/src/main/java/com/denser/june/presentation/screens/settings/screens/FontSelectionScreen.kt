@@ -1,29 +1,26 @@
 package com.denser.june.presentation.screens.settings.screens
-import com.denser.june.presentation.components.JuneBackButton
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.zIndex
+import androidx.compose.ui.*
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.denser.june.core.R
-import com.denser.june.presentation.theme.FontPresets
 import com.denser.june.core.domain.model.enums.FontType
 import com.denser.june.core.domain.model.enums.Fonts
 import com.denser.june.presentation.components.*
-import com.denser.june.presentation.navigation.AppNavigator
-import com.denser.june.presentation.screens.settings.SettingsAction
-import com.denser.june.presentation.screens.settings.SettingsVM
 import com.denser.june.presentation.components.font.FontPanel
 import com.denser.june.presentation.components.font.TypographyPreview
-import com.denser.june.presentation.utils.UiUtils
+import com.denser.june.presentation.navigation.AppNavigator
 import com.denser.june.presentation.plus.LocalIsPlus
 import com.denser.june.presentation.plus.LocalPlusSheetController
+import com.denser.june.presentation.screens.settings.SettingsAction
+import com.denser.june.presentation.screens.settings.SettingsVM
+import com.denser.june.presentation.theme.FontPresets
+import com.denser.june.presentation.utils.UiUtils
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -76,7 +73,7 @@ fun FontSelectionScreen(
         }
     }
 
-    Scaffold(
+    JuneScaffold(
         topBar = {
             JuneTopAppBar(
                 type = JuneAppBarType.Small,
@@ -119,13 +116,11 @@ fun FontSelectionScreen(
             )
         }
     ) { padding ->
-        val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val navBottomPadding = padding.calculateBottomPadding()
         val sheetHeight = 380.dp + 16.dp + navBottomPadding
 
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = padding.calculateTopPadding())
+            modifier = Modifier.fillMaxSize()
         ) {
             TypographyPreview(
                 fontName = draftFontName,

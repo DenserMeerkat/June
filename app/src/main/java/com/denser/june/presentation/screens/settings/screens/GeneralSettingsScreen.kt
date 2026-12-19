@@ -11,9 +11,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.denser.june.presentation.navigation.AppNavigator
-import com.denser.june.presentation.components.JuneAppBarType
-import com.denser.june.presentation.components.JuneTopAppBar
-import com.denser.june.presentation.components.JuneActionSheet
+import com.denser.june.presentation.navigation.LocalIsDockedSecondaryPane
+import com.denser.june.presentation.components.*
 import com.denser.june.presentation.screens.settings.SettingsVM
 import com.denser.june.presentation.screens.settings.SettingsAction
 import com.denser.june.presentation.screens.settings.components.SettingSection
@@ -31,7 +30,9 @@ fun GeneralSettingsScreen() {
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     var showDeleteDialog by remember { mutableStateOf(false) }
 
-    Scaffold(
+    val isDockedSecondaryPane = LocalIsDockedSecondaryPane.current
+
+    JuneScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             JuneTopAppBar(
@@ -39,7 +40,9 @@ fun GeneralSettingsScreen() {
                 scrollBehavior = scrollBehavior,
                 title = { Text(text = stringResource(R.string.general)) },
                 navigationIcon = {
-                    JuneBackButton(onClick = { navigator.navigateBack() })
+                    if (!isDockedSecondaryPane) {
+                        JuneBackButton(onClick = { navigator.navigateBack() })
+                    }
                 }
             )
         }
@@ -54,10 +57,8 @@ fun GeneralSettingsScreen() {
             val generalTiles = SettingsTileRegistry.getTilesForCategory("General").associateBy { it.key }
 
             LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = innerPadding.calculateTopPadding()),
-                contentPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding())
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = innerPadding
             ) {
                 val timeGroup = listOfNotNull(
                     generalTiles["START_OF_WEEK"],

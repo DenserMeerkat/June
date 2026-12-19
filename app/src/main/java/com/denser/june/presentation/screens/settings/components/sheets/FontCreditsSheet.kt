@@ -16,8 +16,8 @@ import com.denser.june.core.R
 import com.denser.june.core.domain.model.enums.Fonts
 import com.denser.june.presentation.components.JuneConnectedItem
 import com.denser.june.presentation.components.JuneConnectedList
+import com.denser.june.presentation.components.overlay.JuneBottomSheet
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FontCreditsBottomSheet(
     setShowSheet: (Boolean) -> Unit,
@@ -25,8 +25,8 @@ fun FontCreditsBottomSheet(
 ) {
     val uriHandler = LocalUriHandler.current
 
-    ModalBottomSheet(
-        onDismissRequest = { setShowSheet(false) },
+    JuneBottomSheet(
+        onDismiss = { setShowSheet(false) },
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         modifier = modifier
     ) {

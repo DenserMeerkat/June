@@ -2,10 +2,8 @@ package com.denser.june.presentation.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.colorResource
@@ -68,6 +66,13 @@ fun JuneTheme(
             variation = appTheme.appFontVariation,
             scale = fontScale
         ),
-        content = content
-    )
+    ) {
+        MaterialExpressiveTheme(
+            colorScheme = MaterialTheme.colorScheme,
+            shapes = MaterialTheme.shapes,
+            typography = MaterialTheme.typography,
+            motionScheme = MotionScheme.expressive(),
+            content = content
+        )
+    }
 }

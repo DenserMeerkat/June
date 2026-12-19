@@ -20,11 +20,10 @@ import androidx.compose.ui.unit.dp
 import com.denser.june.BuildConfig
 import com.denser.june.core.R
 import com.denser.june.presentation.components.AnnouncementCard
+import com.denser.june.presentation.components.overlay.JuneBottomSheet
 import com.denser.june.presentation.navigation.AppNavigator
 import com.denser.june.presentation.plus.LocalPlusSheetController
-import com.denser.june.presentation.utils.AnnouncementActionType
-import com.denser.june.presentation.utils.handleAnnouncementAction
-import com.denser.june.presentation.utils.parseAnnouncement
+import com.denser.june.presentation.utils.*
 import org.json.JSONArray
 import org.koin.compose.koinInject
 
@@ -33,7 +32,6 @@ data class VersionEntry(
     val changes: List<String>
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChangelogBottomSheet(
     setShowSheet: (Boolean) -> Unit,
@@ -94,8 +92,8 @@ fun ChangelogBottomSheet(
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = { setShowSheet(false) },
+    JuneBottomSheet(
+        onDismiss = { setShowSheet(false) },
         modifier = modifier
     ) {
         Column(

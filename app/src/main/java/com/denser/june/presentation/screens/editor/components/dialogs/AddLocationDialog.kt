@@ -1,15 +1,13 @@
 package com.denser.june.presentation.screens.editor.components.dialogs
 
 import android.Manifest
-import android.content.Context
-import android.content.Intent
+import android.content.*
 import android.content.pm.PackageManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
+import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,65 +17,42 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import kotlinx.coroutines.Job
+import androidx.compose.ui.focus.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import com.denser.june.core.R
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.denser.june.presentation.components.JuneFullScreenDialog
 import androidx.core.content.ContextCompat
-import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.denser.june.core.R
 import com.denser.june.core.domain.model.JournalLocation
+import com.denser.june.core.domain.model.JournalTheme
+import com.denser.june.core.domain.model.enums.MapStyleProvider
 import com.denser.june.core.domain.model.enums.MapTheme
-import com.denser.june.presentation.components.MapControlColumn
-import com.denser.june.presentation.components.MapLocationPin
-import com.denser.june.presentation.components.MapAttributions
-import com.denser.june.presentation.components.InternetRestrictedBanner
-import com.denser.june.presentation.components.MapLibreInitializer
-import com.denser.june.presentation.components.rememberMapDarkMode
 import com.denser.june.core.domain.preferences.JournalPreferences
 import com.denser.june.core.domain.preferences.PrivacyPreferences
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.denser.june.presentation.components.*
+import com.denser.june.presentation.plus.LocalIsPlus
+import com.denser.june.presentation.theme.JuneThemeWrapper
+import com.denser.june.presentation.utils.*
+import com.denser.june.presentation.utils.MapAccentColorizer.getMapLibreMap
+import kotlinx.coroutines.*
 import org.koin.compose.koinInject
-import com.denser.june.presentation.utils.MapProviderUtils
-import com.denser.june.presentation.utils.MapSearchResult
-import com.denser.june.core.domain.model.enums.MapStyleProvider
-import com.denser.june.presentation.utils.UiUtils
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.compose.camera.CameraPosition
+import org.maplibre.compose.camera.rememberCameraState
+import org.maplibre.compose.map.*
+import org.maplibre.compose.style.BaseStyle
+import org.maplibre.spatialk.geojson.Position
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
-import org.maplibre.compose.camera.CameraPosition
-import org.maplibre.compose.camera.rememberCameraState
-import org.maplibre.compose.map.MaplibreMap
-import org.maplibre.compose.map.MapOptions
-import org.maplibre.compose.map.RenderOptions
-import org.maplibre.compose.map.OrnamentOptions
-import org.maplibre.compose.map.GestureOptions
-import org.maplibre.spatialk.geojson.Position
-import org.maplibre.android.geometry.LatLng
-import org.maplibre.compose.style.BaseStyle
-import com.denser.june.presentation.utils.MapAccentColorizer
-import com.denser.june.presentation.utils.MapAccentColorizer.getMapLibreMap
-import java.util.Locale
-
-import com.denser.june.core.domain.model.JournalTheme
-import com.denser.june.presentation.plus.LocalIsPlus
-import com.denser.june.presentation.theme.JuneThemeWrapper
 
 @Composable
 fun AddLocationDialog(
@@ -303,57 +278,395 @@ fun AddLocationDialog(
     ) {
         JuneThemeWrapper(theme = journalTheme) {
             val colorScheme = MaterialTheme.colorScheme
+            val displayLocation = if (!isInternetAllowed && (currentLocation.name == defaultLocationName || currentLocation.name == networkRestrictedText || currentLocation.name == "Move map to select")) {
+                currentLocation.copy(name = networkRestrictedText)
+            } else currentLocation
+            val onJumpToExisting: (() -> Unit)? = if (isInternetAllowed) {
+                {
+                    existingLocation?.let {
+                        animateToLocation(LatLng(it.latitude, it.longitude))
+                    }
+                }
+            } else null
+            val onConfirmSelection = {
+                onLocationSelected(currentLocation)
+                onDismiss()
+            }
+            val onRemoveSelection: (() -> Unit)? = if (existingLocation != null) {
+                {
+                    onRemoveLocation?.invoke()
+                    onDismiss()
+                }
+            } else null
+            val onResultSelected: (MapSearchResult) -> Unit = { result ->
+                dismissSearchAndKeyboard()
+                animateToLocation(LatLng(result.latitude, result.longitude))
+                val prevQuery = searchQuery
+                searchQuery = result.name
+                searchCache[result.name.trim().lowercase()] = searchResults
+                if (prevQuery.isNotBlank()) {
+                    searchCache[prevQuery.trim().lowercase()] = searchResults
+                }
+            }
+
             Surface(
                 modifier = Modifier.fillMaxSize(),
                 color = dialogBgColor
             ) {
-            Box(
-                modifier = Modifier.fillMaxSize()
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(0.dp)
-                        .focusRequester(dummyFocusRequester)
-                        .focusable()
-                )
-            if (isInternetAllowed && mapStyleUrl.isNotBlank()) {
-                MaplibreMap(
-                    modifier = Modifier.fillMaxSize(),
-                    baseStyle = BaseStyle.Uri(mapStyleUrl),
-                    cameraState = cameraState,
-                    onMapLoadFinished = {
-                        if (shouldApplyAccents) {
-                            cameraState.getMapLibreMap()?.getStyle { style ->
-                                MapAccentColorizer.applyThemeAccents(
-                                    style = style,
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val useSplitLayout = shouldUseSideBySideOverlay(maxWidth, maxHeight)
+
+                    Box(
+                        modifier = Modifier
+                            .size(0.dp)
+                            .focusRequester(dummyFocusRequester)
+                            .focusable()
+                    )
+
+                    if (useSplitLayout) {
+                        Row(modifier = Modifier.fillMaxSize()) {
+                            Surface(
+                                modifier = Modifier
+                                    .width(380.dp)
+                                    .fillMaxHeight()
+                                    .consumePaneEdgeInsets(WindowInsetsSides.End),
+                                tonalElevation = 2.dp,
+                                color = MaterialTheme.colorScheme.surfaceContainer
+                            ) {
+                                Column(modifier = Modifier.fillMaxSize()) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .statusBarsPadding()
+                                            .safeHorizontalInsetsPadding()
+                                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        MapSearchBar(
+                                            query = searchQuery,
+                                            onQueryChange = {
+                                                searchQuery = it
+                                                executeSearch(it, immediate = false)
+                                            },
+                                            onSearch = {
+                                                keyboardController?.hide()
+                                                executeSearch(searchQuery, immediate = true)
+                                            },
+                                            onClear = {
+                                                searchJob?.cancel()
+                                                searchQuery = ""
+                                                searchResults = emptyList()
+                                                hasSearched = false
+                                                showSearchResults = false
+                                            },
+                                            isSearching = isSearching,
+                                            onBack = onDismiss,
+                                            enabled = isInternetAllowed,
+                                            onFocusChanged = { isFocused ->
+                                                isSearchFocused = isFocused
+                                                if (isFocused) {
+                                                    val trimmed = searchQuery.trim()
+                                                    if (trimmed.length >= 3) {
+                                                        val cached = searchCache[trimmed.lowercase()]
+                                                        if (cached != null) {
+                                                            searchResults = cached
+                                                            hasSearched = true
+                                                        }
+                                                        showSearchResults = true
+                                                    }
+                                                }
+                                            }
+                                        )
+
+                                        if (!isInternetAllowed) {
+                                            InternetRestrictedBanner()
+                                        }
+                                    }
+
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxWidth()
+                                    ) {
+                                        if (showSearchResults && (searchResults.isNotEmpty() || (hasSearched && !isSearching))) {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .verticalScroll(rememberScrollState())
+                                                    .padding(vertical = 4.dp)
+                                            ) {
+                                                MapSearchResultsList(
+                                                    searchResults = searchResults,
+                                                    hasSearched = hasSearched,
+                                                    isSearching = isSearching,
+                                                    onResultClick = onResultSelected
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    HorizontalDivider(
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                    )
+
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .safeHorizontalInsetsPadding()
+                                            .navigationBarsPadding()
+                                            .padding(horizontal = 20.dp, vertical = 16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                                    ) {
+                                        ActiveLocationDetailsContent(
+                                            location = displayLocation,
+                                            isLoading = isAddressLoading,
+                                            isAtTarget = isAtSelectedLocation,
+                                            onLocationIconClick = onJumpToExisting,
+                                            onConfirm = onConfirmSelection,
+                                            onRemove = onRemoveSelection,
+                                            enabled = isInternetAllowed
+                                        )
+                                    }
+                                }
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .consumePaneEdgeInsets(WindowInsetsSides.Start)
+                            ) {
+                                MapViewportContent(
+                                    isInternetAllowed = isInternetAllowed,
+                                    mapStyleUrl = mapStyleUrl,
+                                    cameraState = cameraState,
+                                    shouldApplyAccents = shouldApplyAccents,
                                     colorScheme = colorScheme,
-                                    provider = mapStyleProvider,
-                                    isDark = isMapDarkMode
+                                    mapStyleProvider = mapStyleProvider,
+                                    isMapDarkMode = isMapDarkMode,
+                                    isAddressLoading = isAddressLoading
                                 )
+
+                                if (isInternetAllowed) {
+                                    MapAttributions(
+                                        provider = mapStyleProvider,
+                                        modifier = Modifier
+                                            .align(Alignment.BottomStart)
+                                            .safeHorizontalInsetsPadding()
+                                            .navigationBarsPadding()
+                                            .padding(start = 12.dp, bottom = 12.dp),
+                                        isDarkMode = isMapDarkMode
+                                    )
+                                    MapControlColumn(
+                                        modifier = Modifier
+                                            .align(Alignment.BottomEnd)
+                                            .safeHorizontalInsetsPadding()
+                                            .navigationBarsPadding()
+                                            .padding(end = 16.dp, bottom = 16.dp),
+                                        isDarkMode = isMapDarkMode,
+                                        onToggleDarkMode = { isMapDarkMode = !isMapDarkMode },
+                                        isFetchingLocation = isFetchingLocation,
+                                        onMyLocationClick = onMyLocationClick,
+                                        onZoomIn = {
+                                            scope.launch {
+                                                val currentPos = cameraState.position
+                                                cameraState.animateTo(
+                                                    currentPos.copy(zoom = currentPos.zoom + 1),
+                                                    300.milliseconds
+                                                )
+                                            }
+                                        },
+                                        onZoomOut = {
+                                            scope.launch {
+                                                val currentPos = cameraState.position
+                                                cameraState.animateTo(
+                                                    currentPos.copy(zoom = currentPos.zoom - 1),
+                                                    300.milliseconds
+                                                )
+                                            }
+                                        }
+                                    )
+                                }
                             }
                         }
-                    },
-                    options = MapOptions(
-                        renderOptions = RenderOptions(
-                            renderMode = RenderOptions.RenderMode.TextureView
-                        ),
-                        ornamentOptions = OrnamentOptions(
-                            isLogoEnabled = false,
-                            isAttributionEnabled = false,
-                            isCompassEnabled = false,
-                            isScaleBarEnabled = false
-                        ),
-                        gestureOptions = GestureOptions(
-                            isTiltEnabled = true,
-                            isZoomEnabled = true,
-                            isRotateEnabled = true,
-                            isScrollEnabled = true
-                        )
-                    )
-                )
+                    } else {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            MapViewportContent(
+                                isInternetAllowed = isInternetAllowed,
+                                mapStyleUrl = mapStyleUrl,
+                                cameraState = cameraState,
+                                shouldApplyAccents = shouldApplyAccents,
+                                colorScheme = colorScheme,
+                                mapStyleProvider = mapStyleProvider,
+                                isMapDarkMode = isMapDarkMode,
+                                isAddressLoading = isAddressLoading
+                            )
 
-                LaunchedEffect(mapStyleUrl, shouldApplyAccents, colorScheme, isMapDarkMode) {
-                    if (!shouldApplyAccents || mapStyleUrl.isBlank()) return@LaunchedEffect
+                            Column(
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    .safeHorizontalInsetsPadding(),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                if (isInternetAllowed) {
+                                    MapControlColumn(
+                                        modifier = Modifier
+                                            .align(Alignment.End)
+                                            .padding(end = 16.dp),
+                                        isDarkMode = isMapDarkMode,
+                                        onToggleDarkMode = { isMapDarkMode = !isMapDarkMode },
+                                        isFetchingLocation = isFetchingLocation,
+                                        onMyLocationClick = onMyLocationClick,
+                                        onZoomIn = {
+                                            scope.launch {
+                                                val currentPos = cameraState.position
+                                                cameraState.animateTo(
+                                                    currentPos.copy(zoom = currentPos.zoom + 1),
+                                                    300.milliseconds
+                                                )
+                                            }
+                                        },
+                                        onZoomOut = {
+                                            scope.launch {
+                                                val currentPos = cameraState.position
+                                                cameraState.animateTo(
+                                                    currentPos.copy(zoom = currentPos.zoom - 1),
+                                                    300.milliseconds
+                                                )
+                                            }
+                                        }
+                                    )
+                                    MapAttributions(
+                                        provider = mapStyleProvider,
+                                        modifier = Modifier.padding(start = 8.dp),
+                                        isDarkMode = isMapDarkMode
+                                    )
+                                }
+
+                                MapBottomBar(
+                                    location = displayLocation,
+                                    isLoading = isAddressLoading,
+                                    isAtTarget = isAtSelectedLocation,
+                                    onLocationIconClick = onJumpToExisting,
+                                    onConfirm = onConfirmSelection,
+                                    onRemove = onRemoveSelection,
+                                    enabled = isInternetAllowed
+                                )
+                            }
+
+                            if (showSearchResults && isSearchFocused) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null
+                                        ) {
+                                            dismissSearchAndKeyboard()
+                                        }
+                                )
+                            }
+
+                            Column(
+                                modifier = Modifier
+                                    .statusBarsPadding()
+                                    .safeHorizontalInsetsPadding()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                MapSearchBar(
+                                    query = searchQuery,
+                                    onQueryChange = {
+                                        searchQuery = it
+                                        executeSearch(it, immediate = false)
+                                    },
+                                    onSearch = {
+                                        keyboardController?.hide()
+                                        executeSearch(searchQuery, immediate = true)
+                                    },
+                                    onClear = {
+                                        searchJob?.cancel()
+                                        searchQuery = ""
+                                        searchResults = emptyList()
+                                        hasSearched = false
+                                        showSearchResults = false
+                                    },
+                                    isSearching = isSearching,
+                                    onBack = onDismiss,
+                                    enabled = isInternetAllowed,
+                                    onFocusChanged = { isFocused ->
+                                        isSearchFocused = isFocused
+                                        if (isFocused) {
+                                            val trimmed = searchQuery.trim()
+                                            if (trimmed.length >= 3) {
+                                                val cached = searchCache[trimmed.lowercase()]
+                                                if (cached != null) {
+                                                    searchResults = cached
+                                                    hasSearched = true
+                                                }
+                                                showSearchResults = true
+                                            }
+                                        }
+                                    }
+                                )
+
+                                if (showSearchResults && isSearchFocused && (searchResults.isNotEmpty() || (hasSearched && !isSearching))) {
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(16.dp),
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                                        ),
+                                        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(max = 280.dp)
+                                                .verticalScroll(rememberScrollState())
+                                                .padding(vertical = 4.dp)
+                                        ) {
+                                            MapSearchResultsList(
+                                                searchResults = searchResults,
+                                                hasSearched = hasSearched,
+                                                isSearching = isSearching,
+                                                onResultClick = onResultSelected
+                                            )
+                                        }
+                                    }
+                                }
+
+                                if (!isInternetAllowed) {
+                                    InternetRestrictedBanner()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.MapViewportContent(
+    isInternetAllowed: Boolean,
+    mapStyleUrl: String,
+    cameraState: org.maplibre.compose.camera.CameraState,
+    shouldApplyAccents: Boolean,
+    colorScheme: ColorScheme,
+    mapStyleProvider: MapStyleProvider,
+    isMapDarkMode: Boolean,
+    isAddressLoading: Boolean
+) {
+    if (isInternetAllowed && mapStyleUrl.isNotBlank()) {
+        MaplibreMap(
+            modifier = Modifier.fillMaxSize(),
+            baseStyle = BaseStyle.Uri(mapStyleUrl),
+            cameraState = cameraState,
+            onMapLoadFinished = {
+                if (shouldApplyAccents) {
                     cameraState.getMapLibreMap()?.getStyle { style ->
                         MapAccentColorizer.applyThemeAccents(
                             style = style,
@@ -363,238 +676,117 @@ fun AddLocationDialog(
                         )
                     }
                 }
-            }
-
-            if (isInternetAllowed) {
-                Box(modifier = Modifier.align(Alignment.Center)) {
-                    MapLocationPin(
-                        isMoving = isAddressLoading
-                    )
-                }
-            }
-
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                if (isInternetAllowed) {
-                    MapControlColumn(
-                        modifier = Modifier
-                            .align(Alignment.End)
-                            .padding(end = 16.dp),
-                        isDarkMode = isMapDarkMode,
-                        onToggleDarkMode = { isMapDarkMode = !isMapDarkMode },
-                        isFetchingLocation = isFetchingLocation,
-                        onMyLocationClick = onMyLocationClick,
-                        onZoomIn = {
-                            scope.launch {
-                                val currentPos = cameraState.position
-                                cameraState.animateTo(
-                                    currentPos.copy(zoom = currentPos.zoom + 1),
-                                    300.milliseconds
-                                )
-                            }
-                        },
-                        onZoomOut = {
-                            scope.launch {
-                                val currentPos = cameraState.position
-                                cameraState.animateTo(
-                                    currentPos.copy(zoom = currentPos.zoom - 1),
-                                    300.milliseconds
-                                )
-                            }
-                        }
-                    )
-                    MapAttributions(
-                        provider = mapStyleProvider,
-                        modifier = Modifier.padding(start = 8.dp),
-                        isDarkMode = isMapDarkMode
-                    )
-                }
-
-                MapBottomBar(
-                    location = if (!isInternetAllowed && (currentLocation.name == defaultLocationName || currentLocation.name == networkRestrictedText || currentLocation.name == "Move map to select")) {
-                        currentLocation.copy(name = networkRestrictedText)
-                    } else currentLocation,
-                    isLoading = isAddressLoading,
-                    isAtTarget = isAtSelectedLocation,
-                    onLocationIconClick = if (isInternetAllowed) {
-                        {
-                            existingLocation?.let {
-                                animateToLocation(LatLng(it.latitude, it.longitude))
-                            }
-                        }
-                    } else null,
-                    onConfirm = {
-                        onLocationSelected(currentLocation)
-                        onDismiss()
-                    },
-                    onRemove = if (existingLocation != null) {
-                        {
-                            onRemoveLocation?.invoke()
-                            onDismiss()
-                        }
-                    } else null,
-                    enabled = isInternetAllowed
+            },
+            options = MapOptions(
+                renderOptions = RenderOptions(
+                    renderMode = RenderOptions.RenderMode.TextureView
+                ),
+                ornamentOptions = OrnamentOptions(
+                    isLogoEnabled = false,
+                    isAttributionEnabled = false,
+                    isCompassEnabled = false,
+                    isScaleBarEnabled = false
+                ),
+                gestureOptions = GestureOptions(
+                    isTiltEnabled = true,
+                    isZoomEnabled = true,
+                    isRotateEnabled = true,
+                    isScrollEnabled = true
                 )
-            }
+            )
+        )
 
-            if (showSearchResults && isSearchFocused) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) {
-                            dismissSearchAndKeyboard()
-                        }
+        LaunchedEffect(mapStyleUrl, shouldApplyAccents, colorScheme, isMapDarkMode) {
+            if (!shouldApplyAccents || mapStyleUrl.isBlank()) return@LaunchedEffect
+            cameraState.getMapLibreMap()?.getStyle { style ->
+                MapAccentColorizer.applyThemeAccents(
+                    style = style,
+                    colorScheme = colorScheme,
+                    provider = mapStyleProvider,
+                    isDark = isMapDarkMode
                 )
-            }
-
-            Column(
-                modifier = Modifier
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                MapSearchBar(
-                    query = searchQuery,
-                    onQueryChange = {
-                        searchQuery = it
-                        executeSearch(it, immediate = false)
-                    },
-                    onSearch = {
-                        keyboardController?.hide()
-                        executeSearch(searchQuery, immediate = true)
-                    },
-                    onClear = {
-                        searchJob?.cancel()
-                        searchQuery = ""
-                        searchResults = emptyList()
-                        hasSearched = false
-                        showSearchResults = false
-                    },
-                    isSearching = isSearching,
-                    onBack = onDismiss,
-                    enabled = isInternetAllowed,
-                    onFocusChanged = { isFocused ->
-                        isSearchFocused = isFocused
-                        if (isFocused) {
-                            val trimmed = searchQuery.trim()
-                            if (trimmed.length >= 3) {
-                                val cached = searchCache[trimmed.lowercase()]
-                                if (cached != null) {
-                                    searchResults = cached
-                                    hasSearched = true
-                                }
-                                showSearchResults = true
-                            }
-                        }
-                    }
-                )
-
-                if (showSearchResults && isSearchFocused && (searchResults.isNotEmpty() || (hasSearched && !isSearching))) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                        ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
-                    ) {
-                        if (searchResults.isNotEmpty()) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(max = 280.dp)
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(vertical = 4.dp)
-                            ) {
-                                searchResults.forEachIndexed { index, result ->
-                                    if (index > 0) {
-                                        HorizontalDivider(
-                                            modifier = Modifier.padding(horizontal = 16.dp),
-                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                                        )
-                                    }
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable {
-                                                dismissSearchAndKeyboard()
-                                                animateToLocation(LatLng(result.latitude, result.longitude))
-                                                val prevQuery = searchQuery
-                                                searchQuery = result.name
-                                                searchCache[result.name.trim().lowercase()] = searchResults
-                                                if (prevQuery.isNotBlank()) {
-                                                    searchCache[prevQuery.trim().lowercase()] = searchResults
-                                                }
-                                            }
-                                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.location_on_24px),
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = result.name,
-                                                style = MaterialTheme.typography.bodyLarge,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                text = result.address,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        } else if (hasSearched && !isSearching) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 16.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.search_off_24px),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Text(
-                                    text = stringResource(R.string.no_locations_found),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-
-                if (!isInternetAllowed) {
-                    InternetRestrictedBanner()
-                }
             }
         }
     }
+
+    if (isInternetAllowed) {
+        Box(modifier = Modifier.align(Alignment.Center)) {
+            MapLocationPin(
+                isMoving = isAddressLoading
+            )
+        }
+    }
 }
-}
+
+@Composable
+private fun MapSearchResultsList(
+    searchResults: List<MapSearchResult>,
+    hasSearched: Boolean,
+    isSearching: Boolean,
+    onResultClick: (MapSearchResult) -> Unit
+) {
+    if (searchResults.isNotEmpty()) {
+        searchResults.forEachIndexed { index, result ->
+            if (index > 0) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onResultClick(result) }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.location_on_24px),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = result.name,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = result.address,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    } else if (hasSearched && !isSearching) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.search_off_24px),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = stringResource(R.string.no_locations_found),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -620,6 +812,30 @@ fun MapBottomBar(
                 .padding(24.dp, 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            ActiveLocationDetailsContent(
+                location = location,
+                isLoading = isLoading,
+                isAtTarget = isAtTarget,
+                onLocationIconClick = onLocationIconClick,
+                onConfirm = onConfirm,
+                onRemove = onRemove,
+                enabled = enabled
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ActiveLocationDetailsContent(
+    location: JournalLocation,
+    isLoading: Boolean,
+    isAtTarget: Boolean,
+    onLocationIconClick: (() -> Unit)? = null,
+    onConfirm: () -> Unit,
+    onRemove: (() -> Unit)? = null,
+    enabled: Boolean = true
+) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -736,8 +952,6 @@ fun MapBottomBar(
                     )
                 }
             }
-        }
-    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

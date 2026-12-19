@@ -20,11 +20,7 @@ import com.denser.june.core.R
 import com.denser.june.core.domain.billing.BillingHandler
 import com.denser.june.core.domain.logging.AppLogger
 import com.denser.june.core.domain.preferences.SyncPreferences
-import com.denser.june.presentation.components.JuneAppBarType
-import com.denser.june.presentation.components.JuneBackButton
-import com.denser.june.presentation.components.JuneConnectedItemShape
-import com.denser.june.presentation.components.JuneSwitchTile
-import com.denser.june.presentation.components.JuneTopAppBar
+import com.denser.june.presentation.components.*
 import com.denser.june.presentation.navigation.AppNavigator
 import com.denser.june.presentation.navigation.Route
 import com.denser.june.presentation.screens.settings.components.SettingSection
@@ -48,7 +44,7 @@ fun DeveloperSettingsScreen() {
     val isBackupLoggingEnabled by syncPrefs.getBackupLoggingEnabled().collectAsState(initial = false)
     val isDatabaseLoggingEnabled by syncPrefs.getDatabaseLoggingEnabled().collectAsState(initial = false)
 
-    Scaffold(
+    JuneScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             JuneTopAppBar(
@@ -92,7 +88,6 @@ fun DeveloperSettingsScreen() {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = innerPadding.calculateTopPadding())
                 .imePadding(),
             verticalArrangement = Arrangement.spacedBy(4.dp),
             contentPadding = PaddingValues(bottom = 32.dp + innerPadding.calculateBottomPadding())

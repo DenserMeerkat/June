@@ -1,13 +1,10 @@
 package com.denser.june.presentation.screens.settings.screens.sync.components
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -17,9 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.*
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -30,11 +25,8 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.denser.june.core.R
 import com.denser.june.core.domain.sync.SyncAnalysis
-import com.denser.june.presentation.components.JuneAppBarType
-import com.denser.june.presentation.components.JuneCloseButton
-import com.denser.june.presentation.components.JuneConnectedRowItem
-import com.denser.june.presentation.components.JuneFullScreenDialog
-import com.denser.june.presentation.components.JuneTopAppBar
+import com.denser.june.presentation.components.*
+import com.denser.june.presentation.components.overlay.JuneBottomSheet
 import kotlinx.coroutines.launch
 
 private enum class ChangeType {
@@ -82,7 +74,6 @@ fun SyncOverviewSheet(
     val nestedScrollConnection = remember(maxCollapseDistancePx) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                // When scrolling down (available.y < 0): collapse table before list scrolls
                 if (available.y < 0 && collapseOffsetPx < maxCollapseDistancePx) {
                     val newOffset = (collapseOffsetPx - available.y).coerceIn(0f, maxCollapseDistancePx)
                     val consumed = collapseOffsetPx - newOffset
@@ -90,7 +81,6 @@ fun SyncOverviewSheet(
                     coroutineScope.launch { collapseAnimatable.snapTo(newOffset) }
                     return Offset(0f, consumed)
                 }
-                // When scrolling up (available.y > 0): restore table as user scrolls up without waiting for the top
                 if (available.y > 0 && collapseOffsetPx > 0f) {
                     val newOffset = (collapseOffsetPx - available.y).coerceIn(0f, maxCollapseDistancePx)
                     val consumed = collapseOffsetPx - newOffset
@@ -102,7 +92,6 @@ fun SyncOverviewSheet(
             }
 
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                // Also consume any remaining upward scroll delta to expand table
                 if (available.y > 0 && collapseOffsetPx > 0f) {
                     val newOffset = (collapseOffsetPx - available.y).coerceIn(0f, maxCollapseDistancePx)
                     val consumed = collapseOffsetPx - newOffset
@@ -126,41 +115,26 @@ fun SyncOverviewSheet(
         }
     }
 
-    JuneFullScreenDialog(
-        onDismissRequest = onDismiss
+    JuneBottomSheet(
+        onDismiss = onDismiss,
+        maxWidth = 560.dp,
+        isFullHeight = true
     ) {
-        BackHandler(enabled = true) {
-            onDismiss()
-        }
-
-        AnimatedVisibility(
-            visible = true,
-            enter = slideInVertically(
-                initialOffsetY = { it },
-                animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing)
-            ) + fadeIn(animationSpec = tween(durationMillis = 200)),
-            exit = slideOutVertically(
-                targetOffsetY = { it },
-                animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
-            ) + fadeOut(animationSpec = tween(durationMillis = 200)),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            Scaffold(
-                modifier = Modifier.fillMaxSize(),
-                containerColor = MaterialTheme.colorScheme.surface,
-                topBar = {
-                    JuneTopAppBar(
-                        type = JuneAppBarType.Small,
-                        title = {
-                            Text(
-                                text = stringResource(R.string.sync_overview),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                        },
-                        navigationIcon = {
-                            JuneCloseButton(onClick = onDismiss)
-                        }
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            topBar = {
+                JuneTopAppBar(
+                    type = JuneAppBarType.Small,
+                    title = {
+                        Text(
+                            text = stringResource(R.string.sync_overview),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    },
+                    navigationIcon = {
+                        JuneCloseButton(onClick = { dismiss() })
+                    }
                     )
                 }
             ) { innerPadding ->
@@ -170,6 +144,7 @@ fun SyncOverviewSheet(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.surface)
                             .padding(innerPadding)
                             .nestedScroll(nestedScrollConnection)
                     ) {
@@ -318,7 +293,6 @@ fun SyncOverviewSheet(
             }
         }
     }
-}
 
 private fun getChangeGroupsForCategory(
     analysis: SyncAnalysis,

@@ -15,11 +15,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.denser.june.core.R
 import com.denser.june.core.utils.Constants
-
 import com.denser.june.presentation.components.JuneConnectedItem
 import com.denser.june.presentation.components.JuneConnectedList
+import com.denser.june.presentation.components.overlay.JuneBottomSheet
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MapCreditsBottomSheet(
     setShowSheet: (Boolean) -> Unit,
@@ -27,8 +26,8 @@ fun MapCreditsBottomSheet(
 ) {
     val uriHandler = LocalUriHandler.current
 
-    ModalBottomSheet(
-        onDismissRequest = { setShowSheet(false) },
+    JuneBottomSheet(
+        onDismiss = { setShowSheet(false) },
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         modifier = modifier
     ) {

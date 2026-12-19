@@ -1,5 +1,7 @@
 package com.denser.june.presentation.screens.editor.components.dialogs
 
+import com.denser.june.presentation.components.overlay.JuneBottomSheet
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -22,7 +24,6 @@ private data class AddItemOption(
     val onClick: () -> Unit
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddItemSheet(
     onDismiss: () -> Unit,
@@ -42,8 +43,8 @@ fun AddItemSheet(
         )
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
+    JuneBottomSheet(
+        onDismiss = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         dragHandle = null
     ) {

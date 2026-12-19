@@ -1,7 +1,9 @@
 package com.denser.june.presentation.components
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -9,13 +11,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.denser.june.core.R
+import com.denser.june.presentation.components.overlay.JuneBottomSheet
+import com.denser.june.presentation.utils.UiUtils
 
 @Composable
 fun JuneActionContent(
@@ -52,11 +54,12 @@ fun JuneActionContent(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp)
             .padding(top = 8.dp, bottom = 24.dp)
             .imePadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Surface(
             shape = RoundedCornerShape(20.dp),
@@ -92,7 +95,7 @@ fun JuneActionContent(
                     text = buildAnnotatedString {
                         append(description)
                         if (confirmText != null) {
-                            append("\n\n")
+                            append("\n")
                             val fullPrompt = stringResource(R.string.type_to_confirm, confirmText)
                             val target = "'$confirmText'"
                             val startIndex = fullPrompt.indexOf(target)
@@ -146,7 +149,7 @@ fun JuneActionContent(
             }
 
             if (confirmText != null) {
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(2.dp))
                 OutlinedTextField(
                     value = textValue,
                     onValueChange = { textValue = it },
@@ -200,7 +203,6 @@ fun JuneActionContent(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JuneActionSheet(
     onDismiss: () -> Unit,
@@ -221,11 +223,9 @@ fun JuneActionSheet(
     closeOnConfirm: Boolean = true,
     content: @Composable (ColumnScope.() -> Unit)? = null
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    ModalBottomSheet(
-        sheetState = sheetState,
-        onDismissRequest = onDismiss,
+    JuneBottomSheet(
+        onDismiss = onDismiss,
+        maxWidth = UiUtils.ACTION_SHEET_MAX_WIDTH,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         JuneActionContent(
@@ -233,7 +233,7 @@ fun JuneActionSheet(
             confirmButtonText = confirmButtonText,
             icon = icon,
             onConfirm = onConfirm,
-            onDismiss = onDismiss,
+            onDismiss = { dismiss() },
             modifier = modifier,
             description = description,
             isDestructive = isDestructive,

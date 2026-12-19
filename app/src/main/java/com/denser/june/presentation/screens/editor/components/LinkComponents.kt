@@ -9,22 +9,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
-import com.denser.hyphen.ui.LocalHyphenRawClipboard
-import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.denser.hyphen.model.MarkupStyle
 import com.denser.hyphen.model.MarkupStyleRange
+import com.denser.hyphen.ui.LocalHyphenRawClipboard
 import com.denser.june.core.R
-import com.denser.june.presentation.components.JuneDropdownMenu
-import com.denser.june.presentation.components.JuneDropdownMenuItem
-import com.denser.june.presentation.components.JuneFloatingAction
-import com.denser.june.presentation.components.JuneFloatingActionBar
-import com.denser.june.presentation.components.JuneTextField
+import com.denser.june.presentation.components.*
+import com.denser.june.presentation.components.overlay.JuneBottomSheet
 import kotlinx.coroutines.launch
 
 @Composable
@@ -107,10 +102,9 @@ fun JuneLinkSheet(
     var url by remember { mutableStateOf(initialUrl) }
     var text by remember { mutableStateOf(initialText) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        dragHandle = { BottomSheetDefaults.DragHandle() },
+    JuneBottomSheet(
+        onDismiss = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer
     ) {
         Column(
             modifier = Modifier

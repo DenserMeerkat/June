@@ -22,13 +22,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.denser.june.core.R
-import com.denser.june.presentation.components.JuneFloatingAction
-import com.denser.june.presentation.components.JuneFloatingActionBar
-import com.denser.june.presentation.components.JuneCloseButton
+import com.denser.june.presentation.components.*
+import com.denser.june.presentation.components.overlay.JuneBottomSheet
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DurationPickerBottomSheet(
     totalDurationMs: Long,
@@ -70,21 +68,9 @@ fun DurationPickerBottomSheet(
         )
     )
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(top = 16.dp, bottom = 12.dp)
-                    .width(36.dp)
-                    .height(4.dp)
-                    .background(
-                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                        RoundedCornerShape(2.dp)
-                    )
-            )
-        }
+    JuneBottomSheet(
+        onDismiss = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(
             modifier = Modifier

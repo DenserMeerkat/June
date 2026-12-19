@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -38,11 +39,11 @@ private val YearHeaderWidth = 76.dp
 fun InfiniteMonthStrip(
     currentMonth: YearMonth,
     modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
     horizontalArrangement: Arrangement.Horizontal = Arrangement.spacedBy(4.dp),
     yearContent: @Composable (String) -> Unit = { year -> YearHeader(year) },
     monthContent: @Composable (YearMonth, Boolean) -> Unit
 ) {
-    val listState = rememberLazyListState()
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
 

@@ -1,38 +1,11 @@
 package com.denser.june.presentation.screens.settings.screens
-import com.denser.june.presentation.components.JuneBackButton
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import com.denser.june.presentation.components.JuneDropdownMenu
-import com.denser.june.presentation.components.JuneDropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,21 +17,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.denser.june.core.R
 import com.denser.june.core.domain.model.enums.LockType
+import com.denser.june.core.domain.preferences.PrivacyPreferences
 import com.denser.june.core.utils.SecurityUtils
-import com.denser.june.presentation.components.JuneAppBarType
-import com.denser.june.presentation.components.JuneTextField
-import com.denser.june.presentation.components.JuneTopAppBar
+import com.denser.june.presentation.components.*
 import com.denser.june.presentation.navigation.AppNavigator
 import com.denser.june.presentation.screens.settings.SettingsAction
 import com.denser.june.presentation.screens.settings.SettingsVM
+import com.denser.june.presentation.utils.SecurityQuestionUtils
+import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
-
-import com.denser.june.presentation.utils.SecurityQuestionUtils
-
-import androidx.compose.runtime.rememberCoroutineScope
-import com.denser.june.core.domain.preferences.PrivacyPreferences
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -120,6 +88,7 @@ fun RecoverySetupScreen(lockType: LockType = LockType.PIN, forVault: Boolean = f
             JuneTopAppBar(
                 type = JuneAppBarType.Large,
                 title = { Text(stringResource(R.string.security_question)) },
+                titleMaxWidth = 520.dp,
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
                     JuneBackButton(onClick = { navigator.navigateBack() })
@@ -127,13 +96,19 @@ fun RecoverySetupScreen(lockType: LockType = LockType.PIN, forVault: Boolean = f
             )
         }
     ) { padding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 24.dp)
                 .imePadding()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState()),
+            contentAlignment = Alignment.TopCenter
+        ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 520.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
         ) {
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -153,7 +128,8 @@ fun RecoverySetupScreen(lockType: LockType = LockType.PIN, forVault: Boolean = f
                     modifier = Modifier.padding(start = 4.dp)
                 )
 
-                Box(modifier = Modifier.fillMaxWidth()) {
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val menuWidth = maxWidth
                     Surface(
                         onClick = { isDropdownExpanded = true },
                         modifier = Modifier.fillMaxWidth(),
@@ -184,7 +160,7 @@ fun RecoverySetupScreen(lockType: LockType = LockType.PIN, forVault: Boolean = f
                     JuneDropdownMenu(
                         expanded = isDropdownExpanded,
                         onDismissRequest = { isDropdownExpanded = false },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.width(menuWidth),
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                     ) {
                         questionItems.forEach { (question, _) ->
@@ -328,6 +304,7 @@ fun RecoverySetupScreen(lockType: LockType = LockType.PIN, forVault: Boolean = f
             }
 
             Spacer(modifier = Modifier.height(24.dp))
+        }
         }
     }
 }

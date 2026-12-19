@@ -55,6 +55,7 @@ class ExportImpl(
         includeMapKeys: Boolean,
         onProgress: ((BackupOperationStatus.InProgress) -> Unit)?
     ): Result<File> = withContext(Dispatchers.IO) {
+        var backupFile: File? = null
         return@withContext try {
             AppLogger.d(
                 AppLogger.Category.BACKUP,
@@ -122,7 +123,7 @@ class ExportImpl(
             )
 
             val manifestJson = Json.Default.encodeToString(SyncManifest.serializer(), manifest)
-            val backupFile = File(context.cacheDir, "JuneBackup_${System.currentTimeMillis()}.zip")
+            backupFile = File(context.cacheDir, "JuneBackup_${System.currentTimeMillis()}.zip")
             val zipOutputStream = ZipOutputStream(BufferedOutputStream(FileOutputStream(backupFile)))
 
             zipOutputStream.use { zos ->
@@ -340,6 +341,7 @@ class ExportImpl(
             )
             Result.success(backupFile)
         } catch (e: Exception) {
+            backupFile?.delete()
             AppLogger.e(AppLogger.Category.BACKUP, "ExportImpl", "Export failed with exception", e)
             Result.failure(e)
         }
@@ -351,6 +353,7 @@ class ExportImpl(
         includeSongFiles: Boolean,
         onProgress: ((BackupOperationStatus.InProgress) -> Unit)?
     ): Result<File> = withContext(Dispatchers.IO) {
+        var backupFile: File? = null
         return@withContext try {
             AppLogger.d(
                 AppLogger.Category.BACKUP,
@@ -375,7 +378,7 @@ class ExportImpl(
                 journal.copy(images = cleanedImages, audios = cleanedAudios)
             }
 
-            val backupFile = File(context.cacheDir, "JuneMarkdownExport_${System.currentTimeMillis()}.zip")
+            backupFile = File(context.cacheDir, "JuneMarkdownExport_${System.currentTimeMillis()}.zip")
             val zipOutputStream = ZipOutputStream(BufferedOutputStream(FileOutputStream(backupFile)))
 
             val totalOps = cleanedJournals.size
@@ -498,16 +501,18 @@ class ExportImpl(
             )
             Result.success(backupFile)
         } catch (e: Exception) {
+            backupFile?.delete()
             AppLogger.e(AppLogger.Category.BACKUP, "ExportImpl", "Markdown export failed with exception", e)
             Result.failure(e)
         }
     }
 
     override suspend fun exportSingleJournalZip(journal: Journal): Result<File> = withContext(Dispatchers.IO) {
+        var zipFile: File? = null
         return@withContext try {
             val fileName = com.denser.june.core.domain.markdown.MarkdownEngine.generateFileName(journal, forSingleExport = true)
             val baseName = fileName.removeSuffix(".md")
-            val zipFile = File(context.cacheDir, "${baseName}_${System.currentTimeMillis()}.zip")
+            zipFile = File(context.cacheDir, "${baseName}_${System.currentTimeMillis()}.zip")
 
             val markdownText = com.denser.june.core.domain.markdown.MarkdownEngine.toMarkdown(
                 journal = journal,
@@ -576,6 +581,7 @@ class ExportImpl(
             }
             Result.success(zipFile)
         } catch (e: Exception) {
+            zipFile?.delete()
             AppLogger.e(AppLogger.Category.BACKUP, "ExportImpl", "Failed to export single journal zip", e)
             Result.failure(e)
         }

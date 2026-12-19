@@ -15,9 +15,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.denser.june.core.R
 import com.denser.june.presentation.components.AnnouncementCard
+import com.denser.june.presentation.components.overlay.JuneBottomSheet
 import com.denser.june.presentation.utils.AnnouncementEntry
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WhatsNewBottomSheet(
     modifier: Modifier = Modifier,
@@ -26,8 +26,8 @@ fun WhatsNewBottomSheet(
     onDismissRequest: () -> Unit,
     onAnnouncementAction: ((AnnouncementEntry) -> Unit)? = null
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismissRequest,
+    JuneBottomSheet(
+        onDismiss = onDismissRequest,
         modifier = modifier
     ) {
         Column(

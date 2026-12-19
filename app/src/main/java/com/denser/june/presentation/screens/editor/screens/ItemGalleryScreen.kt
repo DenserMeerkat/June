@@ -1,54 +1,31 @@
 package com.denser.june.presentation.screens.editor.screens
-import com.denser.june.presentation.components.JuneBackButton
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import android.widget.Toast
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.denser.june.core.R
 import com.denser.june.core.domain.model.SongDetails
+import com.denser.june.presentation.components.*
+import com.denser.june.presentation.components.journal.JournalMediaItem
+import com.denser.june.presentation.components.journal.MediaOperations
 import com.denser.june.presentation.navigation.AppNavigator
 import com.denser.june.presentation.navigation.Route
-import com.denser.june.presentation.components.JuneTopAppBar
 import com.denser.june.presentation.screens.editor.EditorAction
-import com.denser.june.presentation.screens.editor.components.dialogs.AddLocationDialog
-import com.denser.june.presentation.screens.editor.components.JournalAudioItem
-import com.denser.june.presentation.screens.editor.components.JournalMapItem
-import com.denser.june.presentation.components.journal.JournalMediaItem
-import com.denser.june.presentation.screens.editor.components.JournalSongItem
-import com.denser.june.presentation.components.journal.MediaOperations
 import com.denser.june.presentation.screens.editor.EditorVM
-import android.widget.Toast
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalContext
+import com.denser.june.presentation.screens.editor.components.*
+import com.denser.june.presentation.screens.editor.components.dialogs.AddLocationDialog
+import com.denser.june.presentation.utils.LocalJuneLayoutClass
 import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -104,8 +81,9 @@ fun ItemGalleryScreen(
     }
 
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val layoutClass = LocalJuneLayoutClass.current
 
-    Scaffold(
+    JuneScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             JuneTopAppBar(
@@ -118,10 +96,8 @@ fun ItemGalleryScreen(
         }
     ) { padding ->
         LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = padding.calculateTopPadding()),
+            columns = if (layoutClass.isCompact) GridCells.Fixed(2) else GridCells.Adaptive(minSize = 160.dp),
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp,
                 top = 16.dp,
@@ -132,7 +108,7 @@ fun ItemGalleryScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (state.songDetails != null) {
-                item(key = "song_card", span = { GridItemSpan(2) }) {
+                item(key = "song_card", span = { GridItemSpan(maxLineSpan) }) {
                     val currentSong = state.songDetails!!
                     val isInLibrary = remember(currentSong, state.librarySongs) {
                         state.librarySongs.any {
@@ -154,7 +130,7 @@ fun ItemGalleryScreen(
                 }
             }
             if (state.audios.isNotEmpty()) {
-                item(key = "audio_card", span = { GridItemSpan(2) }) {
+                item(key = "audio_card", span = { GridItemSpan(maxLineSpan) }) {
                     JournalAudioItem(
                         audios = state.audios,
                         onOpenStudio = mediaOperations.onAudioClick,
@@ -165,7 +141,7 @@ fun ItemGalleryScreen(
                 }
             }
             if (state.location != null) {
-                item(key = "map_card", span = { GridItemSpan(2) }) {
+                item(key = "map_card", span = { GridItemSpan(maxLineSpan) }) {
                     JournalMapItem(
                         location = state.location!!,
                         onMapClick = { mediaOperations.onLocationDialogToggle(true) },

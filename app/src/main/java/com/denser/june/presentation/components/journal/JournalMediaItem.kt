@@ -1,6 +1,7 @@
 package com.denser.june.presentation.components.journal
 
 import android.net.Uri
+import android.util.LruCache
 import android.view.LayoutInflater
 import androidx.annotation.OptIn
 import androidx.compose.foundation.LocalIndication
@@ -20,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,8 +46,18 @@ import com.denser.june.core.media.exif.ExifUtils
 import com.denser.june.core.media.storage.MediaStorageManager
 import com.denser.june.core.utils.toHoursMinutesSeconds
 import com.denser.june.presentation.utils.rememberManagedExoPlayer
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.io.File
+
+private data class ResolvedMediaEntry(
+    val file: File,
+    val lastModified: Long,
+    val length: Long
+)
+
+private val resolvedMediaCache = LruCache<String, ResolvedMediaEntry>(256)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -80,20 +92,34 @@ fun JournalMediaItem(
     val shouldShowMoveToFront = path != operations.frontMediaPath
     val shouldCaptureTouch = !isProcessing && (enablePlayback || operations.onMediaClick != null || operations.onMediaLongClick != null)
 
-    val resolvedFile = remember(path) {
-        if (path.startsWith("content://") || path.startsWith("file://")) null
-        else MediaStorageManager.resolveMediaFile(context, path)
+    val isUriPath = remember(path) { path.startsWith("content://") || path.startsWith("file://") }
+    val resolvedEntry by produceState<ResolvedMediaEntry?>(
+        initialValue = if (isUriPath) null else resolvedMediaCache.get(path),
+        key1 = path
+    ) {
+        if (!isUriPath) {
+            val fresh = withContext(Dispatchers.IO) {
+                val file = MediaStorageManager.resolveMediaFile(context, path)
+                ResolvedMediaEntry(file, file.lastModified(), file.length())
+            }
+            resolvedMediaCache.put(path, fresh)
+            if (value != fresh) value = fresh
+        }
     }
-    val imageModel = remember(path, resolvedFile?.lastModified(), resolvedFile?.length()) {
-        if (resolvedFile != null) {
-            ImageRequest.Builder(context)
-                .data(resolvedFile)
-                .memoryCacheKey("${resolvedFile.absolutePath}_${resolvedFile.lastModified()}_${resolvedFile.length()}")
-                .diskCacheKey("${resolvedFile.absolutePath}_${resolvedFile.lastModified()}_${resolvedFile.length()}")
-                .crossfade(true)
-                .build()
-        } else {
+
+    val imageModel = remember(path, resolvedEntry, enablePlayback, isUriPath) {
+        if (isUriPath) {
             Uri.parse(path)
+        } else {
+            resolvedEntry?.let { entry ->
+                val cacheKey = "${entry.file.absolutePath}_${entry.lastModified}_${entry.length}"
+                ImageRequest.Builder(context)
+                    .data(entry.file)
+                    .memoryCacheKey(cacheKey)
+                    .diskCacheKey(cacheKey)
+                    .crossfade(enablePlayback)
+                    .build()
+            }
         }
     }
 

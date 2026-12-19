@@ -1,9 +1,13 @@
 package com.denser.june.presentation.screens.settings.screens
-import com.denser.june.presentation.components.JuneBackButton
 
-import androidx.compose.foundation.layout.*
+import android.content.*
+import android.content.pm.PackageManager
+import android.os.Build
+import android.widget.Toast
 import androidx.compose.animation.*
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -12,28 +16,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.denser.june.BuildConfig
 import com.denser.june.core.R
-import com.denser.june.presentation.navigation.AppNavigator
-import com.denser.june.presentation.navigation.Route
-import com.denser.june.presentation.components.JuneAppBarType
-import com.denser.june.presentation.components.JuneTopAppBar
-import com.denser.june.presentation.components.JuneDialog
-import com.denser.june.presentation.screens.settings.components.SettingSection
+import com.denser.june.core.domain.preferences.SyncPreferences
+import com.denser.june.presentation.components.*
+import com.denser.june.presentation.navigation.*
 import com.denser.june.presentation.screens.settings.components.*
 import com.denser.june.presentation.screens.settings.components.sheets.*
 import com.denser.june.presentation.utils.InternetDisabledException
 import com.denser.june.presentation.utils.UpdateChecker
-import android.os.Build
-import android.content.pm.PackageManager
-import java.security.MessageDigest
-import android.widget.Toast
-import android.content.Context
-import android.content.ClipData
-import android.content.ClipboardManager
-import androidx.compose.foundation.text.selection.SelectionContainer
 import org.koin.compose.koinInject
-import com.denser.june.core.domain.preferences.SyncPreferences
-import com.denser.june.BuildConfig
+import java.security.MessageDigest
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -57,7 +50,9 @@ fun AboutSettingsScreen() {
 
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
-    Scaffold(
+    val isDockedSecondaryPane = LocalIsDockedSecondaryPane.current
+
+    JuneScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             val isDevMode by syncPrefs.isDeveloperModeEnabled().collectAsState(initial = false)
@@ -66,7 +61,9 @@ fun AboutSettingsScreen() {
                 scrollBehavior = scrollBehavior,
                 title = { Text(text = "About") },
                 navigationIcon = {
-                    JuneBackButton(onClick = { navigator.navigateBack() })
+                    if (!isDockedSecondaryPane) {
+                        JuneBackButton(onClick = { navigator.navigateBack() })
+                    }
                 },
                 actions = {
                     AnimatedVisibility(
@@ -127,10 +124,8 @@ fun AboutSettingsScreen() {
 
         CompositionLocalProvider(LocalSettingsTriggers provides triggers) {
             LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = innerPadding.calculateTopPadding()),
-                contentPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding())
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = innerPadding
             ) {
                 item {
                     Column(

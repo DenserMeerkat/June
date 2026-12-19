@@ -22,8 +22,8 @@ import com.mikepenz.aboutlibraries.ui.compose.android.produceLibraries
 import com.denser.june.core.R
 import com.denser.june.presentation.components.JuneConnectedItem
 import com.denser.june.presentation.components.JuneConnectedListShape
+import com.denser.june.presentation.components.overlay.JuneBottomSheet
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AboutLibrariesBottomSheet(
     setShowSheet: (Boolean) -> Unit,
@@ -33,8 +33,8 @@ fun AboutLibrariesBottomSheet(
     val uriHandler = LocalUriHandler.current
     var selectedLibraryForLicense by remember { mutableStateOf<Library?>(null) }
 
-    ModalBottomSheet(
-        onDismissRequest = { setShowSheet(false) },
+    JuneBottomSheet(
+        onDismiss = { setShowSheet(false) },
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         modifier = modifier
     ) {
@@ -146,7 +146,6 @@ fun AboutLibrariesBottomSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryLicenseBottomSheet(
     libraryName: String,
@@ -154,8 +153,8 @@ fun LibraryLicenseBottomSheet(
     licenseContent: String?,
     onDismiss: () -> Unit
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
+    JuneBottomSheet(
+        onDismiss = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(

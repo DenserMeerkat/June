@@ -4,12 +4,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -32,6 +27,7 @@ fun TimelineJournalTab(
     journals: List<Journal>,
     bottomPadding: Dp,
     is24Hour: Boolean = false,
+    activeJournalId: String? = null,
     targetScrollDate: LocalDate? = null,
     onScrollConsumed: (() -> Unit)? = null,
     onToggleBookmark: ((String) -> Unit)? = null,
@@ -76,6 +72,7 @@ fun TimelineJournalTab(
                     journals = dayGroup.journals,
                     is24Hour = is24Hour,
                     isHighlighted = dayGroup.date == highlightedDate,
+                    activeJournalId = activeJournalId,
                     onToggleBookmark = { id -> onToggleBookmark?.invoke(id) },
                     onJournalClick = { journal ->
                         navigator.navigateTo(Route.Editor(journal.id), isSingleTop = true)

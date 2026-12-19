@@ -10,33 +10,21 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.denser.june.core.R
+import com.denser.june.core.domain.model.Journal
 import com.denser.june.core.domain.model.enums.TimeFormat
 import com.denser.june.core.domain.preferences.JournalPreferences
 import com.denser.june.core.media.compress.CompressUtils
 import com.denser.june.core.media.compress.model.CompressionPreset
 import com.denser.june.core.media.exif.ExifUtils
 import com.denser.june.core.media.storage.MediaStorageManager
-import com.denser.june.presentation.components.JuneActionSheet
-import com.denser.june.presentation.components.JuneDialog
-import com.denser.june.presentation.components.JuneDateTimePicker
-import com.denser.june.presentation.components.JuneDateTimePickerMode
-import com.denser.june.presentation.navigation.AppNavigator
-import com.denser.june.presentation.navigation.Route
-import com.denser.june.core.domain.model.Journal
-import com.denser.june.presentation.components.journal.ExportJournalSheet
-import com.denser.june.presentation.components.journal.JournalOptionsSheet
-import com.denser.june.presentation.screens.editor.components.dialogs.AddItemSheet
-import com.denser.june.presentation.screens.editor.components.dialogs.AddLocationDialog
+import com.denser.june.presentation.components.*
+import com.denser.june.presentation.components.journal.*
+import com.denser.june.presentation.navigation.*
+import com.denser.june.presentation.plus.*
+import com.denser.june.presentation.screens.editor.components.dialogs.*
 import com.denser.june.presentation.screens.editor.components.emoji.JournalEmojiPickerSheet
-import com.denser.june.presentation.screens.editor.components.emoji.loadEmojiAssets
-import com.denser.june.presentation.screens.editor.components.dialogs.JournalTagsDialog
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.denser.june.presentation.plus.LocalIsPlus
-import com.denser.june.presentation.plus.LocalPlusSheetController
-import com.denser.june.presentation.screens.editor.components.dialogs.JunePlusSaveDialog
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 import org.koin.compose.koinInject
 
 class EditorDialogState {
@@ -69,17 +57,17 @@ fun EditorModals(
     val journalPrefs = koinInject<JournalPreferences>()
     val isPlus = LocalIsPlus.current
     val plusSheetController = LocalPlusSheetController.current
-    val isCompressPhotosEnabled by journalPrefs.isCompressPhotosEnabled().collectAsStateWithLifecycle(initialValue = false)
-    val photoQuality by journalPrefs.getPhotoCompressionQuality().collectAsStateWithLifecycle(initialValue = 80)
-    val isCompressVideosEnabled by journalPrefs.isCompressVideosEnabled().collectAsStateWithLifecycle(initialValue = false)
-    val videoQuality by journalPrefs.getVideoCompressionQuality().collectAsStateWithLifecycle(initialValue = 1080)
     val coroutineScope = rememberCoroutineScope()
 
-    val appResources = remember(context) { context.applicationContext.resources }
     val entrySavedMessage = stringResource(R.string.entry_saved_default_theme)
+    val switchCoordinator = LocalEditorSwitchCoordinator.current
 
-    LaunchedEffect(Unit) {
-        loadEmojiAssets(appResources)
+    fun finishNavigation() {
+        if (switchCoordinator?.pendingSwitchRoute != null) {
+            switchCoordinator.completePendingSwitch()
+        } else {
+            onAction(EditorAction.NavigateBack)
+        }
     }
 
     var tempCameraUri by remember { mutableStateOf<Uri?>(null) }
@@ -96,6 +84,10 @@ fun EditorModals(
             if (persistedPath != null) {
                 onAction(EditorAction.ReplaceImage(uriString, persistedPath))
                 val isVideo = isVideoHint ?: ExifUtils.isVideoPath(persistedPath)
+                val isCompressVideosEnabled = if (isVideo) journalPrefs.isCompressVideosEnabled().first() else false
+                val videoQuality = if (isVideo && isCompressVideosEnabled) journalPrefs.getVideoCompressionQuality().first() else 1080
+                val isCompressPhotosEnabled = if (!isVideo) journalPrefs.isCompressPhotosEnabled().first() else false
+                val photoQuality = if (!isVideo && isCompressPhotosEnabled) journalPrefs.getPhotoCompressionQuality().first() else 80
                 val needsCompression = ((isVideo && isCompressVideosEnabled) || (!isVideo && isCompressPhotosEnabled)) &&
                     CompressUtils.shouldCompressMedia(context, persistedPath, targetVideoHeight = videoQuality, maxPhotoDimension = 2048)
                 if (needsCompression) {
@@ -180,16 +172,21 @@ fun EditorModals(
 
     if (dialogState.showExitDialog) {
         JuneActionSheet(
-            onDismiss = { dialogState.showExitDialog = false },
+            onDismiss = {
+                dialogState.showExitDialog = false
+                switchCoordinator?.cancelPendingSwitch()
+            },
             onConfirm = {
                 val hasPlusStyling = (editorState.font != null || editorState.fontVariation != null || editorState.theme != null)
                 if (!isPlus && hasPlusStyling) {
+                    dialogState.showExitDialog = false
                     dialogState.onPlusSaveExitAfter = true
                     dialogState.showPlusSaveDialog = true
                 } else {
+                    dialogState.showExitDialog = false
                     editorState.images.forEach { CompressUtils.cleanUncompressedOriginalFile(context, it) }
                     onAction(EditorAction.SaveJournal)
-                    onAction(EditorAction.NavigateBack)
+                    finishNavigation()
                 }
             },
             title = stringResource(R.string.save_entry),
@@ -199,9 +196,10 @@ fun EditorModals(
             dismissButtonText = stringResource(R.string.action_discard),
             dismissIcon = R.drawable.close_24px,
             onDismissAction = {
+                dialogState.showExitDialog = false
                 editorState.images.forEach { CompressUtils.restoreUncompressedOriginalFile(context, it) }
                 onAction(EditorAction.DiscardChanges)
-                onAction(EditorAction.NavigateBack)
+                finishNavigation()
             },
             icon = R.drawable.file_save_24px
         )
@@ -209,14 +207,17 @@ fun EditorModals(
 
     if (dialogState.showPlusSaveDialog) {
         JunePlusSaveDialog(
-            onDismissRequest = { dialogState.showPlusSaveDialog = false },
+            onDismissRequest = {
+                dialogState.showPlusSaveDialog = false
+                switchCoordinator?.cancelPendingSwitch()
+            },
             onUnlockPlus = {
                 dialogState.showPlusSaveDialog = false
                 plusSheetController.show {
                     editorState.images.forEach { CompressUtils.cleanUncompressedOriginalFile(context, it) }
                     onAction(EditorAction.SaveJournal)
                     if (dialogState.onPlusSaveExitAfter) {
-                        onAction(EditorAction.NavigateBack)
+                        finishNavigation()
                     }
                 }
             },
@@ -232,7 +233,7 @@ fun EditorModals(
                     Toast.LENGTH_SHORT
                 ).show()
                 if (dialogState.onPlusSaveExitAfter) {
-                    onAction(EditorAction.NavigateBack)
+                    finishNavigation()
                 }
             }
         )

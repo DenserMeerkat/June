@@ -1,45 +1,31 @@
 package com.denser.june.presentation.screens.settings.screens
-import com.denser.june.presentation.components.JuneBackButton
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.denser.june.core.R
-import com.denser.june.core.utils.Constants
 import com.denser.june.core.domain.model.enums.MapStyleProvider
-import com.denser.june.core.domain.preferences.JournalPreferences
-import com.denser.june.presentation.components.JuneAppBarType
-import com.denser.june.presentation.components.JuneTextField
-import com.denser.june.presentation.components.InternetRestrictedBanner
-import com.denser.june.presentation.components.JuneSelectableTabChip
-import com.denser.june.presentation.components.JuneTopAppBar
-import com.denser.june.presentation.components.MapLibreInitializer
-import com.denser.june.presentation.components.MapViewLifecycleEffect
-import com.denser.june.presentation.components.rememberMapDarkMode
 import com.denser.june.core.domain.model.enums.MapTheme
+import com.denser.june.core.domain.preferences.JournalPreferences
+import com.denser.june.core.utils.Constants
+import com.denser.june.presentation.components.*
 import com.denser.june.presentation.navigation.AppNavigator
 import com.denser.june.presentation.plus.LocalIsPlus
 import com.denser.june.presentation.screens.settings.components.SettingSection
@@ -142,7 +128,7 @@ fun MapSettingsScreen() {
     }
     var selectedLocationIndex by remember { mutableIntStateOf(0) }
 
-    Scaffold(
+    JuneScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             JuneTopAppBar(
@@ -158,7 +144,6 @@ fun MapSettingsScreen() {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = padding.calculateTopPadding())
                 .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = 24.dp + padding.calculateBottomPadding()),
@@ -562,19 +547,23 @@ fun MapSettingsScreen() {
                         val isSelected = selectedTabIndex == index
                         val isActive = currentProvider == tabProvider
 
-                        JuneSelectableTabChip(
-                            item = tabProvider,
+                        JuneSelectablePill(
                             label = title,
-                            isSelected = isSelected,
-                            onSelect = { provider ->
+                            selected = isSelected,
+                            onClick = {
                                 if (!isMapLoading) {
                                     scope.launch {
-                                        journalPreferences.setMapStyleProvider(provider)
+                                        journalPreferences.setMapStyleProvider(tabProvider)
                                     }
                                 }
                             },
                             enabled = !isMapLoading,
-                            showActiveIndicator = isActive
+                            trailingIcon = if (isActive) painterResource(R.drawable.check_circle_24px_fill) else null,
+                            trailingIconDescription = if (isActive) "Active" else null,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                            selectedContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier.padding(vertical = 4.dp)
                         )
                     }
 

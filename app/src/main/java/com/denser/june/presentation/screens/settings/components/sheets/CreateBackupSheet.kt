@@ -1,5 +1,7 @@
 package com.denser.june.presentation.screens.settings.components.sheets
 
+import com.denser.june.presentation.components.overlay.JuneBottomSheet
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -13,31 +15,24 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.denser.june.core.R
-import com.denser.june.presentation.components.JuneConnectedItem
-import com.denser.june.presentation.components.JuneConnectedList
-import com.denser.june.presentation.components.JuneCheckboxTile
-import com.denser.june.presentation.components.JuneFloatingAction
-import com.denser.june.presentation.components.JuneFloatingActionBar
+import com.denser.june.presentation.components.*
 
 import com.denser.june.core.domain.backup.PreBackupCounts
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateBackupBottomSheet(
     onDismiss: () -> Unit,
     counts: PreBackupCounts? = null,
     onBackup: (includeMedia: Boolean, includeAudios: Boolean, includeSongs: Boolean, includeSettings: Boolean, includeMapKeys: Boolean) -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var includeMedia by remember { mutableStateOf(true) }
     var includeAudios by remember { mutableStateOf(true) }
     var includeSongs by remember { mutableStateOf(true) }
     var includeSettings by remember { mutableStateOf(true) }
     var includeMapKeys by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(
-        sheetState = sheetState,
-        onDismissRequest = onDismiss,
+    JuneBottomSheet(
+        onDismiss = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(
@@ -224,21 +219,18 @@ fun CreateBackupBottomSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExportMarkdownBottomSheet(
     onDismiss: () -> Unit,
     counts: PreBackupCounts?,
     onExport: (includeMedia: Boolean, includeAudios: Boolean, includeSongs: Boolean) -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var includeMedia by remember { mutableStateOf(true) }
     var includeAudios by remember { mutableStateOf(true) }
     var includeSongs by remember { mutableStateOf(true) }
 
-    ModalBottomSheet(
-        sheetState = sheetState,
-        onDismissRequest = onDismiss,
+    JuneBottomSheet(
+        onDismiss = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(

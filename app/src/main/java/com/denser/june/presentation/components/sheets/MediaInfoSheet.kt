@@ -13,6 +13,7 @@ import com.denser.june.core.media.compress.isOptimized
 import com.denser.june.core.media.exif.model.MediaMetadata
 import com.denser.june.core.utils.toExifDateTimeDisplay
 import com.denser.june.presentation.components.media.MediaDetailsList
+import com.denser.june.presentation.components.overlay.JuneBottomSheet
 import com.denser.june.presentation.screens.home.timeline.components.journal.TimelineJournalCard
 
 @Composable
@@ -79,7 +80,6 @@ fun MediaInfoSheetContent(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MediaInfoSheet(
     metadata: MediaMetadata,
@@ -97,8 +97,9 @@ fun MediaInfoSheet(
     onJournalClick: () -> Unit = {},
     onCompressClick: () -> Unit = {}
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
+    JuneBottomSheet(
+        onDismiss = onDismiss,
+        maxWidth = 520.dp,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         modifier = modifier
     ) {

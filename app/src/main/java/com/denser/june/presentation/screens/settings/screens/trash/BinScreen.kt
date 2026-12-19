@@ -1,6 +1,4 @@
 package com.denser.june.presentation.screens.settings.screens.trash
-import com.denser.june.presentation.components.JuneBackButton
-import com.denser.june.presentation.components.JuneMoreOptionsButton
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,19 +19,10 @@ import com.denser.june.core.R
 import com.denser.june.core.domain.model.Journal
 import com.denser.june.core.domain.model.enums.TimeFormat
 import com.denser.june.core.utils.toLocalDate
-import com.denser.june.presentation.components.JuneAppBarType
-import com.denser.june.presentation.components.JuneDropdownMenu
-import com.denser.june.presentation.components.JuneDropdownMenuItem
-import com.denser.june.presentation.components.JunePlaceholderPage
-import com.denser.june.presentation.components.JuneTopAppBar
-import com.denser.june.presentation.navigation.AppNavigator
-import com.denser.june.presentation.components.journal.JournalCard
-import com.denser.june.presentation.components.journal.HighlightJournalCard
-import com.denser.june.presentation.components.JuneActionSheet
-import com.denser.june.presentation.components.journal.DayJournalGroupData
-import com.denser.june.presentation.components.journal.ExportJournalSheet
+import com.denser.june.presentation.components.*
+import com.denser.june.presentation.components.journal.*
+import com.denser.june.presentation.navigation.*
 import com.denser.june.presentation.screens.home.components.dayJournalGroup
-import com.denser.june.presentation.components.journal.JournalOptionsSheet
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -63,7 +52,9 @@ fun BinScreen() {
 
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
-    Scaffold(
+    val isDockedSecondaryPane = LocalIsDockedSecondaryPane.current
+
+    JuneScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             JuneTopAppBar(
@@ -71,7 +62,9 @@ fun BinScreen() {
                 scrollBehavior = scrollBehavior,
                 title = { Text(stringResource(R.string.bin), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
-                    JuneBackButton(onClick = { navigator.navigateBack() })
+                    if (!isDockedSecondaryPane) {
+                        JuneBackButton(onClick = { navigator.navigateBack() })
+                    }
                 },
                 actions = {
                     if (deletedJournals.isNotEmpty()) {
@@ -124,9 +117,7 @@ fun BinScreen() {
         }
     ) { innerPadding ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = innerPadding.calculateTopPadding())
+            modifier = Modifier.fillMaxSize()
         ) {
             if (deletedJournals.isEmpty()) {
                 JunePlaceholderPage(
@@ -174,6 +165,7 @@ fun BinScreen() {
                                     is24Hour = is24Hour,
                                     actionIcon = R.drawable.restore_from_trash_24px,
                                     onActionClick = { binVM.restoreJournal(singleJournal.id) },
+                                    onJournalClick = { navigator.navigateTo(Route.Editor(singleJournal.id), isSingleTop = true) },
                                     onLongClick = { selectedJournalForOptions = singleJournal },
                                     modifier = Modifier.animateItem()
                                 )

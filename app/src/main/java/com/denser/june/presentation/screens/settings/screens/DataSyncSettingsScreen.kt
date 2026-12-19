@@ -1,5 +1,6 @@
 package com.denser.june.presentation.screens.settings.screens
 
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,21 +21,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.denser.june.core.R
 import com.denser.june.core.domain.backup.BackupOperationStatus
 import com.denser.june.core.domain.backup.RestoreException
-import com.denser.june.presentation.components.BackupRestoreIndicator
-import com.denser.june.presentation.components.JuneAppBarType
-import com.denser.june.presentation.components.JuneBackButton
-import com.denser.june.presentation.components.JuneActionSheet
-import com.denser.june.presentation.components.JuneTopAppBar
+import com.denser.june.presentation.components.*
 import com.denser.june.presentation.navigation.AppNavigator
+import com.denser.june.presentation.navigation.LocalIsDockedSecondaryPane
 import com.denser.june.presentation.screens.settings.SettingsAction
 import com.denser.june.presentation.screens.settings.SettingsVM
 import com.denser.june.presentation.screens.settings.components.*
 import com.denser.june.presentation.screens.settings.components.sheets.*
 import com.denser.june.presentation.screens.settings.tiles.CloudSyncTile
 import com.denser.june.presentation.utils.AsyncOp
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.*
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -74,23 +73,36 @@ fun DataSyncSettingsScreen() {
     val invalidBackupMsg = stringResource(R.string.invalid_or_corrupted_backup_file)
     val oldSchemaMsg = stringResource(R.string.backup_format_too_old)
 
-    val saveLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/zip")
-    ) { uri ->
-        uri?.let { targetUri ->
-            if (state.exportState is AsyncOp.Success) {
-                try {
-                    val tempFile = state.exportState.data
-                    context.contentResolver.openOutputStream(targetUri)?.use { output ->
-                        tempFile.inputStream().use { input -> input.copyTo(output) }
-                    }
-                    Toast.makeText(context, backupSavedMsg, Toast.LENGTH_SHORT).show()
-                } catch (_: Exception) {
+    fun saveExportToUri(tempFile: File, targetUri: Uri, successMsg: String) {
+        coroutineScope.launch(Dispatchers.IO) {
+            try {
+                context.contentResolver.openOutputStream(targetUri)?.use { output ->
+                    tempFile.inputStream().use { input -> input.copyTo(output) }
+                }
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(context, successMsg, Toast.LENGTH_SHORT).show()
+                }
+            } catch (_: Exception) {
+                withContext(Dispatchers.Main) {
                     Toast.makeText(context, failedToSaveMsg, Toast.LENGTH_SHORT).show()
-                } finally {
+                }
+            } finally {
+                if (tempFile.exists()) tempFile.delete()
+                withContext(Dispatchers.Main) {
                     onAction(SettingsAction.ResetBackup)
                 }
             }
+        }
+    }
+
+    val saveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri ->
+        val tempFile = (state.exportState as? AsyncOp.Success)?.data
+        if (uri != null && tempFile != null) {
+            saveExportToUri(tempFile, uri, backupSavedMsg)
+        } else {
+            onAction(SettingsAction.ResetBackup)
         }
     }
 
@@ -116,20 +128,11 @@ fun DataSyncSettingsScreen() {
     val saveMarkdownLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/zip")
     ) { uri ->
-        uri?.let { targetUri ->
-            if (state.exportMarkdownState is AsyncOp.Success) {
-                try {
-                    val tempFile = state.exportMarkdownState.data
-                    context.contentResolver.openOutputStream(targetUri)?.use { output ->
-                        tempFile.inputStream().use { input -> input.copyTo(output) }
-                    }
-                    Toast.makeText(context, markdownExportSavedMsg, Toast.LENGTH_SHORT).show()
-                } catch (_: Exception) {
-                    Toast.makeText(context, failedToSaveMsg, Toast.LENGTH_SHORT).show()
-                } finally {
-                    onAction(SettingsAction.ResetBackup)
-                }
-            }
+        val tempFile = (state.exportMarkdownState as? AsyncOp.Success)?.data
+        if (uri != null && tempFile != null) {
+            saveExportToUri(tempFile, uri, markdownExportSavedMsg)
+        } else {
+            onAction(SettingsAction.ResetBackup)
         }
     }
 
@@ -301,7 +304,9 @@ fun DataSyncSettingsScreen() {
         }
     }
 
-    Scaffold(
+    val isDockedSecondaryPane = LocalIsDockedSecondaryPane.current
+
+    JuneScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             JuneTopAppBar(
@@ -309,7 +314,9 @@ fun DataSyncSettingsScreen() {
                 scrollBehavior = scrollBehavior,
                 title = { Text(text = stringResource(R.string.data_and_sync)) },
                 navigationIcon = {
-                    JuneBackButton(onClick = { navigator.navigateBack() })
+                    if (!isDockedSecondaryPane) {
+                        JuneBackButton(onClick = { navigator.navigateBack() })
+                    }
                 },
                 actions = {
                     BackupRestoreIndicator(
@@ -327,10 +334,8 @@ fun DataSyncSettingsScreen() {
         }
     ) { innerPadding ->
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = innerPadding.calculateTopPadding()),
-            contentPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding())
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = innerPadding
         ) {
             item {
                 SettingSection {

@@ -1,43 +1,29 @@
 package com.denser.june.presentation.screens.home.journals
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.animation.*
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.denser.june.core.R
-import com.denser.june.core.domain.model.enums.TimeFormat
 import com.denser.june.core.domain.model.Journal
+import com.denser.june.core.domain.model.enums.TimeFormat
 import com.denser.june.core.utils.toLocalDate
-import com.denser.june.presentation.components.journal.DayJournalGroupData
-import com.denser.june.presentation.components.journal.ExportJournalSheet
-import com.denser.june.presentation.components.JunePlaceholderPage
-import com.denser.june.presentation.screens.home.components.dayJournalGroup
-import com.denser.june.presentation.components.journal.JournalCard
-import com.denser.june.presentation.components.journal.JournalOptionsSheet
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import com.denser.june.presentation.components.JuneConnectedButtonGroup
+import com.denser.june.presentation.components.JunePlaceholderPage
+import com.denser.june.presentation.components.journal.*
+import com.denser.june.presentation.navigation.*
+import com.denser.june.presentation.screens.home.components.dayJournalGroup
 import com.denser.june.presentation.utils.UiUtils
-import com.denser.june.presentation.navigation.AppNavigator
-import com.denser.june.presentation.navigation.Route
-import com.denser.june.presentation.components.journal.HighlightJournalCard
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -127,15 +113,16 @@ fun JournalsPage(
     )
 
     val journals = feedState.journals
+    val dayGroups = feedState.dayGroups
 
-    val dayGroups = remember(journals) {
-        journals
-            .groupBy { it.dateTime.toLocalDate() }
-            .map { (date, journalsOnDay) -> DayJournalGroupData(date, journalsOnDay) }
-    }
+    val isSplitActive = LocalIsSplitLayoutActive.current
+    val activeJournalId = if (isSplitActive) LocalEditorSwitchCoordinator.current?.activeJournalId else null
 
     Surface(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             AnimatedVisibility(
                 visible = isSearchActive,
                 enter = expandVertically() + fadeIn(),
@@ -222,7 +209,9 @@ fun JournalsPage(
 
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .widthIn(max = 760.dp)
+                    .fillMaxSize(),
                 contentPadding = PaddingValues(vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
@@ -268,7 +257,7 @@ fun JournalsPage(
                     val recentJournalId = if (isFilteringOrSearching) null else journals.firstOrNull()?.id
 
                     if (!isFilteringOrSearching && recentJournalId != null) {
-                        item(key = "header_recent") {
+                        item(key = "header_recent", contentType = "section_header") {
                             SectionHeader(
                                 title = stringResource(R.string.recent),
                                 modifier = Modifier
@@ -284,7 +273,7 @@ fun JournalsPage(
                         val containsRecent = recentJournalId != null && dayGroup.journals.firstOrNull()?.id == recentJournalId
 
                         if (!isFilteringOrSearching && !hasShownMoreHeader && !containsRecent && recentJournalId != null) {
-                            item(key = "header_more_${dayGroup.date}") {
+                            item(key = "header_more_${dayGroup.date}", contentType = "section_header") {
                                 SectionHeader(
                                     title = stringResource(R.string.more_entries),
                                     modifier = Modifier
@@ -300,6 +289,7 @@ fun JournalsPage(
                             journals = dayGroup.journals,
                             is24Hour = is24Hour,
                             recentJournalId = recentJournalId,
+                            activeJournalId = activeJournalId,
                             onToggleBookmark = { id -> viewModel.toggleBookmark(id) },
                             onJournalClick = { journal ->
                                 navigator.navigateTo(Route.Editor(journal.id), isSingleTop = true)

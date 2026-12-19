@@ -1,37 +1,25 @@
 package com.denser.june.presentation.components.lightbox
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.nestedscroll.*
+import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.unit.*
 import com.denser.june.core.domain.model.Journal
 import com.denser.june.core.media.exif.model.MediaMetadata
+import com.denser.june.presentation.components.JuneCloseButton
 import com.denser.june.presentation.components.sheets.MediaInfoSheetContent
+import com.denser.june.presentation.utils.safeHorizontalInsetsPadding
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -251,6 +239,91 @@ fun LightboxInfoBottomSheet(
                             measuredContentHeightPx = size.height
                         }
                     }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun LightboxInfoSidePanel(
+    onDismiss: () -> Unit,
+    metadata: MediaMetadata?,
+    dateTime: Long?,
+    parentJournal: Journal?,
+    isJournalNavigationEnabled: Boolean,
+    isMediaBackedUp: Boolean,
+    isPendingSync: Boolean,
+    syncProvider: String?,
+    isCompressing: Boolean,
+    canCompressFurther: Boolean,
+    allowCompression: Boolean,
+    onJournalClick: () -> Unit,
+    onCompressClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val swipeAccumulator = remember { floatArrayOf(0f) }
+
+    Surface(
+        modifier = modifier
+            .width(360.dp)
+            .fillMaxHeight()
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { swipeAccumulator[0] = 0f },
+                    onHorizontalDrag = { _, dragAmount ->
+                        if (dragAmount > 0f) {
+                            swipeAccumulator[0] += dragAmount
+                            if (swipeAccumulator[0] > 64f) {
+                                swipeAccumulator[0] = 0f
+                                onDismiss()
+                            }
+                        } else {
+                            swipeAccumulator[0] = (swipeAccumulator[0] + dragAmount).coerceAtLeast(0f)
+                        }
+                    }
+                )
+            },
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp),
+        tonalElevation = 2.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .safeHorizontalInsetsPadding()
+                .navigationBarsPadding()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.End
+            ) {
+                JuneCloseButton(onClick = onDismiss)
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+            ) {
+                MediaInfoSheetContent(
+                    metadata = metadata,
+                    dateTime = dateTime,
+                    parentJournal = parentJournal,
+                    isJournalNavigationEnabled = isJournalNavigationEnabled,
+                    isMediaBackedUp = isMediaBackedUp,
+                    isPendingSync = isPendingSync,
+                    syncProvider = syncProvider,
+                    isCompressing = isCompressing,
+                    canCompressFurther = canCompressFurther,
+                    allowCompression = allowCompression,
+                    onJournalClick = onJournalClick,
+                    onCompressClick = onCompressClick
                 )
             }
         }

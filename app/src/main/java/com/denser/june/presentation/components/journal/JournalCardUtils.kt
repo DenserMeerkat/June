@@ -43,16 +43,23 @@ fun rememberCleanJournalContent(journal: Journal): String {
     }
 }
 
+private val SingleJournalShape = RoundedCornerShape(24.dp)
+private val TopJournalShape = RoundedCornerShape(
+    topStart = 24.dp, topEnd = 24.dp, bottomStart = 8.dp, bottomEnd = 8.dp
+)
+private val MiddleJournalShape = RoundedCornerShape(8.dp)
+private val BottomJournalShape = RoundedCornerShape(
+    topStart = 8.dp, topEnd = 8.dp, bottomStart = 24.dp, bottomEnd = 24.dp
+)
+
+internal val DefaultCardMediaOperations = MediaOperations(onMediaClick = null)
+
 fun rememberJournalGroupShape(index: Int, totalCount: Int): RoundedCornerShape {
     return when {
-        totalCount <= 1 -> RoundedCornerShape(24.dp)
-        index == 0 -> RoundedCornerShape(
-            topStart = 24.dp, topEnd = 24.dp, bottomStart = 8.dp, bottomEnd = 8.dp
-        )
-        index == totalCount - 1 -> RoundedCornerShape(
-            topStart = 8.dp, topEnd = 8.dp, bottomStart = 24.dp, bottomEnd = 24.dp
-        )
-        else -> RoundedCornerShape(8.dp)
+        totalCount <= 1 -> SingleJournalShape
+        index == 0 -> TopJournalShape
+        index == totalCount - 1 -> BottomJournalShape
+        else -> MiddleJournalShape
     }
 }
 

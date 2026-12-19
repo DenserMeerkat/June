@@ -79,6 +79,62 @@ object MediaStorageManager {
         return CleanOrphanResult(deletedFilesCount = deletedCount, freedBytes = freedBytes)
     }
 
+    fun cleanStaleCacheFiles(
+        context: Context,
+        activePaths: Collection<String>,
+        staleTempAgeMs: Long = 60L * 60L * 1000L,
+        staleCaptureAgeMs: Long = 24L * 60L * 60L * 1000L
+    ): CleanOrphanResult {
+        val activeFileNames = activePaths.map { File(it).name }.toSet()
+        val now = System.currentTimeMillis()
+        var deletedCount = 0
+        var freedBytes = 0L
+
+        val stalePrefixes = listOf(
+            "JuneBackup_",
+            "JuneMarkdownExport_",
+            "diarium_import_",
+            "daily_you_",
+            "preview_",
+            "comp_"
+        )
+
+        context.cacheDir.listFiles()?.forEach { file ->
+            if (!file.isFile) return@forEach
+            val age = now - file.lastModified()
+            val shouldDelete = when {
+                file.name.startsWith("uncompressed_") ->
+                    file.name.removePrefix("uncompressed_") !in activeFileNames
+                file.name.endsWith(".zip", ignoreCase = true) ->
+                    age > staleTempAgeMs
+                stalePrefixes.any { file.name.startsWith(it) } ->
+                    age > staleTempAgeMs
+                else -> false
+            }
+            if (shouldDelete) {
+                val size = file.length()
+                if (file.delete()) {
+                    deletedCount++
+                    freedBytes += size
+                }
+            }
+        }
+
+        context.externalCacheDir?.listFiles()?.forEach { file ->
+            if (!file.isFile) return@forEach
+            val age = now - file.lastModified()
+            if (age > staleCaptureAgeMs && (file.name.startsWith("JPEG_") || file.name.startsWith("MP4_"))) {
+                val size = file.length()
+                if (file.delete()) {
+                    deletedCount++
+                    freedBytes += size
+                }
+            }
+        }
+
+        return CleanOrphanResult(deletedFilesCount = deletedCount, freedBytes = freedBytes)
+    }
+
     fun migrateLegacyMediaStorage(context: Context) {
         try {
             val legacyDir = File(context.filesDir, "journal_media")
