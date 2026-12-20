@@ -31,6 +31,8 @@ fun EditorMetadataBar(
     onDatePickerOpen: () -> Unit,
     onTimePickerOpen: () -> Unit,
     onTagsClick: () -> Unit,
+    suggestedTags: List<String> = emptyList(),
+    onTagSuggestionClick: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
@@ -109,12 +111,14 @@ fun EditorMetadataBar(
         }
 
         AnimatedVisibility(
-            visible = resolvedTags.isNotEmpty(),
+            visible = resolvedTags.isNotEmpty() || suggestedTags.isNotEmpty(),
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut()
         ) {
             TagStrip(
                 tags = resolvedTags,
+                suggestedTags = suggestedTags,
+                onSuggestionClick = onTagSuggestionClick,
                 enabled = enabled,
                 onLongClick = onTagsClick,
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp),
