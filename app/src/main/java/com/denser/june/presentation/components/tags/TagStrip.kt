@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -25,6 +26,7 @@ import androidx.compose.ui.zIndex
 import com.denser.june.core.domain.model.Tag
 import com.denser.june.core.domain.model.enums.TagCategory
 import com.denser.june.presentation.plus.LocalIsPlus
+import com.denser.june.presentation.utils.TagUiUtils
 import com.denser.june.presentation.utils.TagUiUtils.toComposeShape
 import kotlin.math.roundToInt
 
@@ -44,9 +46,11 @@ fun TagStrip(
     onLongClick: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
     avatarBorderColor: Color = MaterialTheme.colorScheme.surface,
-    chipContainerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow
+    chipContainerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    suggestedTags: List<String> = emptyList(),
+    onSuggestionClick: (String) -> Unit = {}
 ) {
-    if (tags.isEmpty()) return
+    if (tags.isEmpty() && suggestedTags.isEmpty()) return
 
     val groupedTags = remember(tags) {
         TAG_STRIP_CATEGORY_ORDER.mapNotNull { category ->
@@ -97,6 +101,16 @@ fun TagStrip(
                     chipContainerColor = chipContainerColor
                 )
             }
+        }
+        suggestedTags.forEach { tag ->
+            SuggestionChip(
+                onClick = { onSuggestionClick(tag) },
+                enabled = enabled,
+                label = { Text(text = tag, maxLines = 1) },
+                colors = TagUiUtils.getTagSuggestionChipColors(tag),
+                border = null,
+                shape = CircleShape
+            )
         }
     }
 }

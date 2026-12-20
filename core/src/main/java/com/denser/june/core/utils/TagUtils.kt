@@ -14,6 +14,9 @@ object TagUtils {
     private val NEWLINE_TAB_RUN_REGEX = Regex("[\\n\\r\\t]+")
     private val NEWLINE_TAB_REGEX = Regex("[\\n\\r\\t]")
     private val INVALID_HANDLE_CHARS_REGEX = Regex("[^\\p{L}\\p{N}_-]")
+    private val INLINE_TAG_REGEX = Regex(
+        """(?<![\p{L}\p{N}_@#])[@#][\p{L}\p{N}_-]{1,24}(?![\p{L}\p{N}_@#-])"""
+    )
 
     private data class CoTagStats(
         var count: Int = 0,
@@ -32,6 +35,22 @@ object TagUtils {
 
     fun filterTagsByCategory(tags: List<String>, category: TagCategory): List<String> =
         tags.filter { getCategoryForTag(it) == category }
+
+    fun findUnassignedInlineTags(content: String, assignedTags: Collection<String>): List<String> {
+        if (content.isBlank()) return emptyList()
+
+        val assigned = assignedTags
+            .asSequence()
+            .map { it.trim().lowercase() }
+            .filter { it.isNotEmpty() }
+            .toHashSet()
+
+        return INLINE_TAG_REGEX.findAll(content)
+            .map { it.value }
+            .distinctBy { it.lowercase() }
+            .filterNot { it.lowercase() in assigned }
+            .toList()
+    }
 
     fun deriveInitials(label: String): String {
         val clean = getCleanTagName(label).trim()

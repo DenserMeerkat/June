@@ -82,6 +82,9 @@ fun EditorScreen(
             viewModel.onAction(EditorAction.UpdateTags(state.tags + trimmed))
         }
     }
+    val suggestedInlineTags = remember(state.content, state.tags) {
+        TagUtils.findUnassignedInlineTags(state.content, state.tags)
+    }
 
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
@@ -576,6 +579,8 @@ fun EditorScreen(
                                                 formattedTime = formattedTime,
                                                 tags = state.tags,
                                                 availableTags = state.availableTags,
+                                                suggestedTags = suggestedInlineTags,
+                                                onTagSuggestionClick = onTagSelect,
                                                 enabled = !isCustomizing,
                                                 onEmojiClick = {
                                                     if (!isCustomizing) {
