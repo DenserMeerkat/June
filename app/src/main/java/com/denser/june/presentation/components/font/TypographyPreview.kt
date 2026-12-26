@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -19,15 +20,20 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.denser.hyphen.state.HyphenTextState
+import com.denser.hyphen.ui.interaction.hyphenInteractions
 import com.denser.hyphen.ui.material3.HyphenTextField
-import com.denser.hyphen.ui.style.BlockquoteStyle
+import com.denser.hyphen.ui.style.BulletListStyle
 import com.denser.hyphen.ui.style.HyphenStyleConfig
-import com.denser.hyphen.ui.style.ListItemStyle
+import com.denser.hyphen.ui.style.OrderedListStyle
+import com.denser.hyphen.ui.style.PillStyle
 import com.denser.june.core.R
 import com.denser.june.core.domain.model.FontVariationConfig
 import com.denser.june.core.domain.model.Journal
 import com.denser.june.core.domain.model.JournalLocation
 import com.denser.june.presentation.screens.editor.components.EditorMetadataBar
+import com.denser.june.presentation.screens.editor.components.JuneCodeCopyButton
+import com.denser.june.presentation.screens.editor.components.JuneCodeHighlighter
+import com.denser.june.presentation.screens.editor.components.JuneCodeLanguagePicker
 import com.denser.june.presentation.screens.home.timeline.components.journal.TimelineJournalCard
 import com.denser.june.presentation.theme.provideTypography
 import com.denser.june.presentation.utils.UiUtils
@@ -147,8 +153,20 @@ Bartosz said we were just chasing an adventure, but @Martha and I knew better. N
             )
 
             Box(modifier = Modifier.fillMaxWidth()) {
+                val colorScheme = MaterialTheme.colorScheme
+                val isDark = colorScheme.background.luminance() < 0.5f
+                val codeHighlighter = remember(isDark) { JuneCodeHighlighter.forTheme(isDark) }
+                val previewInteractions = remember {
+                    hyphenInteractions {
+                        codeBlock = codeBlock.copy(
+                            headerEnd = { scope -> JuneCodeLanguagePicker(scope) },
+                            footerEnd = { scope -> JuneCodeCopyButton(scope) },
+                        )
+                    }
+                }
                 HyphenTextField(
                     state = hyphenState,
+                    interactions = previewInteractions,
                     showDefaultSuggestionsPopup = false,
                     triggerPopup = {},
                     modifier = Modifier.fillMaxWidth(),
@@ -161,73 +179,87 @@ Bartosz said we were just chasing an adventure, but @Martha and I knew better. N
                     },
                     keyboardOptions = KeyboardOptions.Default,
                     colors = UiUtils.getTransparentTextFieldColors().copy(
-                        unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                        focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
-                        focusedTextColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
+                        unfocusedPlaceholderColor = colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                        focusedPlaceholderColor = colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                        unfocusedTextColor = colorScheme.onSurface.copy(alpha = 0.8f),
+                        focusedTextColor = colorScheme.onSurface.copy(alpha = 0.8f)
                     ),
-                    styleConfig = HyphenStyleConfig(
-                        boldStyle = SpanStyle(
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        ),
-                        italicStyle = SpanStyle(
-                            fontStyle = FontStyle.Italic,
-                            color = MaterialTheme.colorScheme.primary
-                        ),
-                        strikethroughStyle = SpanStyle(
-                            textDecoration = TextDecoration.LineThrough,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                        ),
-                        highlightStyle = SpanStyle(
-                            background = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
-                        ),
-                        inlineCodeStyle = SpanStyle(
-                            background = MaterialTheme.colorScheme.surfaceVariant,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 14.sp
-                        ),
-                        blockquoteSpanStyle = SpanStyle(
-                            fontStyle = FontStyle.Italic,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        ),
-                        blockquoteStyle = BlockquoteStyle(
-                            backgroundColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
-                            borderColor = MaterialTheme.colorScheme.primary
-                        ),
-                        h1Style = SpanStyle(fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface),
-                        h2Style = SpanStyle(fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface),
-                        h3Style = SpanStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface),
-                        h4Style = SpanStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface),
-                        h5Style = SpanStyle(fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface),
-                        h6Style = SpanStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 0.5.sp),
-                        bulletListStyle = ListItemStyle(
-                            prefixStyle = SpanStyle(
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        ),
-                        orderedListStyle = ListItemStyle(
-                            prefixStyle = SpanStyle(
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        ),
-                        linkStyle = SpanStyle(
-                            color = MaterialTheme.colorScheme.primary,
-                            textDecoration = TextDecoration.Underline
-                        ),
-                        mentionStyles = mapOf(
-                            "person" to SpanStyle(
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Medium
+                    styleConfig = HyphenStyleConfig.system {
+                        inline = inline.copy(
+                            bold = SpanStyle(
+                                fontWeight = FontWeight.SemiBold,
+                                color = colorScheme.onSurface,
                             ),
-                            "topic" to SpanStyle(
-                                color = MaterialTheme.colorScheme.tertiary,
-                                fontWeight = FontWeight.Medium
-                            )
+                            italic = SpanStyle(
+                                fontStyle = FontStyle.Italic,
+                                color = colorScheme.primary,
+                            ),
+                            strikethrough = SpanStyle(
+                                textDecoration = TextDecoration.LineThrough,
+                                color = colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            ),
+                            highlight = SpanStyle(
+                                color = colorScheme.onSecondaryContainer,
+                            ),
+                            highlightPill = PillStyle(
+                                backgroundColor = colorScheme.secondaryContainer.copy(alpha = 0.6f),
+                            ),
                         )
-                    )
+                        code = code.copy(
+                            inlineStyle = SpanStyle(
+                                color = colorScheme.onSurfaceVariant,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 14.sp,
+                            ),
+                            inlinePill = PillStyle(
+                                backgroundColor = colorScheme.surfaceVariant,
+                            ),
+                            blockBackground = colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            blockCornerRadius = 12.sp,
+                            fenceMarkerColor = colorScheme.onSurfaceVariant,
+                            highlighter = codeHighlighter,
+                        )
+                        blockquote = blockquote.copy(
+                            textStyle = SpanStyle(
+                                fontStyle = FontStyle.Italic,
+                                color = colorScheme.onSurfaceVariant,
+                            ),
+                            backgroundColor = colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
+                            barColor = colorScheme.primary,
+                        )
+                        headings = headings.copy(
+                            h1 = SpanStyle(fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface),
+                            h2 = SpanStyle(fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface),
+                            h3 = SpanStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface),
+                            h4 = SpanStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface),
+                            h5 = SpanStyle(fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface),
+                            h6 = SpanStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurfaceVariant, letterSpacing = 0.5.sp),
+                        )
+                        lists = lists.copy(
+                            bullet = BulletListStyle(prefixStyle = SpanStyle(color = colorScheme.primary)),
+                            ordered = OrderedListStyle(prefixStyle = SpanStyle(color = colorScheme.primary)),
+                        )
+                        divider = divider.copy(
+                            color = colorScheme.outlineVariant,
+                            revealedTextColor = colorScheme.onSurfaceVariant,
+                        )
+                        link = SpanStyle(
+                            color = colorScheme.primary,
+                            textDecoration = TextDecoration.Underline,
+                        )
+                        mentions = mentions.copy(
+                            byScheme = mapOf(
+                                "person" to SpanStyle(
+                                    color = colorScheme.primary,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                "topic" to SpanStyle(
+                                    color = colorScheme.tertiary,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                            ),
+                        )
+                    },
                 )
 
                 Box(

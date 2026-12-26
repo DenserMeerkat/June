@@ -275,6 +275,18 @@ private fun FormatButtonsContent(state: HyphenTextState) {
             onClick = { state.toggleStyle(MarkupStyle.InlineCode) }
         )
         FormatToggleButton(
+            icon = R.drawable.code_blocks_24px,
+            contentDescription = "Code Block",
+            isActive = state.isInCodeBlock(),
+            onClick = { state.toggleCodeBlock() }
+        )
+        FormatToggleButton(
+            icon = R.drawable.horizontal_rule_24px,
+            contentDescription = "Horizontal Rule",
+            isActive = false,
+            onClick = { state.insertHorizontalRule() }
+        )
+        FormatToggleButton(
             icon = R.drawable.format_list_bulleted_24px,
             contentDescription = "Bullet List",
             isActive = state.hasStyle(MarkupStyle.BulletList),
