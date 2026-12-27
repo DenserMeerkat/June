@@ -58,7 +58,6 @@ fun EditorScreen(
     val navigator = koinInject<AppNavigator>()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val isMarkdownEnabled = state.isMarkdownEnabled
-    val isKeyboardAutocorrectEnabled = state.isKeyboardAutocorrectEnabled
     val isKeyboardCapitalizationEnabled = state.isKeyboardCapitalizationEnabled
     val editorLayoutDirection = state.editorLayoutDirection
     val scrollState = rememberScrollState()
@@ -537,8 +536,7 @@ fun EditorScreen(
                                                     )
                                                 },
                                                 keyboardOptions = KeyboardOptions(
-                                                    capitalization = if (isKeyboardCapitalizationEnabled) KeyboardCapitalization.Sentences else KeyboardCapitalization.None,
-                                                    autoCorrectEnabled = isKeyboardAutocorrectEnabled
+                                                    capitalization = if (isKeyboardCapitalizationEnabled) KeyboardCapitalization.Sentences else KeyboardCapitalization.None
                                                 ),
                                                 textStyle = titleTextStyle,
                                                 colors = UiUtils.getTransparentTextFieldColors()
@@ -624,7 +622,6 @@ fun EditorScreen(
                                         onFocusChanged = { isEditorFocused = it },
                                         focusRequester = contentFocusRequester,
                                         isMarkdownEnabled = isMarkdownEnabled,
-                                        isKeyboardAutocorrectEnabled = isKeyboardAutocorrectEnabled,
                                         isKeyboardCapitalizationEnabled = isKeyboardCapitalizationEnabled,
                                         editorLayoutDirection = editorLayoutDirection,
                                         fontFamily = journalFontFamily,
@@ -657,6 +654,7 @@ fun EditorScreen(
                             if (!isFontMode && !isColorMode && isEditorFocused && isMarkdownEnabled) {
                                 EditorToolbar(
                                     state = hyphenState,
+                                    toolbarConfig = state.editorToolbarConfig,
                                     activeTrigger = activeTrigger,
                                     tagSuggestions = state.tagSuggestions,
                                     currentTags = state.tags,

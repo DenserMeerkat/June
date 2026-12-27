@@ -64,18 +64,18 @@ class SettingsBackupRepoImpl(
 
         val isMarkdown = journalPreferences.isMarkdownEnabled().first()
         val alwaysOpenNote = journalPreferences.alwaysOpenNewNote().first()
-        val autocorrect = journalPreferences.isKeyboardAutocorrectEnabled().first()
         val capitalization = journalPreferences.isKeyboardCapitalizationEnabled().first()
         val layoutDirection = journalPreferences.editorLayoutDirection().first()
         val forceLtr = journalPreferences.isForceLtrUiEnabled().first()
+        val toolbarConfig = journalPreferences.editorToolbarConfig().first().normalize()
 
         val editor = EditorSettingsBackup(
             isMarkdownEnabled = isMarkdown,
             alwaysOpenNewNote = alwaysOpenNote,
-            keyboardAutocorrect = autocorrect,
             keyboardCapitalization = capitalization,
             layoutDirection = layoutDirection.name,
-            forceLtrUi = forceLtr
+            forceLtrUi = forceLtr,
+            toolbarConfig = toolbarConfig
         )
 
         val autoTime = journalPreferences.isAutoTimeEnabled().first()
@@ -178,12 +178,14 @@ class SettingsBackupRepoImpl(
         backup.editor?.let {
             journalPreferences.setMarkdownEnabled(it.isMarkdownEnabled)
             journalPreferences.setAlwaysOpenNewNote(it.alwaysOpenNewNote)
-            journalPreferences.setKeyboardAutocorrectEnabled(it.keyboardAutocorrect)
             journalPreferences.setKeyboardCapitalizationEnabled(it.keyboardCapitalization)
             runCatching { EditorLayoutDirection.valueOf(it.layoutDirection) }.getOrNull()?.let { dir ->
                 journalPreferences.setEditorLayoutDirection(dir)
             }
             journalPreferences.setForceLtrUiEnabled(it.forceLtrUi)
+            it.toolbarConfig?.let { config ->
+                journalPreferences.setEditorToolbarConfig(config.normalize())
+            }
         }
 
         backup.general?.let {

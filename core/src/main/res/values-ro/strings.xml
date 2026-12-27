@@ -198,9 +198,8 @@
     <string name="compress_videos">Comprimă video-urile</string>
     <string name="compress_audio">Comprimă fișierele audio</string>
     <string name="importing_audio">Importă audio…</string>
-    <string name="markdown_editor">Editor markdown</string>
-    <string name="markdown_editor_desc">Formatare text bogat activată</string>
-    <string name="plain_text_mode">Mod text simplu</string>
+    <string name="markdown">Markdown</string>
+    <string name="edit_toolbar">Editează bara de instrumente</string>
     <string name="reminders">Reamintiri</string>
     <string name="reminders_desc">Setează reamintiri jurnal</string>
     <string name="start_of_week">Începutul săptămânii</string>

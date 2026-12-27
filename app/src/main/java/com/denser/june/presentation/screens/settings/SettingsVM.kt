@@ -26,6 +26,7 @@ import com.denser.june.core.domain.model.FontVariationConfig
 import com.denser.june.presentation.utils.AsyncOp
 import com.denser.june.presentation.utils.toAsyncOp
 import com.denser.june.core.domain.model.enums.EditorLayoutDirection
+import com.denser.june.core.domain.model.enums.EditorToolbarConfig
 import com.denser.june.core.domain.model.enums.ThemeMode
 import com.denser.june.core.domain.model.enums.MapTheme
 import com.denser.june.core.domain.model.enums.TimeFormat
@@ -138,7 +139,7 @@ class SettingsVM(
             privacyPrefs.getSecurityQuestionFlow(),
             privacyPrefs.getSecurityAnswerHashFlow(),
             journalPrefs.alwaysOpenNewNote(),
-            journalPrefs.isKeyboardAutocorrectEnabled(),
+            journalPrefs.editorToolbarConfig(),
             journalPrefs.isKeyboardCapitalizationEnabled(),
             journalPrefs.editorLayoutDirection(),
             journalPrefs.isForceLtrUiEnabled(),
@@ -184,7 +185,8 @@ class SettingsVM(
             securityQuestion = array[18] as String?,
             securityAnswerHash = array[19] as String?,
             alwaysOpenNewNote = array[20] as Boolean,
-            isKeyboardAutocorrectEnabled = array[21] as Boolean,
+            editorToolbarConfig = (array[21] as? EditorToolbarConfig)
+                ?: EditorToolbarConfig.DEFAULT,
             isKeyboardCapitalizationEnabled = array[22] as Boolean,
             editorLayoutDirection = array[23] as EditorLayoutDirection,
             isForceLtrUi = array[24] as Boolean,
@@ -353,8 +355,9 @@ class SettingsVM(
                 is SettingsAction.OnMapThemeChange -> journalPrefs.setMapTheme(action.theme)
                 is SettingsAction.OnMarkdownToggle -> journalPrefs.setMarkdownEnabled(action.enabled)
                 is SettingsAction.OnAlwaysOpenNewNoteToggle -> journalPrefs.setAlwaysOpenNewNote(action.enabled)
-                is SettingsAction.OnKeyboardAutocorrectToggle -> journalPrefs.setKeyboardAutocorrectEnabled(action.enabled)
                 is SettingsAction.OnKeyboardCapitalizationToggle -> journalPrefs.setKeyboardCapitalizationEnabled(action.enabled)
+                is SettingsAction.OnEditorToolbarConfigChange -> journalPrefs.setEditorToolbarConfig(action.config)
+                SettingsAction.OnResetEditorToolbarConfig -> journalPrefs.setEditorToolbarConfig(EditorToolbarConfig.DEFAULT)
                 is SettingsAction.OnEditorLayoutDirectionChange -> journalPrefs.setEditorLayoutDirection(action.direction)
                 is SettingsAction.OnForceLtrUiToggle -> journalPrefs.setForceLtrUiEnabled(action.enabled)
                 is SettingsAction.OnCompressPhotosToggle -> journalPrefs.setCompressPhotosEnabled(action.enabled)

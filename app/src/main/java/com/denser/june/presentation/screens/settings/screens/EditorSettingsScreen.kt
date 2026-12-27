@@ -47,14 +47,14 @@ fun EditorSettingsScreen() {
             item {
                 SettingSection {
                     MarkdownEditorTile()
-                    EditorDirectionTile()
+                    EditorToolbarTile()
                 }
             }
 
             item {
                 SettingSection {
                     KeyboardCapitalizationTile()
-                    KeyboardAutocorrectTile()
+                    EditorDirectionTile()
                 }
             }
 

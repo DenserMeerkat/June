@@ -97,19 +97,19 @@ class EditorVM(
                     journalPrefs.isMarkdownEnabled()
                 ) { startDay, format, markdown -> Triple(startDay, format, markdown) },
                 combine(
-                    journalPrefs.isKeyboardAutocorrectEnabled(),
                     journalPrefs.isKeyboardCapitalizationEnabled(),
-                    journalPrefs.editorLayoutDirection()
-                ) { autocorrect, capitalization, direction -> Triple(autocorrect, capitalization, direction) }
-            ) { (startDay, format, markdown), (autocorrect, capitalization, direction) ->
+                    journalPrefs.editorLayoutDirection(),
+                    journalPrefs.editorToolbarConfig()
+                ) { capitalization, direction, toolbarConfig -> Triple(capitalization, direction, toolbarConfig) }
+            ) { (startDay, format, markdown), (capitalization, direction, toolbarConfig) ->
                 { current: EditorState ->
                     current.copy(
                         startOfWeek = startDay,
                         timeFormat = format,
                         isMarkdownEnabled = markdown,
-                        isKeyboardAutocorrectEnabled = autocorrect,
                         isKeyboardCapitalizationEnabled = capitalization,
-                        editorLayoutDirection = direction
+                        editorLayoutDirection = direction,
+                        editorToolbarConfig = toolbarConfig
                     )
                 }
             }.collect { updater ->

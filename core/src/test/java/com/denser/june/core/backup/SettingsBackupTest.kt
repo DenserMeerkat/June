@@ -79,10 +79,11 @@ class SettingsBackupTest {
             editor = EditorSettingsBackup(
                 isMarkdownEnabled = true,
                 alwaysOpenNewNote = true,
-                keyboardAutocorrect = false,
                 keyboardCapitalization = false,
                 layoutDirection = "LTR",
-                forceLtrUi = true
+                forceLtrUi = true,
+                toolbarConfig = EditorToolbarConfig.DEFAULT
+                    .withItemEnabled(EditorToolbarItem.H1, enabled = false)
             ),
             general = GeneralSettingsBackup(
                 autoTimeEnabled = true,
@@ -276,10 +277,13 @@ class SettingsBackupTest {
             editor = EditorSettingsBackup(
                 isMarkdownEnabled = false,
                 alwaysOpenNewNote = true,
-                keyboardAutocorrect = false,
                 keyboardCapitalization = false,
                 layoutDirection = "RTL",
-                forceLtrUi = false
+                forceLtrUi = false,
+                toolbarConfig = EditorToolbarConfig.DEFAULT
+                    .withMovedSection(fromIndex = 3, toIndex = 0)
+                    .withItemEnabled(EditorToolbarItem.H1, enabled = false)
+                    .withItemEnabled(EditorToolbarItem.ITALIC, enabled = false)
             ),
             general = GeneralSettingsBackup(
                 autoTimeEnabled = true,
@@ -328,6 +332,18 @@ class SettingsBackupTest {
         assertFalse(fakeJournalPrefs.isMarkdownEnabled().first())
         assertTrue(fakeJournalPrefs.alwaysOpenNewNote().first())
         assertEquals(EditorLayoutDirection.RTL, fakeJournalPrefs.editorLayoutDirection().first())
+        val restoredToolbar = fakeJournalPrefs.editorToolbarConfig().first()
+        assertEquals(
+            listOf(
+                EditorToolbarGroup.HEADING,
+                EditorToolbarGroup.INLINE,
+                EditorToolbarGroup.BLOCK,
+                EditorToolbarGroup.LIST,
+            ),
+            restoredToolbar.sectionOrder
+        )
+        assertFalse(restoredToolbar.itemsIn(EditorToolbarGroup.HEADING).first { it.item == EditorToolbarItem.H1 }.enabled)
+        assertFalse(restoredToolbar.itemsIn(EditorToolbarGroup.INLINE).first { it.item == EditorToolbarItem.ITALIC }.enabled)
 
         // Verify general
         assertTrue(fakeJournalPrefs.isAutoTimeEnabled().first())
@@ -367,9 +383,9 @@ class SettingsBackupTest {
         private val _maptilerKey = MutableStateFlow(maptilerKey)
         private val _stadiaKey = MutableStateFlow(stadiaKey)
         private val _alwaysOpenNote = MutableStateFlow(false)
-        private val _autocorrect = MutableStateFlow(true)
         private val _capitalization = MutableStateFlow(true)
         private val _layoutDirection = MutableStateFlow(EditorLayoutDirection.AUTO)
+        private val _toolbarConfig = MutableStateFlow(EditorToolbarConfig.DEFAULT)
         private val _forceLtr = MutableStateFlow(true)
         private val _compressPhotos = MutableStateFlow(false)
         private val _photoQuality = MutableStateFlow(80)
@@ -407,10 +423,10 @@ class SettingsBackupTest {
         override suspend fun setMapProviderVerified(provider: MapStyleProvider, verified: Boolean) {}
         override fun alwaysOpenNewNote(): Flow<Boolean> = _alwaysOpenNote
         override suspend fun setAlwaysOpenNewNote(enabled: Boolean) { _alwaysOpenNote.value = enabled }
-        override fun isKeyboardAutocorrectEnabled(): Flow<Boolean> = _autocorrect
-        override suspend fun setKeyboardAutocorrectEnabled(enabled: Boolean) { _autocorrect.value = enabled }
         override fun isKeyboardCapitalizationEnabled(): Flow<Boolean> = _capitalization
         override suspend fun setKeyboardCapitalizationEnabled(enabled: Boolean) { _capitalization.value = enabled }
+        override fun editorToolbarConfig(): Flow<EditorToolbarConfig> = _toolbarConfig
+        override suspend fun setEditorToolbarConfig(config: EditorToolbarConfig) { _toolbarConfig.value = config.normalize() }
         override fun editorLayoutDirection(): Flow<EditorLayoutDirection> = _layoutDirection
         override suspend fun setEditorLayoutDirection(direction: EditorLayoutDirection) { _layoutDirection.value = direction }
         override fun isForceLtrUiEnabled(): Flow<Boolean> = _forceLtr

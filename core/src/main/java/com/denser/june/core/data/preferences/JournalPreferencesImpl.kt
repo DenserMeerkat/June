@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.denser.june.core.domain.model.enums.BinRetention
 import com.denser.june.core.domain.model.enums.EditorLayoutDirection
+import com.denser.june.core.domain.model.enums.EditorToolbarConfig
 import com.denser.june.core.domain.model.enums.MapTheme
 import com.denser.june.core.domain.model.enums.ThemeMode
 import com.denser.june.core.domain.model.enums.TimeFormat
@@ -15,11 +16,14 @@ import com.denser.june.core.domain.model.enums.MapStyleProvider
 import com.denser.june.core.domain.preferences.JournalPreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
 import java.time.DayOfWeek
 
 class JournalPreferencesImpl(
     private val dataStore: DataStore<Preferences>
 ) : JournalPreferences {
+
+    private val json = Json { ignoreUnknownKeys = true }
 
     private companion object {
         val AUTO_TIME_ENABLED = booleanPreferencesKey("auto_time_enabled")
@@ -36,8 +40,8 @@ class JournalPreferencesImpl(
         val MAPTILER_KEY_VERIFIED = booleanPreferencesKey("maptiler_key_verified")
         val STADIA_KEY_VERIFIED = booleanPreferencesKey("stadia_key_verified")
         val ALWAYS_OPEN_NEW_NOTE = booleanPreferencesKey("always_open_new_note")
-        val KEYBOARD_AUTOCORRECT_ENABLED = booleanPreferencesKey("keyboard_autocorrect_enabled")
         val KEYBOARD_CAPITALIZATION_ENABLED = booleanPreferencesKey("keyboard_capitalization_enabled")
+        val EDITOR_TOOLBAR_CONFIG = stringPreferencesKey("editor_toolbar_config")
         val EDITOR_LAYOUT_DIRECTION = stringPreferencesKey("editor_layout_direction")
         val FORCE_LTR_APP_LAYOUT = booleanPreferencesKey("force_ltr_app_layout")
         val COMPRESS_PHOTOS_ENABLED = booleanPreferencesKey("compress_photos_enabled")
@@ -211,21 +215,28 @@ class JournalPreferencesImpl(
         }
     }
 
-    override fun isKeyboardAutocorrectEnabled(): Flow<Boolean> = dataStore.data
-        .map { preferences -> preferences[KEYBOARD_AUTOCORRECT_ENABLED] ?: true }
-
-    override suspend fun setKeyboardAutocorrectEnabled(enabled: Boolean) {
-        dataStore.edit { preferences ->
-            preferences[KEYBOARD_AUTOCORRECT_ENABLED] = enabled
-        }
-    }
-
     override fun isKeyboardCapitalizationEnabled(): Flow<Boolean> = dataStore.data
         .map { preferences -> preferences[KEYBOARD_CAPITALIZATION_ENABLED] ?: true }
 
     override suspend fun setKeyboardCapitalizationEnabled(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[KEYBOARD_CAPITALIZATION_ENABLED] = enabled
+        }
+    }
+
+    override fun editorToolbarConfig(): Flow<EditorToolbarConfig> = dataStore.data
+        .map { preferences ->
+            val raw = preferences[EDITOR_TOOLBAR_CONFIG] ?: return@map EditorToolbarConfig.DEFAULT
+            if (raw.isBlank()) return@map EditorToolbarConfig.DEFAULT
+            runCatching {
+                json.decodeFromString(EditorToolbarConfig.serializer(), raw).normalize()
+            }.getOrDefault(EditorToolbarConfig.DEFAULT)
+        }
+
+    override suspend fun setEditorToolbarConfig(config: EditorToolbarConfig) {
+        val normalized = config.normalize()
+        dataStore.edit { preferences ->
+            preferences[EDITOR_TOOLBAR_CONFIG] = json.encodeToString(EditorToolbarConfig.serializer(), normalized)
         }
     }
 

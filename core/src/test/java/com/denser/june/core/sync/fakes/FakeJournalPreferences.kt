@@ -21,9 +21,9 @@ class FakeJournalPreferences(
     private val _maptilerKey = MutableStateFlow("")
     private val _stadiaKey = MutableStateFlow("")
     private val _alwaysOpenNote = MutableStateFlow(false)
-    private val _autocorrect = MutableStateFlow(true)
     private val _capitalization = MutableStateFlow(true)
     private val _layoutDirection = MutableStateFlow(EditorLayoutDirection.AUTO)
+    private val _toolbarConfig = MutableStateFlow(EditorToolbarConfig.DEFAULT)
     private val _forceLtr = MutableStateFlow(true)
     private val _compressPhotos = MutableStateFlow(false)
     private val _photoQuality = MutableStateFlow(80)
@@ -61,10 +61,10 @@ class FakeJournalPreferences(
     override suspend fun setMapProviderVerified(provider: MapStyleProvider, verified: Boolean) {}
     override fun alwaysOpenNewNote(): Flow<Boolean> = _alwaysOpenNote
     override suspend fun setAlwaysOpenNewNote(enabled: Boolean) { _alwaysOpenNote.value = enabled }
-    override fun isKeyboardAutocorrectEnabled(): Flow<Boolean> = _autocorrect
-    override suspend fun setKeyboardAutocorrectEnabled(enabled: Boolean) { _autocorrect.value = enabled }
     override fun isKeyboardCapitalizationEnabled(): Flow<Boolean> = _capitalization
     override suspend fun setKeyboardCapitalizationEnabled(enabled: Boolean) { _capitalization.value = enabled }
+    override fun editorToolbarConfig(): Flow<EditorToolbarConfig> = _toolbarConfig
+    override suspend fun setEditorToolbarConfig(config: EditorToolbarConfig) { _toolbarConfig.value = config.normalize() }
     override fun editorLayoutDirection(): Flow<EditorLayoutDirection> = _layoutDirection
     override suspend fun setEditorLayoutDirection(direction: EditorLayoutDirection) { _layoutDirection.value = direction }
     override fun isForceLtrUiEnabled(): Flow<Boolean> = _forceLtr

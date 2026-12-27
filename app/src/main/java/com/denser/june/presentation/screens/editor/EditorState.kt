@@ -2,6 +2,7 @@ package com.denser.june.presentation.screens.editor
 
 import com.denser.june.core.domain.model.*
 import com.denser.june.core.domain.model.enums.EditorLayoutDirection
+import com.denser.june.core.domain.model.enums.EditorToolbarConfig
 import com.denser.june.core.domain.model.enums.TimeFormat
 import com.denser.june.core.utils.getTodayAtMidnight
 import java.time.DayOfWeek
@@ -36,9 +37,9 @@ data class EditorState(
     val startOfWeek: DayOfWeek = DayOfWeek.SUNDAY,
     val timeFormat: TimeFormat = TimeFormat.TWELVE_HOUR,
     val isMarkdownEnabled: Boolean = true,
-    val isKeyboardAutocorrectEnabled: Boolean = true,
     val isKeyboardCapitalizationEnabled: Boolean = true,
     val editorLayoutDirection: EditorLayoutDirection = EditorLayoutDirection.AUTO,
+    val editorToolbarConfig: EditorToolbarConfig = EditorToolbarConfig.DEFAULT,
     val librarySongs: List<SongDetails> = emptyList(),
     val unimportedJournalSongs: List<SongDetails> = emptyList(),
     val importingSongKeys: Set<String> = emptySet(),

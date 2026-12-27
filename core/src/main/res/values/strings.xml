@@ -266,9 +266,7 @@
     <string name="compress_videos">Compress videos</string>
     <string name="compress_audio">Compress audios</string>
     <string name="importing_audio">Importing audio…</string>
-    <string name="markdown_editor">Markdown editor</string>
-    <string name="markdown_editor_desc">Rich text formatting enabled</string>
-    <string name="plain_text_mode">Plain text mode</string>
+    <string name="markdown">Markdown</string>
     <string name="reminders">Reminders</string>
     <string name="reminders_desc">Set journaling reminders</string>
     <string name="start_of_week">Start of the week</string>
@@ -713,4 +711,5 @@
     <string name="clear_filters">Clear filters</string>
     <string name="vault_no_lock_warning">No Vault lock set</string>
     <string name="haptic_feedback">Haptic feedback</string>
+    <string name="edit_toolbar">Edit Toolbar</string>
 </resources>

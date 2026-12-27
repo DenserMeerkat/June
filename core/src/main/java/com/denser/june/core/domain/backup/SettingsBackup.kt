@@ -1,5 +1,6 @@
 package com.denser.june.core.domain.backup
 
+import com.denser.june.core.domain.model.enums.EditorToolbarConfig
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -33,10 +34,10 @@ data class FontSettingsBackup(
 data class EditorSettingsBackup(
     val isMarkdownEnabled: Boolean = true,
     val alwaysOpenNewNote: Boolean = false,
-    val keyboardAutocorrect: Boolean = true,
     val keyboardCapitalization: Boolean = true,
     val layoutDirection: String = "AUTO",
-    val forceLtrUi: Boolean = true
+    val forceLtrUi: Boolean = true,
+    val toolbarConfig: EditorToolbarConfig? = null
 )
 
 @Serializable
