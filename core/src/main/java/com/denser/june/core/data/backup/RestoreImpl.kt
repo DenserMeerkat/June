@@ -371,6 +371,7 @@ internal class BackupRestorer(
         songLibraryDir: File,
         songArtDir: File
     ): Journal {
+        val mediaKeyMap = mutableMapOf<String, String>()
         val newPaths = if (journal.images.isNotEmpty()) {
             journal.images.map { oldPath ->
                 val clean = oldPath.trim()
@@ -382,12 +383,18 @@ internal class BackupRestorer(
                     ?: extractedMediaMap["${journal.id}/$fileName"]
                     ?: extractedMediaMap[fileName]
 
-                if (mapped != null && File(mapped).exists()) {
+                val resolvedPath = if (mapped != null && File(mapped).exists()) {
                     mapped
                 } else {
                     val direct = File(mediaDir, fileName)
                     if (direct.exists()) direct.absolutePath else oldPath
                 }
+                val newFileName = File(resolvedPath).name
+                if (newFileName != fileName) {
+                    mediaKeyMap[fileName] = newFileName
+                    mediaKeyMap[clean] = newFileName
+                }
+                resolvedPath
             }
         } else {
             journal.images
@@ -413,7 +420,7 @@ internal class BackupRestorer(
             journal.audios
         }
 
-        val localizedSong = journal.songDetails?.let { song ->
+        fun localizeSong(song: SongDetails): SongDetails {
             val localAudio = song.localPreviewPath?.let {
                 val file = File(songLibraryDir, File(it).name)
                 if (file.exists()) file.absolutePath else null
@@ -422,9 +429,18 @@ internal class BackupRestorer(
                 val file = File(songArtDir, File(it).name)
                 if (file.exists()) file.absolutePath else null
             }
-            song.copy(localPreviewPath = localAudio, localThumbnailPath = localArt)
+            return song.copy(localPreviewPath = localAudio, localThumbnailPath = localArt)
         }
+        val localizedSong = journal.songDetails?.let(::localizeSong)
+        val localizedSongs = journal.songs.map(::localizeSong)
 
-        return journal.copy(images = newPaths, audios = localizedAudios, songDetails = localizedSong)
+        val remappedLayout = remapMediaKeys(journal.mediaLayout, mediaKeyMap)
+        return journal.copy(
+            images = newPaths,
+            audios = localizedAudios,
+            songDetails = localizedSong,
+            songs = localizedSongs,
+            mediaLayout = remappedLayout
+        )
     }
 }

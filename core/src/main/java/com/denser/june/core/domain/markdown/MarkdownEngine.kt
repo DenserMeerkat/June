@@ -6,6 +6,9 @@ import com.denser.june.core.domain.logging.AppLogger
 import com.denser.june.core.domain.model.Journal
 import com.denser.june.core.domain.model.JournalLocation
 import com.denser.june.core.domain.model.SongDetails
+import com.denser.june.core.domain.model.flattenAudioIds
+import com.denser.june.core.domain.model.flattenMediaPaths
+import com.denser.june.core.domain.model.reconcileMediaLayout
 import com.denser.june.core.utils.TagUtils
 import kotlinx.serialization.Serializable
 import java.io.File
@@ -119,8 +122,19 @@ object MarkdownEngine {
         }
         sb.append(content)
 
+        val resolvedLayout = if (journal.mediaLayout != null) {
+            reconcileMediaLayout(
+                images = journal.images,
+                audios = journal.audios,
+                songDetails = journal.songDetails,
+                location = journal.location,
+                savedLayout = journal.mediaLayout
+            )
+        } else null
+
         if (includeMedia) {
-            val unreferencedImages = journal.images.filter { img ->
+            val orderedImages = resolvedLayout?.let(::flattenMediaPaths) ?: journal.images
+            val unreferencedImages = orderedImages.filter { img ->
                 val fileName = File(img).name
                 !content.contains(img) && !content.contains(fileName)
             }
@@ -139,8 +153,12 @@ object MarkdownEngine {
         }
 
         if (includeAudios && journal.audios.isNotEmpty()) {
+            val orderedAudios = resolvedLayout?.let { layout ->
+                val byId = journal.audios.associateBy { it.id }
+                flattenAudioIds(layout).mapNotNull { byId[it] }
+            } ?: journal.audios
             sb.append("\n\n## Audio\n")
-            journal.audios.forEach { audio ->
+            orderedAudios.forEach { audio ->
                 val fileName = File(audio.path).name
                 val displayPath = if (!relativeAudioPathPrefix.isNullOrBlank()) {
                     "$relativeAudioPathPrefix/$fileName"

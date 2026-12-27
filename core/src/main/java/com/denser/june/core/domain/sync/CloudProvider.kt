@@ -245,6 +245,6 @@ data class SyncManifest(
     val tagMediaMetadata: Map<String, MediaSyncMeta> = emptyMap()
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 6
+        const val CURRENT_SCHEMA_VERSION = 7
     }
 }

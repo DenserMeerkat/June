@@ -3,8 +3,7 @@ package com.denser.june.core.backup
 import com.denser.june.core.data.backup.BackupExporter
 import com.denser.june.core.data.backup.BackupRestorer
 import com.denser.june.core.domain.backup.SettingsBackupRepo
-import com.denser.june.core.domain.model.Journal
-import com.denser.june.core.domain.model.Tag
+import com.denser.june.core.domain.model.*
 import com.denser.june.core.domain.model.enums.TagCategory
 import com.denser.june.core.domain.model.enums.TagShape
 import com.denser.june.core.domain.sync.TagSyncRecord
@@ -24,6 +23,7 @@ import org.junit.Test
 import java.io.File
 import java.io.FileOutputStream
 import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlin.io.path.createTempDirectory
 
@@ -201,5 +201,97 @@ class BackupAndRestoreTagsTest {
         assertEquals("Newer Reading", repo.getTagByName("#reading")?.displayName)
         assertEquals(TagShape.HEART, repo.getTagByName("#reading")?.shape)
         assertNull(repo.getTagByName("#obsolete"))
+    }
+
+    @Test
+    fun `export sanitizes songs and mediaLayout and restore preserves them`() = runTest {
+        val mediaFile = File(filesDir, "media/photo.jpg").apply {
+            parentFile?.mkdirs()
+            writeBytes(byteArrayOf(1, 2, 3))
+        }
+        val songFile = File(filesDir, "songs/library/hash1.mp3").apply {
+            parentFile?.mkdirs()
+            writeBytes(byteArrayOf(4, 5, 6))
+        }
+        val artFile = File(filesDir, "songs/art/art1.jpg").apply {
+            parentFile?.mkdirs()
+            writeBytes(byteArrayOf(7, 8, 9))
+        }
+        val song = SongDetails(
+            title = "Echoes",
+            artistName = "Band",
+            localPreviewPath = songFile.absolutePath,
+            localThumbnailPath = artFile.absolutePath
+        )
+        val layout = listOf(
+            MediaLayoutBlock.Song,
+            MediaLayoutBlock.MediaGroup(id = "g1", items = listOf(mediaFile.absolutePath), layout = MediaGroupLayout.SINGLE)
+        )
+        val sourceRepo = FakeJournalRepository()
+        sourceRepo.insertJournal(
+            Journal(
+                id = "j_media",
+                title = "Entry",
+                content = "Body",
+                images = listOf(mediaFile.absolutePath),
+                songDetails = song,
+                songs = listOf(song),
+                mediaLayout = layout,
+                createdAt = 1000L,
+                updatedAt = 2000L,
+                dateTime = 1000L
+            )
+        )
+
+        val exporter = BackupExporter(sourceRepo, fakeSettingsRepo, filesDir, cacheDir)
+        val backupZip = exporter.exportData(
+            includeMedia = true,
+            includeAudios = true,
+            includeSongFiles = true,
+            includeSettings = false
+        ).getOrThrow()
+
+        var exportedJournalJson = ""
+        ZipInputStream(backupZip.inputStream()).use { zis ->
+            var entry = zis.nextEntry
+            while (entry != null) {
+                if (entry.name == "journals/j_media.json") {
+                    exportedJournalJson = String(zis.readBytes(), Charsets.UTF_8)
+                }
+                zis.closeEntry()
+                entry = zis.nextEntry
+            }
+        }
+        assertTrue(exportedJournalJson.isNotBlank())
+        assertFalse(exportedJournalJson.contains(filesDir.absolutePath.replace("\\", "\\\\")))
+        assertFalse(exportedJournalJson.contains(filesDir.absolutePath))
+        assertTrue(exportedJournalJson.contains("\"hash1.mp3\""))
+        assertTrue(exportedJournalJson.contains("\"art1.jpg\""))
+        assertTrue(exportedJournalJson.contains("\"photo.jpg\""))
+
+        val targetFilesDir = createTempDirectory("june_restore_media").toFile()
+        try {
+            val destRepo = FakeJournalRepository()
+            val restorer = BackupRestorer(
+                journalRepo = destRepo,
+                songLibraryDao = songDao,
+                settingsBackupRepo = fakeSettingsRepo,
+                filesDir = targetFilesDir,
+                openInputStream = { p -> File(p).inputStream() }
+            )
+            assertTrue(restorer.restoreData(backupZip.absolutePath).isSuccess)
+            val restored = destRepo.getJournalById("j_media")!!
+            val expectedSongPath = File(targetFilesDir, "songs/library/hash1.mp3").absolutePath
+            val expectedArtPath = File(targetFilesDir, "songs/art/art1.jpg").absolutePath
+            assertEquals(expectedSongPath, restored.songDetails?.localPreviewPath)
+            assertEquals(expectedArtPath, restored.songDetails?.localThumbnailPath)
+            assertEquals(listOf(expectedSongPath), restored.songs.map { it.localPreviewPath })
+            assertEquals(listOf(expectedArtPath), restored.songs.map { it.localThumbnailPath })
+            assertEquals(MediaLayoutBlock.Song, restored.mediaLayout?.firstOrNull())
+            val group = restored.mediaLayout?.getOrNull(1) as? MediaLayoutBlock.MediaGroup
+            assertEquals(listOf("photo.jpg"), group?.items)
+        } finally {
+            targetFilesDir.deleteRecursively()
+        }
     }
 }

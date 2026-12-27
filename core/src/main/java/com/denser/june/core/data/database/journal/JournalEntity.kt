@@ -8,6 +8,7 @@ import com.denser.june.core.domain.model.FontVariationConfig
 import com.denser.june.core.domain.model.JournalAudio
 import com.denser.june.core.domain.model.JournalLocation
 import com.denser.june.core.domain.model.JournalTheme
+import com.denser.june.core.domain.model.MediaLayoutBlock
 import com.denser.june.core.domain.model.SongDetails
 
 @Entity(tableName = "journals")
@@ -20,8 +21,11 @@ data class JournalEntity(
     val emoji: String? = null,
     val images: List<String> = emptyList(),
     val location: JournalLocation? = null,
+    val locations: List<JournalLocation> = emptyList(),
     val songDetails: SongDetails? = null,
+    val songs: List<SongDetails> = emptyList(),
     val audios: List<JournalAudio> = emptyList(),
+    val mediaLayout: List<MediaLayoutBlock>? = null,
     val tags: List<String> = emptyList(),
     val createdAt: Long = 0,
     val updatedAt: Long? = null,
