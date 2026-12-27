@@ -35,7 +35,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun JournalContentEditor(
+fun ContentEditor(
     modifier: Modifier = Modifier,
     state: HyphenTextState,
     plainTextState: TextFieldState,

@@ -20,7 +20,7 @@ sealed interface EditorAction {
     data class ReplaceImage(val oldUri: String, val newPath: String) : EditorAction
     data class SetMediaProcessing(val path: String, val isProcessing: Boolean) : EditorAction
     data class RemoveImage(val uri: String) : EditorAction
-    data class MoveImageToFront(val uri: String) : EditorAction
+    data class UpdateMediaLayout(val layout: List<MediaLayoutBlock>?) : EditorAction
     data object Refresh : EditorAction
 
     data class UpdateTags(val tags: List<String>) : EditorAction

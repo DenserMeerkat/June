@@ -90,7 +90,7 @@ fun JournalCard(
                 JournalThumbnail(
                     journal = journal,
                     containerColor = colors.innerContainerColor,
-                    mediaOperations = DefaultCardMediaOperations
+                    mediaOperations = DefaultCardItemActions
                 )
                 Spacer(modifier = Modifier.width(14.dp))
             }
@@ -275,13 +275,13 @@ fun HighlightJournalCard(
                     Spacer(modifier = Modifier.width(4.dp))
                 }
                 Spacer(modifier = Modifier.height(8.dp))
-                JournalMosaicCard(
+                MosaicCard(
                     mediaList = displayImages,
                     enablePlayback = false,
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1.7f),
-                    operations = DefaultCardMediaOperations,
+                    operations = DefaultCardItemActions,
                     roundedCornerShape = RoundedCornerShape(16.dp)
                 )
             }

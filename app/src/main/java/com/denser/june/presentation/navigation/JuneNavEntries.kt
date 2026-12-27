@@ -57,11 +57,11 @@ internal fun EntryProviderScope<Route>.homeAndEditorEntries(
         }
     }
 
-    entry<Route.JournalMedia>(
+    entry<Route.Items>(
         metadata = SplitPaneScene.secondaryPane(SplitScope.Home)
     ) {
         EditorThemedContent(activeEditorVM()) { editorVM, _ ->
-            ItemGalleryScreen(viewModel = editorVM)
+            ItemsScreen(viewModel = editorVM)
         }
     }
 
@@ -103,10 +103,20 @@ internal fun EntryProviderScope<Route>.homeAndEditorEntries(
         metadata = fadeTransitionMetadata
     ) { route ->
         EditorThemedContent(activeEditorVM()) { editorVM, state ->
-            val editorImages = remember(state.images) { state.images.reversed() }
+            val editorImages = remember(state.images, state.audios, state.songDetails, state.location, state.mediaLayout) {
+                val blocks = com.denser.june.core.domain.model.reconcileMediaLayout(
+                    images = state.images,
+                    audios = state.audios,
+                    songDetails = state.songDetails,
+                    location = state.location,
+                    savedLayout = state.mediaLayout
+                )
+                com.denser.june.core.domain.model.flattenMediaPaths(blocks)
+            }
+            val safeInitialIndex = route.initialIndex.coerceIn(0, (editorImages.size - 1).coerceAtLeast(0))
             JuneMediaLightbox(
                 mediaPaths = editorImages,
-                initialIndex = route.initialIndex,
+                initialIndex = safeInitialIndex,
                 dateTime = route.dateTime ?: state.dateTime,
                 journalId = route.journalId,
                 allowCompression = true,

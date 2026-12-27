@@ -1,12 +1,11 @@
 package com.denser.june.presentation.screens.editor.components
 
-import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.*
+import androidx.compose.ui.layout.LayoutCoordinates
 import com.denser.june.core.domain.model.enums.*
+import com.denser.june.presentation.components.drag.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 
@@ -30,8 +29,7 @@ internal class ToolbarDragState(
     private var lastWindowY by mutableFloatStateOf(0f)
     private var swapInFlight = false
     private var swapLockJob: Job? = null
-    private var autoScrollJob: Job? = null
-    private var autoScrollSpeed by mutableFloatStateOf(0f)
+    private val autoScroller = ListAutoScroller(listState, scope)
 
     fun startDrag(item: EditorToolbarItem, startWindowY: Float) {
         val info = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == item.name } ?: return
@@ -48,7 +46,17 @@ internal class ToolbarDragState(
         fingerTopY += currentWindowY - lastWindowY
         lastWindowY = currentWindowY
         checkForSwap()
-        updateAutoScroll()
+        val info = listState.layoutInfo
+        val threshold = (draggedSizePx * 1.4f).coerceAtLeast(120f)
+        autoScroller.update(
+            pointerWindowY = fingerTopY,
+            pointerBottomWindowY = fingerTopY + draggedSizePx,
+            viewportTopWindowY = info.viewportStartOffset.toFloat(),
+            viewportBottomWindowY = info.viewportEndOffset.toFloat(),
+            thresholdPx = threshold,
+            maxSpeedPx = 28f,
+            onScrolled = ::checkForSwap
+        )
     }
 
     fun endDrag() {
@@ -70,9 +78,7 @@ internal class ToolbarDragState(
     }
 
     private fun clearDragJobs() {
-        autoScrollJob?.cancel()
-        autoScrollJob = null
-        autoScrollSpeed = 0f
+        autoScroller.stop()
         swapLockJob?.cancel()
         swapLockJob = null
         swapInFlight = false
@@ -125,32 +131,6 @@ internal class ToolbarDragState(
             swapInFlight = false
         }
     }
-
-    private fun updateAutoScroll() {
-        val info = listState.layoutInfo
-        val threshold = (draggedSizePx * 1.4f).coerceAtLeast(120f)
-        val topDist = fingerTopY - info.viewportStartOffset
-        val bottomDist = info.viewportEndOffset - (fingerTopY + draggedSizePx)
-        val maxSpeed = 28f
-
-        autoScrollSpeed = when {
-            topDist < threshold -> -maxSpeed * ((threshold - topDist) / threshold).coerceIn(0f, 1f)
-            bottomDist < threshold -> maxSpeed * ((threshold - bottomDist) / threshold).coerceIn(0f, 1f)
-            else -> 0f
-        }
-
-        if (autoScrollSpeed != 0f && autoScrollJob?.isActive != true) {
-            autoScrollJob = scope.launch {
-                while (isActive && draggingItem != null && autoScrollSpeed != 0f) {
-                    if (listState.scrollBy(autoScrollSpeed) != 0f) checkForSwap()
-                    withFrameNanos { }
-                }
-            }
-        } else if (autoScrollSpeed == 0f) {
-            autoScrollJob?.cancel()
-            autoScrollJob = null
-        }
-    }
 }
 
 internal fun Modifier.toolbarDragTarget(
@@ -159,30 +139,13 @@ internal fun Modifier.toolbarDragTarget(
     onCoords: (LayoutCoordinates) -> Unit,
     dragState: () -> ToolbarDragState,
     longPress: Boolean,
-): Modifier = onGloballyPositioned(onCoords).pointerInput(item, longPress) {
-    if (longPress) {
-        detectDragGesturesAfterLongPress(
-            onDragStart = { offset ->
-                coords()?.localToWindow(offset)?.y?.let { dragState().startDrag(item, it) }
-            },
-            onDragEnd = { dragState().endDrag() },
-            onDragCancel = { dragState().endDrag() },
-            onDrag = { change, _ ->
-                change.consume()
-                coords()?.localToWindow(change.position)?.y?.let { dragState().dragTo(it) }
-            }
-        )
-    } else {
-        detectDragGestures(
-            onDragStart = { offset ->
-                coords()?.localToWindow(offset)?.y?.let { dragState().startDrag(item, it) }
-            },
-            onDragEnd = { dragState().endDrag() },
-            onDragCancel = { dragState().endDrag() },
-            onDrag = { change, _ ->
-                change.consume()
-                coords()?.localToWindow(change.position)?.y?.let { dragState().dragTo(it) }
-            }
-        )
-    }
-}
+): Modifier = dragTarget(
+    key = item,
+    longPress = longPress,
+    coords = coords,
+    onCoords = onCoords,
+    onStart = { dragState().startDrag(item, it.y) },
+    onDrag = { dragState().dragTo(it.y) },
+    onEnd = { dragState().endDrag() },
+    onCancel = { dragState().endDrag() },
+)

@@ -17,6 +17,7 @@ data class EditorState(
     val location: JournalLocation? = null,
     val songDetails: SongDetails? = null,
     val audios: List<JournalAudio> = emptyList(),
+    val mediaLayout: List<MediaLayoutBlock>? = null,
     val tags: List<String> = emptyList(),
     val availableTags: List<Tag> = emptyList(),
     val tagSuggestions: List<String> = emptyList(),
@@ -72,4 +73,30 @@ data class EditorState(
                 tags.isNotEmpty()
     val isPristineBlank: Boolean
         get() = journalId == null && !isDirty && !hasContent
+
+    fun toJournal(): Journal = Journal(
+        id = journalId ?: "",
+        title = title,
+        content = content,
+        emoji = emoji,
+        images = images,
+        audios = audios,
+        mediaLayout = mediaLayout,
+        location = location,
+        songDetails = songDetails,
+        tags = tags,
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+        dateTime = dateTime,
+        isBookmarked = isBookmarked,
+        isArchived = isArchived,
+        isDraft = isDraft,
+        isLocked = isLocked,
+        theme = theme,
+        font = font,
+        fontVariation = fontVariation,
+        deletedAt = deletedAt,
+        syncedAt = syncedAt,
+        cloudId = cloudId
+    )
 }

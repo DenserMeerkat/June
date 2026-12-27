@@ -61,7 +61,6 @@
     <string name="advanced">Advanced</string>
     <string name="bookmark">Bookmark</string>
     <string name="change">Change</string>
-    <string name="change_location">Change Location</string>
     <string name="copy_url">Copy URL</string>
     <string name="delete_forever">Delete Forever</string>
     <string name="disconnect">Disconnect</string>
@@ -72,8 +71,12 @@
     <string name="got_it">Got it</string>
     <string name="later">Later</string>
     <string name="manage_in_settings">Manage in Settings</string>
-    <string name="merge_and_save">Merge &amp; Save</string>
-    <string name="move_to_front">Move to Front</string>
+    <string name="items">Items</string>
+    <string name="info">Info</string>
+    <string name="library">Library</string>
+    <string name="studio">Studio</string>
+    <string name="rearrange">Rearrange</string>
+    <string name="split">Split</string>
     <string name="new_journal">New Journal</string>
     <string name="new_param">New %1$s</string>
     <string name="ok">OK</string>
@@ -87,7 +90,6 @@
     <string name="record_video">Record Video</string>
     <string name="refresh">Refresh</string>
     <string name="remove_bookmark">Remove Bookmark</string>
-    <string name="rename">Rename</string>
     <string name="restore_all">Restore All</string>
     <string name="save_and_enable_lock">Save &amp; Enable Lock</string>
     <string name="search_or_create">Search or create…</string>
@@ -108,8 +110,6 @@
     <string name="console_logs">Console Logs</string>
     <string name="created">Created</string>
     <string name="developer_options">Developer options</string>
-    <string name="disabled">Disabled</string>
-    <string name="journal_media">Journal Media</string>
     <string name="local">Local</string>
     <string name="more_entries">More entries</string>
     <string name="name">Name</string>
@@ -132,7 +132,6 @@
     <string name="save_progress_message">Would you like to save your progress before leaving?</string>
     <string name="search_settings_placeholder">Search settings...</string>
     <string name="synced">Synced</string>
-    <string name="test">Test</string>
     <string name="test_api_key">Test API Key</string>
     <string name="test_connection">Test</string>
     <string name="testing_connection">Testing...</string>
@@ -258,7 +257,6 @@
     <string name="delete_all_journals">Delete all journals</string>
     <string name="delete_all_journals_desc">Move all entries to Bin</string>
     <string name="include_time">Include time</string>
-    <string name="keyboard_autocorrect">Auto correction</string>
     <string name="keyboard_capitalization">Auto capitalization</string>
     <string name="map_settings">Map settings</string>
     <string name="map_settings_desc">Style &amp; API keys</string>
@@ -508,7 +506,6 @@
     <string name="about_to_delete">You are about to delete:</string>
     <string name="delete_tag_title">Delete Tag?</string>
     <string name="delete_tag_warning">This will remove the tag from all entries. The entries themselves won\'t be deleted.</string>
-    <string name="filter_entries">Filter Entries</string>
     <string name="how_tags_work">How Tags Work</string>
     <string name="how_tags_work_desc">Tag entries by spaces, people and topics to find them later.</string>
     <string name="move_to_tab_warning">This will move to the %1$s tab.</string>
@@ -516,16 +513,12 @@
     <string name="no_entries_filter_desc">No journals match the current filters.</string>
     <string name="no_tag_category_yet">No %1$s yet</string>
     <string name="no_tags_selected">No tags selected</string>
-    <string name="no_tags_to_filter">No additional tags to filter by.</string>
     <string name="people_desc">Track friends, family, or colleagues across entries.</string>
     <string name="people_empty_msg">Who was there? (@name)</string>
-    <string name="rename_tag_title">Rename Tag</string>
     <string name="save_changes_title">Save Changes?</string>
     <string name="spaces_desc">Broad categories like Work, Travel, or Dream.</string>
     <string name="spaces_empty_msg">Categorize this entry</string>
-    <string name="tag_category_empty_desc">Tag a journal entry with a %1$s to get started.</string>
     <string name="tag_detail_empty_desc">Entries with this tag will appear here.</string>
-    <string name="tag_merge_warning">Already exists in %1$s. This will merge all entries.</string>
     <string name="topics_desc">Note the moods, settings, or details of your day.</string>
     <string name="topics_empty_msg">Capture any specifics (#topic)</string>
 

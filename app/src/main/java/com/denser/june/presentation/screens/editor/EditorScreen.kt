@@ -3,8 +3,7 @@ package com.denser.june.presentation.screens.editor
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -12,8 +11,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.*
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.onSizeChanged
@@ -21,14 +19,12 @@ import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.*
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.*
 import com.denser.june.core.R
-import com.denser.june.core.domain.model.enums.EditorLayoutDirection
-import com.denser.june.core.domain.model.enums.TimeFormat
+import com.denser.june.core.domain.model.*
+import com.denser.june.core.domain.model.enums.*
 import com.denser.june.core.media.color.*
 import com.denser.june.core.media.compress.CompressUtils
 import com.denser.june.core.media.exif.ExifUtils
@@ -37,6 +33,7 @@ import com.denser.june.core.utils.*
 import com.denser.june.presentation.components.JuneScaffold
 import com.denser.june.presentation.components.color.*
 import com.denser.june.presentation.components.font.FontPanel
+import com.denser.june.presentation.components.journal.ItemActions
 import com.denser.june.presentation.navigation.*
 import com.denser.june.presentation.screens.editor.components.*
 import com.denser.june.presentation.theme.*
@@ -88,12 +85,12 @@ fun EditorScreen(
 
 
     var isEditorFocused by remember { mutableStateOf(false) }
-    val showSaveButton = if (state.isDraft) state.hasContent else state.isDirty
+    val showSaveButton = !state.isLoading && if (state.isDraft) state.hasContent else state.isDirty
 
     var isFontMode by remember { mutableStateOf(false) }
     var isColorMode by remember { mutableStateOf(false) }
     var editorColorTab by rememberSaveable { mutableStateOf(ColorTab.COLOR) }
-    var previewSlideIndex by rememberSaveable { mutableIntStateOf(0) }
+    var previewSlideKey by rememberSaveable { mutableStateOf<String?>(null) }
 
     var extractedMediaColors by remember { mutableStateOf<List<ExtractedMediaColor>>(emptyList()) }
     var extractedMediaThemes by remember { mutableStateOf<List<ExtractedMediaTheme>>(emptyList()) }
@@ -189,35 +186,46 @@ fun EditorScreen(
 
     val isCustomizing = isFontMode || isColorMode
 
-    val mediaOperations = remember(state.images, isCustomizing) {
-        MediaOperations(
-            onItemSheetToggle = { if (!isCustomizing) dialogState.showAddItemSheet = it },
+    val resolvedBlocks = remember(state.images, state.audios, state.songDetails, state.location, state.mediaLayout) {
+        reconcileMediaLayout(
+            images = state.images,
+            audios = state.audios,
+            songDetails = state.songDetails,
+            location = state.location,
+            savedLayout = state.mediaLayout
+        )
+    }
+    val orderedMediaPaths = remember(resolvedBlocks) { flattenMediaPaths(resolvedBlocks) }
+
+    val mediaOperations = remember(state.images, orderedMediaPaths, isCustomizing) {
+        ItemActions(
             onRemoveMedia = {
                 if (!isCustomizing) {
                     CompressUtils.cleanUncompressedOriginalFile(context, it)
                     viewModel.onAction(EditorAction.RemoveImage(it))
                 }
             },
-            onMoveToFront = {
-                if (!isCustomizing) viewModel.onAction(
-                    EditorAction.MoveImageToFront(
-                        it
+            onOpenItems = {
+                if (!isCustomizing) {
+                    navigator.navigateTo(
+                        Route.Items(journalId = state.journalId ?: ""),
+                        isSingleTop = true
                     )
-                )
+                }
             },
             onMediaClick = { path ->
                 if (!isCustomizing) {
+                    val idx = orderedMediaPaths.indexOf(path).coerceAtLeast(0)
                     navigator.navigateTo(
                         Route.JournalMediaDetail(
                             journalId = state.journalId ?: "",
-                            initialIndex = state.images.reversed().indexOf(path),
+                            initialIndex = idx,
                             dateTime = state.dateTime
                         ),
                         isSingleTop = true
                     )
                 }
             },
-            frontMediaPath = state.images.lastOrNull(),
             onRemoveSong = { if (!isCustomizing) viewModel.onAction(EditorAction.RemoveSong) },
             onSongSheetToggle = {
                 if (!isCustomizing) navigator.navigateTo(
@@ -227,7 +235,7 @@ fun EditorScreen(
             },
             onTrimSong = {
                 if (!isCustomizing) {
-                    val song = state.songDetails ?: return@MediaOperations
+                    val song = state.songDetails ?: return@ItemActions
                     viewModel.onAction(EditorAction.OpenClipTrimmer(song))
                     navigator.navigateTo(Route.AddSong, isSingleTop = true)
                 }
@@ -465,17 +473,18 @@ fun EditorScreen(
                                         ) {
                                             if (state.images.isNotEmpty() || state.audios.isNotEmpty() || state.songDetails != null || state.location != null) {
                                                 Spacer(modifier = Modifier.height(8.dp))
-                                                JournalItemsPreview(
+                                                ItemsPreview(
                                                     mediaPaths = state.images,
                                                     audios = state.audios,
+                                                    mediaLayout = state.mediaLayout,
                                                     mediaOperations = mediaOperations,
                                                     songDetails = state.songDetails,
                                                     location = state.location,
                                                     processingMediaPaths = state.processingMediaPaths,
                                                     processingAudioIds = state.processingAudioIds,
                                                     readOnly = isCustomizing,
-                                                    selectedSlideIndex = previewSlideIndex,
-                                                    onSlideIndexChange = { previewSlideIndex = it },
+                                                    selectedSlideKey = previewSlideKey,
+                                                    onSlideKeyChange = { previewSlideKey = it },
                                                     theme = state.theme,
                                                     onAudioClick = { initialAudioId ->
                                                         if (!isCustomizing) {
@@ -489,7 +498,7 @@ fun EditorScreen(
                                                     onShowAllClick = {
                                                         if (!isCustomizing) {
                                                             navigator.navigateTo(
-                                                                Route.JournalMedia(
+                                                                Route.Items(
                                                                     journalId = state.journalId
                                                                         ?: ""
                                                                 ),
@@ -610,12 +619,12 @@ fun EditorScreen(
                                         }
                                     }
 
-                                    JournalContentEditor(
+                                    ContentEditor(
                                         state = hyphenState,
                                         plainTextState = plainTextState,
                                         onTextActivity = { hasText ->
                                             if (!hasText && (state.hasEditorText || state.content.isNotEmpty()) && !isEditorFocused) {
-                                                return@JournalContentEditor
+                                                return@ContentEditor
                                             }
                                             viewModel.onAction(EditorAction.MarkContentDirty(hasText))
                                         },

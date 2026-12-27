@@ -212,7 +212,12 @@ class EditorVM(
                             add(action.newPath)
                         }
                     }
-                    current.copy(images = newImages, processingMediaPaths = newProcessing)
+                    val newLayout = replaceMediaKey(current.mediaLayout, action.oldUri, action.newPath)
+                    current.copy(
+                        images = newImages,
+                        processingMediaPaths = newProcessing,
+                        mediaLayout = newLayout
+                    )
                 }
             }
             is EditorAction.SetMediaProcessing -> {
@@ -227,13 +232,33 @@ class EditorVM(
             }
 
             is EditorAction.RemoveImage -> {
-                updateState { it.copy(images = it.images - action.uri, processingMediaPaths = it.processingMediaPaths - action.uri) }
+                updateState {
+                    it.copy(
+                        images = it.images - action.uri,
+                        processingMediaPaths = it.processingMediaPaths - action.uri,
+                        mediaLayout = pruneRemovedMedia(it.mediaLayout, action.uri)
+                    )
+                }
             }
-            is EditorAction.MoveImageToFront -> {
-                val currentImages = _state.value.images.toMutableList()
-                if (currentImages.remove(action.uri)) {
-                    currentImages.add(action.uri)
-                    updateState { it.copy(images = currentImages) }
+            is EditorAction.UpdateMediaLayout -> {
+                updateState { current ->
+                    val sanitized = action.layout?.ifEmpty { null }
+                    if (sanitized == current.mediaLayout) return@updateState current
+                    val reorderedAudios = if (sanitized != null && current.audios.size > 1) {
+                        val resolved = reconcileMediaLayout(
+                            images = current.images,
+                            audios = current.audios,
+                            songDetails = current.songDetails,
+                            location = current.location,
+                            savedLayout = sanitized
+                        )
+                        val audioById = current.audios.associateBy { it.id }
+                        flattenAudioIds(resolved).mapNotNull { audioById[it] }
+                            .takeIf { it.size == current.audios.size } ?: current.audios
+                    } else {
+                        current.audios
+                    }
+                    current.copy(mediaLayout = sanitized, audios = reorderedAudios)
                 }
             }
             is EditorAction.Refresh -> updateState { it }
@@ -382,10 +407,20 @@ class EditorVM(
             is EditorAction.DismissJournalSongEdit -> _state.update { it.copy(journalEditSongPending = false) }
             is EditorAction.SaveJournalSongMeta -> updateState { it.copy(songDetails = action.updated) }
             is EditorAction.SaveClip -> saveClip(action.startMs, action.endMs, action.songDetails)
-            is EditorAction.RemoveSong -> updateState { it.copy(songDetails = null) }
+            is EditorAction.RemoveSong -> updateState {
+                it.copy(
+                    songDetails = null,
+                    mediaLayout = pruneRemovedSong(it.mediaLayout)
+                )
+            }
 
             is EditorAction.SetLocation -> updateState { it.copy(location = action.location) }
-            is EditorAction.RemoveLocation -> updateState { it.copy(location = null) }
+            is EditorAction.RemoveLocation -> updateState {
+                it.copy(
+                    location = null,
+                    mediaLayout = pruneRemovedLocation(it.mediaLayout)
+                )
+            }
 
             is EditorAction.AddAudio -> {
                 sessionCreatedAudioPaths.add(action.audio.path)
@@ -420,14 +455,16 @@ class EditorVM(
                         updateState { state ->
                             state.copy(
                                 audios = state.audios.map { if (it.id == placeholder.id) result else it },
-                                processingAudioIds = state.processingAudioIds - placeholder.id
+                                processingAudioIds = state.processingAudioIds - placeholder.id,
+                                mediaLayout = replaceAudioId(state.mediaLayout, placeholder.id, result.id)
                             )
                         }
                     } else {
                         updateState { state ->
                             state.copy(
                                 audios = state.audios.filterNot { it.id == placeholder.id },
-                                processingAudioIds = state.processingAudioIds - placeholder.id
+                                processingAudioIds = state.processingAudioIds - placeholder.id,
+                                mediaLayout = pruneRemovedAudio(state.mediaLayout, placeholder.id)
                             )
                         }
                         _uiEvent.send("Failed to import audio")
@@ -438,7 +475,8 @@ class EditorVM(
                 updateState { state ->
                     state.copy(
                         audios = state.audios.map { if (it.id == action.oldId) action.audio else it },
-                        processingAudioIds = state.processingAudioIds - action.oldId
+                        processingAudioIds = state.processingAudioIds - action.oldId,
+                        mediaLayout = replaceAudioId(state.mediaLayout, action.oldId, action.audio.id)
                     )
                 }
             }
@@ -464,7 +502,8 @@ class EditorVM(
                 }
                 updateState { it.copy(
                     audios = it.audios.filterNot { a -> a.id == action.id },
-                    processingAudioIds = it.processingAudioIds - action.id
+                    processingAudioIds = it.processingAudioIds - action.id,
+                    mediaLayout = pruneRemovedAudio(it.mediaLayout, action.id)
                 ) }
             }
             is EditorAction.UpdateAudioTitle -> {
@@ -474,7 +513,12 @@ class EditorVM(
                     })
                 }
             }
-            is EditorAction.ReorderAudios -> updateState { it.copy(audios = action.audios) }
+            is EditorAction.ReorderAudios -> updateState {
+                it.copy(
+                    audios = action.audios,
+                    mediaLayout = applyAudioOrder(it.mediaLayout, action.audios.map { a -> a.id })
+                )
+            }
 
             is EditorAction.ToggleBookmark -> toggleBookmark()
             is EditorAction.ToggleLock -> toggleLock()
@@ -497,6 +541,14 @@ class EditorVM(
     private fun markContentDirty(hasText: Boolean) {
         val current = _state.value
         if (current.isLoading) return
+        val existing = existingJournal
+        if (!current.isDirty && existing != null && !current.isDraft) {
+            if (readCurrentContent(current).trim() == existing.content.trim()) {
+                if (current.hasEditorText == hasText) return
+                _state.update { it.copy(hasEditorText = hasText) }
+                return
+            }
+        }
         if (current.isDraft) {
             _saveTrigger.tryEmit(current)
         }
@@ -558,12 +610,30 @@ class EditorVM(
                 currentState.fontVariation != null ||
                 currentState.theme != null
 
+        val layoutDirty = when {
+            original.mediaLayout == null && currentState.mediaLayout == null -> false
+            original.mediaLayout == null && currentState.mediaLayout != null -> !isEquivalentToDefault(
+                images = currentState.images,
+                audios = currentState.audios,
+                songDetails = currentState.songDetails,
+                location = currentState.location,
+                candidateLayout = currentState.mediaLayout
+            )
+            original.mediaLayout != null && currentState.mediaLayout == null -> true
+            else -> canonicalForComparison(
+                original.images, original.audios, original.songDetails, original.location, original.mediaLayout
+            ) != canonicalForComparison(
+                currentState.images, currentState.audios, currentState.songDetails, currentState.location, currentState.mediaLayout
+            )
+        }
+
         return original.title.trim() != currentState.title.trim() ||
                 original.content.trim() != currentState.content.trim() ||
                 original.tags != currentState.tags ||
                 original.emoji != currentState.emoji ||
                 original.images != currentState.images ||
                 original.audios != currentState.audios ||
+                layoutDirty ||
                 original.location != currentState.location ||
                 original.dateTime != currentState.dateTime ||
                 original.songDetails != currentState.songDetails ||
@@ -667,6 +737,7 @@ class EditorVM(
                         emoji = journal.emoji,
                         images = journal.images,
                         audios = journal.audios,
+                        mediaLayout = journal.mediaLayout,
                         location = journal.location,
                         songDetails = journal.songDetails,
                         tags = journal.tags,
@@ -786,7 +857,7 @@ class EditorVM(
                 }
             }
 
-            if (currentState.images.any { it.startsWith("content://") }) return
+            if (currentState.images.any { it.startsWith("content://") } || currentState.processingAudioIds.isNotEmpty()) return
 
             if (currentState.title.isBlank() &&
                 currentMarkdown.isBlank() &&
@@ -801,6 +872,9 @@ class EditorVM(
             val currentTime = System.currentTimeMillis()
             val isNewEntry = existingJournal == null
 
+            val layoutToPersist = currentState.mediaLayout?.takeUnless {
+                isEquivalentToDefault(currentState.images, currentState.audios, currentState.songDetails, currentState.location, it)
+            }
             val journalToSave = Journal(
                 id = existingJournal?.id ?: "",
                 title = currentState.title,
@@ -808,6 +882,7 @@ class EditorVM(
                 emoji = currentState.emoji,
                 images = currentState.images,
                 audios = currentState.audios,
+                mediaLayout = layoutToPersist,
                 location = currentState.location,
                 songDetails = currentState.songDetails,
                 tags = currentState.tags,
@@ -881,6 +956,9 @@ class EditorVM(
                 }
             }
 
+            val layoutToPersist = currentState.mediaLayout?.takeUnless {
+                isEquivalentToDefault(currentState.images, currentState.audios, currentState.songDetails, currentState.location, it)
+            }
             val journalToSave = Journal(
                 id = existingJournal?.id ?: "",
                 title = currentState.title,
@@ -888,6 +966,7 @@ class EditorVM(
                 emoji = currentState.emoji,
                 images = currentState.images,
                 audios = currentState.audios,
+                mediaLayout = layoutToPersist,
                 location = currentState.location,
                 songDetails = currentState.songDetails,
                 tags = currentState.tags,

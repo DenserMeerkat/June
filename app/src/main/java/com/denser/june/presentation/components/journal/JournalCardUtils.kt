@@ -53,7 +53,7 @@ private val BottomJournalShape = RoundedCornerShape(
     topStart = 8.dp, topEnd = 8.dp, bottomStart = 24.dp, bottomEnd = 24.dp
 )
 
-internal val DefaultCardMediaOperations = MediaOperations(onMediaClick = null)
+internal val DefaultCardItemActions = ItemActions(onMediaClick = null)
 
 fun rememberJournalGroupShape(index: Int, totalCount: Int): RoundedCornerShape {
     return when {

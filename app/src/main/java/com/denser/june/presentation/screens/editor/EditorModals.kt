@@ -330,28 +330,7 @@ fun EditorModals(
     )
 
     if (dialogState.showOptionsSheet) {
-        val journalPreview = remember(editorState) {
-            Journal(
-                id = editorState.journalId ?: "",
-                title = editorState.title,
-                content = editorState.content,
-                emoji = editorState.emoji,
-                images = editorState.images,
-                location = editorState.location,
-                songDetails = editorState.songDetails,
-                tags = editorState.tags,
-                createdAt = editorState.createdAt,
-                updatedAt = editorState.updatedAt,
-                dateTime = editorState.dateTime,
-                isBookmarked = editorState.isBookmarked,
-                isArchived = editorState.isArchived,
-                isDraft = editorState.isDraft,
-                isLocked = editorState.isLocked,
-                deletedAt = editorState.deletedAt,
-                syncedAt = editorState.syncedAt,
-                cloudId = editorState.cloudId
-            )
-        }
+        val journalPreview = remember(editorState) { editorState.toJournal() }
         JournalOptionsSheet(
             journal = journalPreview,
             is24Hour = editorState.timeFormat == TimeFormat.TWENTY_FOUR_HOUR,
