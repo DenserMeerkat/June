@@ -54,6 +54,7 @@ fun EditorToolbar(
     currentTags: List<String> = emptyList(),
     availableTags: List<Tag> = emptyList(),
     onTagSelect: (tag: String) -> Unit = {},
+    onFormatAction: () -> Unit = {},
 ) {
     val triggerPrefix = activeTrigger?.config?.trigger
     val isTagMode = triggerPrefix == "@" || triggerPrefix == "#"
@@ -81,7 +82,7 @@ fun EditorToolbar(
                         onTagSelect = onTagSelect,
                     )
                 } else {
-                    FormatButtonsContent(state = state)
+                    FormatButtonsContent(state = state, onFormatAction = onFormatAction)
                 }
             }
 
@@ -93,7 +94,10 @@ fun EditorToolbar(
             )
 
             IconButton(
-                onClick = { state.undo() },
+                onClick = {
+                    state.undo()
+                    onFormatAction()
+                },
                 enabled = state.canUndo,
                 modifier = Modifier.size(36.dp),
                 colors = IconButtonDefaults.iconButtonColors(
@@ -109,7 +113,10 @@ fun EditorToolbar(
             }
 
             IconButton(
-                onClick = { state.redo() },
+                onClick = {
+                    state.redo()
+                    onFormatAction()
+                },
                 enabled = state.canRedo,
                 modifier = Modifier.size(36.dp),
                 colors = IconButtonDefaults.iconButtonColors(
@@ -214,7 +221,10 @@ private fun TagChipsContent(
 }
 
 @Composable
-private fun FormatButtonsContent(state: HyphenTextState) {
+private fun FormatButtonsContent(
+    state: HyphenTextState,
+    onFormatAction: () -> Unit,
+) {
     Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -224,37 +234,55 @@ private fun FormatButtonsContent(state: HyphenTextState) {
             icon = R.drawable.format_bold_24px,
             contentDescription = "Bold",
             isActive = state.hasStyle(MarkupStyle.Bold),
-            onClick = { state.toggleStyle(MarkupStyle.Bold) }
+            onClick = {
+                state.toggleStyle(MarkupStyle.Bold)
+                onFormatAction()
+            }
         )
         FormatToggleButton(
             icon = R.drawable.format_italic_24px,
             contentDescription = "Italic",
             isActive = state.hasStyle(MarkupStyle.Italic),
-            onClick = { state.toggleStyle(MarkupStyle.Italic) }
+            onClick = {
+                state.toggleStyle(MarkupStyle.Italic)
+                onFormatAction()
+            }
         )
         FormatToggleButton(
             icon = R.drawable.format_underlined_24px,
             contentDescription = "Underline",
             isActive = state.hasStyle(MarkupStyle.Underline),
-            onClick = { state.toggleStyle(MarkupStyle.Underline) }
+            onClick = {
+                state.toggleStyle(MarkupStyle.Underline)
+                onFormatAction()
+            }
         )
         FormatToggleButton(
             icon = R.drawable.strikethrough_s_24px,
             contentDescription = "Strikethrough",
             isActive = state.hasStyle(MarkupStyle.Strikethrough),
-            onClick = { state.toggleStyle(MarkupStyle.Strikethrough) }
+            onClick = {
+                state.toggleStyle(MarkupStyle.Strikethrough)
+                onFormatAction()
+            }
         )
         FormatToggleButton(
             icon = R.drawable.format_ink_highlighter_24px,
             contentDescription = "Highlight",
             isActive = state.hasStyle(MarkupStyle.Highlight),
-            onClick = { state.toggleStyle(MarkupStyle.Highlight) }
+            onClick = {
+                state.toggleStyle(MarkupStyle.Highlight)
+                onFormatAction()
+            }
         )
         FormatToggleButton(
             icon = R.drawable.link_24px,
             contentDescription = "Link",
             isActive = state.hasStyle(MarkupStyle.Link("")),
-            onClick = { state.toggleLink() }
+            onClick = {
+                state.toggleLink()
+                onFormatAction()
+            }
         )
 
         VerticalDivider(
@@ -266,50 +294,74 @@ private fun FormatButtonsContent(state: HyphenTextState) {
             icon = R.drawable.format_quote_24px,
             contentDescription = "Blockquote",
             isActive = state.hasStyle(MarkupStyle.Blockquote),
-            onClick = { state.toggleStyle(MarkupStyle.Blockquote) }
+            onClick = {
+                state.toggleStyle(MarkupStyle.Blockquote)
+                onFormatAction()
+            }
         )
         FormatToggleButton(
             icon = R.drawable.code_24px,
             contentDescription = "Inline Code",
             isActive = state.hasStyle(MarkupStyle.InlineCode),
-            onClick = { state.toggleStyle(MarkupStyle.InlineCode) }
+            onClick = {
+                state.toggleStyle(MarkupStyle.InlineCode)
+                onFormatAction()
+            }
         )
         FormatToggleButton(
             icon = R.drawable.code_blocks_24px,
             contentDescription = "Code Block",
             isActive = state.isInCodeBlock(),
-            onClick = { state.toggleCodeBlock() }
+            onClick = {
+                state.toggleCodeBlock()
+                onFormatAction()
+            }
         )
         FormatToggleButton(
             icon = R.drawable.horizontal_rule_24px,
             contentDescription = "Horizontal Rule",
             isActive = false,
-            onClick = { state.insertHorizontalRule() }
+            onClick = {
+                state.insertHorizontalRule()
+                onFormatAction()
+            }
         )
         FormatToggleButton(
             icon = R.drawable.format_list_bulleted_24px,
             contentDescription = "Bullet List",
             isActive = state.hasStyle(MarkupStyle.BulletList),
-            onClick = { state.toggleStyle(MarkupStyle.BulletList) }
+            onClick = {
+                state.toggleStyle(MarkupStyle.BulletList)
+                onFormatAction()
+            }
         )
         FormatToggleButton(
             icon = R.drawable.format_list_numbered_24px,
             contentDescription = "Ordered List",
             isActive = state.hasStyle(MarkupStyle.OrderedList),
-            onClick = { state.toggleStyle(MarkupStyle.OrderedList) }
+            onClick = {
+                state.toggleStyle(MarkupStyle.OrderedList)
+                onFormatAction()
+            }
         )
         FormatToggleButton(
             icon = R.drawable.checklist_24px,
             contentDescription = "Task List",
             isActive = state.hasStyle(MarkupStyle.CheckboxUnchecked) || state.hasStyle(MarkupStyle.CheckboxChecked),
-            onClick = { state.toggleStyle(MarkupStyle.CheckboxUnchecked) }
+            onClick = {
+                state.toggleStyle(MarkupStyle.CheckboxUnchecked)
+                onFormatAction()
+            }
         )
         val isCheckboxChecked = state.hasStyle(MarkupStyle.CheckboxChecked)
         FormatToggleButton(
             icon = R.drawable.check_box_24px,
             contentDescription = if (isCheckboxChecked) "Mark as Undone" else "Mark as Done",
             isActive = isCheckboxChecked,
-            onClick = { state.toggleCheckbox() },
+            onClick = {
+                state.toggleCheckbox()
+                onFormatAction()
+            },
             enabled = state.hasStyle(MarkupStyle.CheckboxUnchecked) || isCheckboxChecked,
         )
 
@@ -322,37 +374,55 @@ private fun FormatButtonsContent(state: HyphenTextState) {
             icon = R.drawable.format_h1_24px,
             contentDescription = "Heading 1",
             isActive = state.hasStyle(MarkupStyle.H1),
-            onClick = { state.toggleStyle(MarkupStyle.H1) }
+            onClick = {
+                state.toggleStyle(MarkupStyle.H1)
+                onFormatAction()
+            }
         )
         FormatToggleButton(
             icon = R.drawable.format_h2_24px,
             contentDescription = "Heading 2",
             isActive = state.hasStyle(MarkupStyle.H2),
-            onClick = { state.toggleStyle(MarkupStyle.H2) }
+            onClick = {
+                state.toggleStyle(MarkupStyle.H2)
+                onFormatAction()
+            }
         )
         FormatToggleButton(
             icon = R.drawable.format_h3_24px,
             contentDescription = "Heading 3",
             isActive = state.hasStyle(MarkupStyle.H3),
-            onClick = { state.toggleStyle(MarkupStyle.H3) }
+            onClick = {
+                state.toggleStyle(MarkupStyle.H3)
+                onFormatAction()
+            }
         )
         FormatToggleButton(
             icon = R.drawable.format_h4_24px,
             contentDescription = "Heading 4",
             isActive = state.hasStyle(MarkupStyle.H4),
-            onClick = { state.toggleStyle(MarkupStyle.H4) }
+            onClick = {
+                state.toggleStyle(MarkupStyle.H4)
+                onFormatAction()
+            }
         )
         FormatToggleButton(
             icon = R.drawable.format_h5_24px,
             contentDescription = "Heading 5",
             isActive = state.hasStyle(MarkupStyle.H5),
-            onClick = { state.toggleStyle(MarkupStyle.H5) }
+            onClick = {
+                state.toggleStyle(MarkupStyle.H5)
+                onFormatAction()
+            }
         )
         FormatToggleButton(
             icon = R.drawable.format_h6_24px,
             contentDescription = "Heading 6",
             isActive = state.hasStyle(MarkupStyle.H6),
-            onClick = { state.toggleStyle(MarkupStyle.H6) }
+            onClick = {
+                state.toggleStyle(MarkupStyle.H6)
+                onFormatAction()
+            }
         )
 
         Spacer(Modifier.width(4.dp))

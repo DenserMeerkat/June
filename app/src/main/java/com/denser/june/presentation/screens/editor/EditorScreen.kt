@@ -372,6 +372,7 @@ fun EditorScreen(
                         onOptionsClick = {
                             keyboardController?.hide()
                             focusManager.clearFocus(force = true)
+                            viewModel.onAction(EditorAction.SyncContentFromEditor)
                             dialogState.showOptionsSheet = true
                         }
                     )
@@ -614,17 +615,11 @@ fun EditorScreen(
                                     JournalContentEditor(
                                         state = hyphenState,
                                         plainTextState = plainTextState,
-                                        onContentChange = { newContent ->
-                                            if (newContent != state.content) {
-                                                if (newContent.isEmpty() && state.content.isNotEmpty() && !isEditorFocused) {
-                                                    return@JournalContentEditor
-                                                }
-                                                viewModel.onAction(
-                                                    EditorAction.ChangeContent(
-                                                        newContent
-                                                    )
-                                                )
+                                        onTextActivity = { hasText ->
+                                            if (!hasText && (state.hasEditorText || state.content.isNotEmpty()) && !isEditorFocused) {
+                                                return@JournalContentEditor
                                             }
+                                            viewModel.onAction(EditorAction.MarkContentDirty(hasText))
                                         },
                                         onFocusChanged = { isEditorFocused = it },
                                         focusRequester = contentFocusRequester,
@@ -667,6 +662,9 @@ fun EditorScreen(
                                     currentTags = state.tags,
                                     availableTags = state.availableTags,
                                     onTagSelect = onTagSelect,
+                                    onFormatAction = {
+                                        viewModel.onAction(EditorAction.MarkContentDirty(state.hasEditorText || hyphenState.text.isNotBlank()))
+                                    },
                                     modifier = Modifier
                                         .widthIn(max = 760.dp)
                                         .fillMaxWidth()

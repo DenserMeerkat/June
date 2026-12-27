@@ -37,6 +37,8 @@ import dev.snipme.highlights.model.SyntaxThemes
 import kotlinx.coroutines.delay
 
 object JuneCodeHighlighter {
+    private const val MAX_HIGHLIGHT_CHARS = 8_000
+
     private val lightHighlighter = create(dark = false)
     private val darkHighlighter = create(dark = true)
 
@@ -45,7 +47,7 @@ object JuneCodeHighlighter {
     private fun create(dark: Boolean): CodeHighlighter {
         val theme = SyntaxThemes.atom(darkMode = dark)
         return CodeHighlighter { code, language ->
-            if (code.isEmpty()) return@CodeHighlighter emptyList()
+            if (code.isEmpty() || code.length > MAX_HIGHLIGHT_CHARS) return@CodeHighlighter emptyList()
             val syntaxLanguage = mapLanguage(language) ?: return@CodeHighlighter emptyList()
             val highlights = Highlights.Builder()
                 .code(code)

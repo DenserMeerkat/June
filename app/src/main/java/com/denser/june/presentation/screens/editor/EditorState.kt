@@ -10,6 +10,7 @@ data class EditorState(
     val journalId: String? = null,
     val title: String = "",
     val content: String = "",
+    val hasEditorText: Boolean = false,
     val emoji: String? = null,
     val images: List<String> = emptyList(),
     val location: JournalLocation? = null,
@@ -60,6 +61,7 @@ data class EditorState(
         get() = theme != initialTheme
     val hasContent: Boolean
         get() = title.isNotBlank() ||
+                hasEditorText ||
                 content.isNotBlank() ||
                 emoji != null ||
                 images.isNotEmpty() ||

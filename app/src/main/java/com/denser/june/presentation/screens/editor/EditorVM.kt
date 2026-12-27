@@ -67,6 +67,7 @@ class EditorVM(
                 journalId = journalId,
                 title = initialTitle,
                 content = initialContent,
+                hasEditorText = initialContent.isNotBlank(),
                 emoji = initialEmoji,
                 dateTime = routeDate ?: getTodayAtMidnight(),
                 tags = editorRoute?.initialTags ?: emptyList(),
@@ -119,8 +120,8 @@ class EditorVM(
         viewModelScope.launch {
             _saveTrigger
                 .debounce(5000L)
-                .collect { stateToSave ->
-                    saveDraftInternal(stateToSave)
+                .collect {
+                    saveDraftInternal(_state.value)
                 }
         }
 
@@ -189,9 +190,13 @@ class EditorVM(
     fun onAction(action: EditorAction) {
         when (action) {
             is EditorAction.ChangeTitle -> updateState { it.copy(title = action.title) }
-            is EditorAction.ChangeContent -> updateState { it.copy(content = action.content) }
+            is EditorAction.ChangeContent -> updateState {
+                it.copy(content = action.content, hasEditorText = action.content.isNotBlank())
+            }
+            is EditorAction.MarkContentDirty -> markContentDirty(action.hasText)
+            is EditorAction.SyncContentFromEditor -> syncContentFromEditor()
             is EditorAction.SnapContentBaseline -> {
-                _state.update { it.copy(content = action.content) }
+                _state.update { it.copy(content = action.content, hasEditorText = action.content.isNotBlank()) }
                 existingJournal = existingJournal?.copy(content = action.content)
             }
             is EditorAction.ChangeDateTime -> updateState { it.copy(dateTime = action.dateTime) }
@@ -489,6 +494,41 @@ class EditorVM(
         }
     }
 
+    private fun markContentDirty(hasText: Boolean) {
+        val current = _state.value
+        if (current.isLoading) return
+        if (current.isDraft) {
+            _saveTrigger.tryEmit(current)
+        }
+        if (current.isDirty && current.hasEditorText == hasText) return
+        _state.update { state ->
+            if (state.isDirty && state.hasEditorText == hasText) state
+            else state.copy(isDirty = true, hasEditorText = hasText)
+        }
+    }
+
+    private fun readCurrentContent(currentState: EditorState): String =
+        if (currentState.isMarkdownEnabled) {
+            if (hyphenState.text.isEmpty() && currentState.content.isNotEmpty() && !currentState.isDirty) {
+                currentState.content
+            } else {
+                hyphenState.toMarkdown()
+            }
+        } else {
+            plainTextState.text.toString()
+        }
+
+    private fun syncContentFromEditor() {
+        val current = _state.value
+        if (current.isLoading) return
+        val latest = readCurrentContent(current)
+        if (latest != current.content || latest.isNotBlank() != current.hasEditorText) {
+            _state.update {
+                it.copy(content = latest, hasEditorText = latest.isNotBlank())
+            }
+        }
+    }
+
     private fun updateState(update: (EditorState) -> EditorState) {
         _state.update { currentState ->
             val newState = update(currentState)
@@ -623,6 +663,7 @@ class EditorVM(
                         journalId = journal.id,
                         title = journal.title,
                         content = parsedContent,
+                        hasEditorText = parsedContent.isNotBlank(),
                         emoji = journal.emoji,
                         images = journal.images,
                         audios = journal.audios,
@@ -722,16 +763,7 @@ class EditorVM(
     private suspend fun saveDraftInternal(currentState: EditorState) {
             if (existingJournal != null && !existingJournal!!.isDraft) return
 
-            val isMarkdownEnabled = currentState.isMarkdownEnabled
-            val currentMarkdown = if (isMarkdownEnabled) {
-                if (hyphenState.text.isEmpty() && currentState.content.isNotEmpty()) {
-                    currentState.content
-                } else {
-                    hyphenState.toMarkdown()
-                }
-            } else {
-                currentState.content
-            }
+            val currentMarkdown = readCurrentContent(currentState)
 
             if (currentMarkdown.isBlank() && existingJournal?.content?.isNotBlank() == true) {
                 return
@@ -796,7 +828,15 @@ class EditorVM(
                 val savedDraft = journalToSave.copy(id = newId)
                 existingJournal = savedDraft
                 sessionCreatedAudioPaths.clear()
-                _state.update { it.copy(journalId = newId, content = currentMarkdown, isDirty = false, isDraft = true) }
+                _state.update {
+                    it.copy(
+                        journalId = newId,
+                        content = currentMarkdown,
+                        hasEditorText = currentMarkdown.isNotBlank(),
+                        isDirty = false,
+                        isDraft = true
+                    )
+                }
             } else {
                 val imagesToDelete = existingJournal?.images.orEmpty().toSet() - currentState.images.toSet()
                 imagesToDelete.forEach { MediaStorageManager.deleteMedia(it) }
@@ -805,7 +845,13 @@ class EditorVM(
                 journalRepo.updateJournal(journalToSave)
                 existingJournal = journalToSave
                 sessionCreatedAudioPaths.clear()
-                _state.update { it.copy(content = currentMarkdown, isDirty = false) }
+                _state.update {
+                    it.copy(
+                        content = currentMarkdown,
+                        hasEditorText = currentMarkdown.isNotBlank(),
+                        isDirty = false
+                    )
+                }
             }
     }
 
@@ -816,16 +862,7 @@ class EditorVM(
             }
             val currentState = _state.value
             val currentTime = System.currentTimeMillis()
-            val isMarkdownEnabled = currentState.isMarkdownEnabled
-            val currentMarkdown = if (isMarkdownEnabled) {
-                if (hyphenState.text.isEmpty() && currentState.content.isNotEmpty()) {
-                    currentState.content
-                } else {
-                    hyphenState.toMarkdown()
-                }
-            } else {
-                currentState.content
-            }
+            val currentMarkdown = readCurrentContent(currentState)
 
             val existing = existingJournal
             if (existing != null && !existing.isDraft) {
@@ -882,6 +919,8 @@ class EditorVM(
 
             _state.update {
                 it.copy(
+                    content = currentMarkdown,
+                    hasEditorText = currentMarkdown.isNotBlank(),
                     isDirty = false,
                     isDraft = false,
                     initialFont = it.font,

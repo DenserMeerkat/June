@@ -39,7 +39,7 @@ fun JournalContentEditor(
     modifier: Modifier = Modifier,
     state: HyphenTextState,
     plainTextState: TextFieldState,
-    onContentChange: (String) -> Unit,
+    onTextActivity: (hasText: Boolean) -> Unit,
     onFocusChanged: (Boolean) -> Unit,
     focusRequester: FocusRequester,
     isMarkdownEnabled: Boolean = true,
@@ -140,23 +140,33 @@ fun JournalContentEditor(
                 .onFocusChanged { focusState ->
                     onFocusChanged(focusState.isFocused)
                 }
-            val placeholderContent: @Composable () -> Unit = {
-                Text(
-                    stringResource(R.string.whats_on_your_mind),
-                    style = resolvedTextStyle,
-                )
+            val placeholderText = stringResource(R.string.whats_on_your_mind)
+            val placeholderContent: @Composable () -> Unit = remember(placeholderText, resolvedTextStyle) {
+                {
+                    Text(
+                        placeholderText,
+                        style = resolvedTextStyle,
+                    )
+                }
             }
             val baseColors = UiUtils.getTransparentTextFieldColors().copy(
                 unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                 focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
             )
 
-            if (!isMarkdownEnabled) {
-                val currentOnContentChange by rememberUpdatedState(onContentChange)
+            val currentOnTextActivity by rememberUpdatedState(onTextActivity)
 
+            if (!isMarkdownEnabled) {
                 LaunchedEffect(plainTextState) {
-                    snapshotFlow { plainTextState.text.toString() }
-                        .collect { currentOnContentChange(it) }
+                    var isFirst = true
+                    snapshotFlow { plainTextState.text }
+                        .collect { text ->
+                            if (isFirst) {
+                                isFirst = false
+                                return@collect
+                            }
+                            currentOnTextActivity(text.isNotBlank())
+                        }
                 }
 
                 TextField(
@@ -172,23 +182,8 @@ fun JournalContentEditor(
                 val colorScheme = MaterialTheme.colorScheme
                 val isDark = colorScheme.background.luminance() < 0.5f
                 val codeHighlighter = remember(isDark) { JuneCodeHighlighter.forTheme(isDark) }
-                HyphenTextField(
-                    state = state,
-                    readOnly = readOnly,
-                    layoutDirection = layoutDirectionOverride,
-                    interactions = interactions,
-                    showDefaultSuggestionsPopup = false,
-                    triggerPopup = {},
-                    onMarkdownChange = onContentChange,
-                    modifier = fieldModifier,
-                    textStyle = resolvedTextStyle,
-                    placeholder = placeholderContent,
-                    keyboardOptions = keyboardOptions,
-                    colors = baseColors.copy(
-                        unfocusedTextColor = colorScheme.onSurface.copy(alpha = 0.8f),
-                        focusedTextColor = colorScheme.onSurface.copy(alpha = 0.8f),
-                    ),
-                    styleConfig = HyphenStyleConfig.system {
+                val styleConfig = remember(isDark, colorScheme, codeHighlighter) {
+                    val overrides: HyphenStyleConfigBuilder.() -> Unit = {
                         inline = inline.copy(
                             bold = SpanStyle(
                                 fontWeight = FontWeight.SemiBold,
@@ -263,7 +258,27 @@ fun JournalContentEditor(
                                 ),
                             ),
                         )
-                    },
+                    }
+                    if (isDark) HyphenStyleConfig.dark(overrides) else HyphenStyleConfig.light(overrides)
+                }
+                HyphenTextField(
+                    state = state,
+                    readOnly = readOnly,
+                    layoutDirection = layoutDirectionOverride,
+                    interactions = interactions,
+                    showDefaultSuggestionsPopup = false,
+                    triggerPopup = {},
+                    onTextChange = { text -> currentOnTextActivity(text.isNotBlank()) },
+                    onMarkdownChange = null,
+                    modifier = fieldModifier,
+                    textStyle = resolvedTextStyle,
+                    placeholder = placeholderContent,
+                    keyboardOptions = keyboardOptions,
+                    colors = baseColors.copy(
+                        unfocusedTextColor = colorScheme.onSurface.copy(alpha = 0.8f),
+                        focusedTextColor = colorScheme.onSurface.copy(alpha = 0.8f),
+                    ),
+                    styleConfig = styleConfig,
                 )
             }
 
