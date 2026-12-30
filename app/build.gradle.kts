@@ -197,6 +197,9 @@ kotlin {
 
 configurations.all {
     exclude(group = "org.jetbrains", module = "annotations-java5")
+    // MapLibre Compose 0.13.0 depends on android-sdk (Vulkan-only); exclude it so the
+    // OpenGL ES artifact below is the only MapLibre native renderer in the APK.
+    exclude(group = "org.maplibre.gl", module = "android-sdk")
 }
 
 
@@ -245,6 +248,7 @@ dependencies {
 
     // June
     implementation(libs.maplibre.compose)
+    implementation(libs.maplibre.android.opengl)
     implementation(libs.osmdroid)
     implementation(libs.coil.compose)
     implementation(libs.coil.video)

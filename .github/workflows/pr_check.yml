@@ -1,0 +1,59 @@
+name: PR Build Check
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "pr-check-${{ github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Build debug APKs
+        run: ./gradlew :app:assemblePlayDebug :app:assembleFossDebug
+
+      - name: Verify MapLibre OpenGL ES backend
+        run: |
+          ./gradlew :app:dependencies --configuration playDebugRuntimeClasspath | tee deps.txt
+
+          if ! grep -q "org.maplibre.gl:android-sdk-opengl:13.0.2" deps.txt; then
+            echo "::error::Expected org.maplibre.gl:android-sdk-opengl:13.0.2 in runtime classpath"
+            exit 1
+          fi
+
+          if grep -q "org.maplibre.gl:android-sdk:" deps.txt; then
+            echo "::error::Vulkan-only org.maplibre.gl:android-sdk must be excluded from the runtime classpath"
+            exit 1
+          fi
+
+          if [ ! -d app/build/intermediates/merged_manifest ]; then
+            echo "::error::Merged manifest directory not found"
+            exit 1
+          fi
+
+          if grep -rq "android.hardware.vulkan.version" app/build/intermediates/merged_manifest/; then
+            echo "::error::Merged manifest still requires the Vulkan hardware feature"
+            exit 1
+          fi
+
+          echo "MapLibre OpenGL ES backend verified"
