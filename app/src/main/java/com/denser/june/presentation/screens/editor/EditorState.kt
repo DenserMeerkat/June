@@ -1,11 +1,14 @@
 package com.denser.june.presentation.screens.editor
 
 import com.denser.june.core.domain.model.*
-import com.denser.june.core.domain.model.enums.EditorLayoutDirection
-import com.denser.june.core.domain.model.enums.EditorToolbarConfig
-import com.denser.june.core.domain.model.enums.TimeFormat
+import com.denser.june.core.domain.model.enums.*
 import com.denser.june.core.utils.getTodayAtMidnight
 import java.time.DayOfWeek
+
+enum class EditorStylePanel {
+    Font,
+    Theme
+}
 
 data class EditorState(
     val journalId: String? = null,
@@ -30,6 +33,12 @@ data class EditorState(
     val isLoading: Boolean = false,
     val isDirty: Boolean = false,
     val isDraft: Boolean = true,
+    val isReadMode: Boolean = false,
+    val enteredEditFromRead: Boolean = false,
+    val canUndo: Boolean = false,
+    val canRedo: Boolean = false,
+    val canUndoItems: Boolean = false,
+    val canRedoItems: Boolean = false,
     val isFetchingSong: Boolean = false,
     val songFetchProgress: SongFetchProgress? = null,
     val deletedAt: Long? = null,
@@ -45,7 +54,6 @@ data class EditorState(
     val unimportedJournalSongs: List<SongDetails> = emptyList(),
     val importingSongKeys: Set<String> = emptySet(),
     val clipTrimmerSong: SongDetails? = null,
-    val pendingStagedSong: SongDetails? = null,
     val journalEditSongPending: Boolean = false,
     val processingMediaPaths: Set<String> = emptySet(),
     val processingAudioIds: Set<String> = emptySet(),
@@ -57,20 +65,29 @@ data class EditorState(
     val initialTheme: JournalTheme? = null
 ) {
     val isDeleted: Boolean get() = deletedAt != null
-    val isFontDirty: Boolean
-        get() = font != initialFont || fontVariation != initialFontVariation
-    val isThemeDirty: Boolean
-        get() = theme != initialTheme
+    val isFontDirty: Boolean get() = font != initialFont || fontVariation != initialFontVariation
+    val isThemeDirty: Boolean get() = theme != initialTheme
+    val isPlusStylingActive: Boolean get() = font != null || fontVariation != null || theme != null
+    val showSaveButton: Boolean get() = !isReadMode && !isLoading && if (isDraft) hasContent else isDirty
+    val showEditDoneButton: Boolean
+        get() = !isReadMode &&
+            enteredEditFromRead &&
+            !isDraft &&
+            !isDirty &&
+            !canUndo &&
+            !canRedo &&
+            !isLoading &&
+            !isDeleted
     val hasContent: Boolean
         get() = title.isNotBlank() ||
-                hasEditorText ||
-                content.isNotBlank() ||
-                emoji != null ||
-                images.isNotEmpty() ||
-                songDetails != null ||
-                audios.isNotEmpty() ||
-                location != null ||
-                tags.isNotEmpty()
+            hasEditorText ||
+            content.isNotBlank() ||
+            emoji != null ||
+            images.isNotEmpty() ||
+            songDetails != null ||
+            audios.isNotEmpty() ||
+            location != null ||
+            tags.isNotEmpty()
     val isPristineBlank: Boolean
         get() = journalId == null && !isDirty && !hasContent
 
@@ -83,7 +100,9 @@ data class EditorState(
         audios = audios,
         mediaLayout = mediaLayout,
         location = location,
+        locations = listOfNotNull(location),
         songDetails = songDetails,
+        songs = listOfNotNull(songDetails),
         tags = tags,
         createdAt = createdAt,
         updatedAt = updatedAt,

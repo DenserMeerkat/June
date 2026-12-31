@@ -146,7 +146,7 @@ Bartosz said we were just chasing an adventure, but @Martha and I knew better. N
                 formattedTime = "10:13 PM",
                 tags = listOf("Therapy", "@Martha", "#Winden"),
                 availableTags = emptyList(),
-                onEmojiClick = {},
+                isReadMode = true,
                 onDatePickerOpen = {},
                 onTimePickerOpen = {},
                 onTagsClick = {}

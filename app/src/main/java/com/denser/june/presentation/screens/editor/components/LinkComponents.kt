@@ -23,6 +23,7 @@ import com.denser.june.presentation.components.overlay.JuneBottomSheet
 @Composable
 fun JuneLinkMenu(
     link: HyphenLinkScope,
+    readOnly: Boolean = false,
 ) {
     JuneDropdownMenu(
         expanded = true,
@@ -45,18 +46,20 @@ fun JuneLinkMenu(
                 )
             }
         )
-        JuneDropdownMenuItem(
-            text = { Text(stringResource(R.string.edit_link), style = MaterialTheme.typography.labelLarge) },
-            onClick = { link.edit() },
-            leadingIcon = {
-                Icon(
-                    painterResource(R.drawable.edit_24px),
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.secondary
-                )
-            }
-        )
+        if (!readOnly) {
+            JuneDropdownMenuItem(
+                text = { Text(stringResource(R.string.edit_link), style = MaterialTheme.typography.labelLarge) },
+                onClick = { link.edit() },
+                leadingIcon = {
+                    Icon(
+                        painterResource(R.drawable.edit_24px),
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.secondary
+                    )
+                }
+            )
+        }
         JuneDropdownMenuItem(
             text = { Text(stringResource(R.string.copy_url), style = MaterialTheme.typography.labelLarge) },
             onClick = {
@@ -84,8 +87,8 @@ fun JuneLinkSheet(
     onConfirm: (newText: String, newUrl: String) -> Unit,
 ) {
     val initialUrl = remember(span.style) { (span.style as? MarkupStyle.Link).getDisplayUrl() }
-    var url by remember { mutableStateOf(initialUrl) }
-    var text by remember { mutableStateOf(initialText) }
+    var url by remember(span, initialUrl) { mutableStateOf(initialUrl) }
+    var text by remember(span, initialText) { mutableStateOf(initialText) }
 
     JuneBottomSheet(
         onDismiss = onDismiss,

@@ -1,4 +1,4 @@
-package com.denser.june.presentation.screens.editor.components
+package com.denser.june.presentation.screens.editor.components.toolbar
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.layout.*
@@ -79,7 +79,7 @@ fun ToolbarSheet(
                                 onReset()
                             }
                         ) {
-                            Text("Reset")
+                            Text(stringResource(R.string.action_reset))
                         }
                     }
                 },

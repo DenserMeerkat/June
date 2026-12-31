@@ -9,8 +9,8 @@ import okhttp3.OkHttpClient
 import com.denser.june.MainVM
 import com.denser.june.core.di.coreModule
 import com.denser.june.core.domain.model.AppTheme
-import com.denser.june.presentation.navigation.AppNavigator
-import com.denser.june.presentation.navigation.JuneNavigator
+import com.denser.june.playback.PlaybackController
+import com.denser.june.presentation.navigation.*
 import com.denser.june.presentation.components.journal.JournalFeedStore
 import com.denser.june.presentation.screens.home.journals.JournalsVM
 import com.denser.june.presentation.screens.search.SearchVM
@@ -19,17 +19,13 @@ import com.denser.june.presentation.screens.home.tags.*
 import com.denser.june.presentation.screens.settings.SettingsVM
 import com.denser.june.presentation.screens.home.timeline.TimelineVM
 import com.denser.june.presentation.screens.settings.screens.sync.SyncVM
-import com.denser.june.presentation.screens.settings.screens.trash.BinPreferencesVM
-import com.denser.june.presentation.screens.settings.screens.trash.BinVM
+import com.denser.june.presentation.screens.settings.screens.trash.*
 import com.denser.june.presentation.screens.settings.screens.reminder.ReminderVM
 import com.denser.june.presentation.screens.settings.screens.vault.VaultVM
 import com.denser.june.presentation.screens.settings.screens.lock.LockSessionVM
-import com.denser.june.presentation.utils.ExternalIntentProcessor
-import com.denser.june.presentation.utils.StartupManager
-import com.denser.june.presentation.utils.UpdateManager
-import org.koin.core.module.dsl.singleOf
-import org.koin.core.module.dsl.viewModel
-import org.koin.core.module.dsl.viewModelOf
+import com.denser.june.presentation.utils.*
+import org.koin.core.module.dsl.*
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
 
@@ -67,18 +63,19 @@ val juneModules = module {
     single { StartupManager(get(), get(), get()) }
     singleOf(::ExternalIntentProcessor)
     singleOf(::LockSessionVM)
+    single { PlaybackController(get(), get(named("ApplicationScope")), get()) }
     singleOf(::JournalFeedStore)
     viewModelOf(::SettingsVM)
     viewModel { params ->
         EditorVM(
             initialRoute = params.getOrNull(),
-            savedStateHandle = getOrNull() ?: androidx.lifecycle.SavedStateHandle(),
             context = get(),
             journalRepo = get(),
             journalPrefs = get(),
             songRepo = get(),
             navigator = get(),
-            billingHandler = get()
+            billingHandler = get(),
+            playbackController = get()
         )
     }
     viewModelOf(::JournalsVM)

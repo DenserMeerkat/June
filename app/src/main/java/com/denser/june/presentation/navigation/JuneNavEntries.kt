@@ -3,6 +3,7 @@ package com.denser.june.presentation.navigation
 import androidx.compose.runtime.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
+import com.denser.june.core.domain.model.*
 import com.denser.june.presentation.components.JuneMediaLightbox
 import com.denser.june.presentation.screens.editor.*
 import com.denser.june.presentation.screens.editor.screens.*
@@ -103,25 +104,37 @@ internal fun EntryProviderScope<Route>.homeAndEditorEntries(
         metadata = fadeTransitionMetadata
     ) { route ->
         EditorThemedContent(activeEditorVM()) { editorVM, state ->
-            val editorImages = remember(state.images, state.audios, state.songDetails, state.location, state.mediaLayout) {
-                val blocks = com.denser.june.core.domain.model.reconcileMediaLayout(
+            val allEditorImages = remember(state.images, state.audios, state.songDetails, state.location, state.mediaLayout) {
+                val blocks = reconcileMediaLayout(
                     images = state.images,
                     audios = state.audios,
                     songDetails = state.songDetails,
                     location = state.location,
                     savedLayout = state.mediaLayout
                 )
-                com.denser.june.core.domain.model.flattenMediaPaths(blocks)
+                flattenMediaPaths(blocks)
             }
-            val safeInitialIndex = route.initialIndex.coerceIn(0, (editorImages.size - 1).coerceAtLeast(0))
+            val editorImages = remember(allEditorImages) {
+                allEditorImages.filterNot { it.startsWith("content://") }
+            }
+            val skippedBefore = remember(allEditorImages, route.initialIndex) {
+                allEditorImages
+                    .take(route.initialIndex.coerceIn(0, allEditorImages.size))
+                    .count { it.startsWith("content://") }
+            }
+            val safeInitialIndex = (route.initialIndex - skippedBefore)
+                .coerceIn(0, (editorImages.size - 1).coerceAtLeast(0))
             JuneMediaLightbox(
                 mediaPaths = editorImages,
                 initialIndex = safeInitialIndex,
                 dateTime = route.dateTime ?: state.dateTime,
                 journalId = route.journalId,
-                allowCompression = true,
-                onDeleteMedia = { path ->
+                allowCompression = !state.isReadMode,
+                onDeleteMedia = if (state.isReadMode) null else { path ->
                     editorVM.onAction(EditorAction.RemoveImage(path))
+                },
+                onMediaCompressed = if (state.isReadMode) null else { _ ->
+                    editorVM.onAction(EditorAction.Refresh)
                 }
             )
         }

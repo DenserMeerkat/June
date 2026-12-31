@@ -32,10 +32,11 @@ fun AudioItem(
     itemsIconRes: Int = R.drawable.view_carousel_24px,
     onRemove: ((String) -> Unit)? = null,
     processingAudioIds: Set<String> = emptySet(),
+    journalId: String? = null,
+    isLocked: Boolean = false,
     modifier: Modifier = Modifier.fillMaxWidth().aspectRatio(1.7f)
 ) {
     val context = LocalContext.current
-    var showMenu by remember { mutableStateOf(false) }
     val isProcessing = processingAudioIds.contains(audio.id)
 
     val audioFile = remember(audio.path) {
@@ -43,8 +44,11 @@ fun AudioItem(
     }
 
     val playerState = rememberAudioPlayerState(
+        audio = audio,
         file = audioFile,
-        initialDurationMs = audio.durationMs
+        initialDurationMs = audio.durationMs,
+        journalId = journalId,
+        isLocked = isLocked
     )
 
     val isMenuEnabled = onOpenStudio != null || onInfo != null || onOpenItems != null || onRemove != null
@@ -136,50 +140,17 @@ fun AudioItem(
                         .padding(horizontal = 20.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = if (isProcessing) {
-                                stringResource(R.string.importing_audio)
-                            } else {
-                                audio.title.orEmpty().ifBlank { stringResource(R.string.untitled) }
-                            },
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-
-                        if (isMenuEnabled) {
-                            Box {
-                                FilledIconButton(
-                                    onClick = { showMenu = true },
-                                    shape = CircleShape,
-                                    colors = IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                        contentColor = MaterialTheme.colorScheme.onSurface
-                                    ),
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.more_vert_24px),
-                                        contentDescription = stringResource(R.string.cd_more_options),
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                                JuneDropdownMenu(
-                                    modifier = Modifier.defaultMinSize(minWidth = 180.dp),
-                                    expanded = showMenu,
-                                    onDismissRequest = { showMenu = false }
-                                ) {
-                                    menuItems { showMenu = false }
-                                }
-                            }
-                        }
-                    }
+                    Text(
+                        text = if (isProcessing) {
+                            stringResource(R.string.importing_audio)
+                        } else {
+                            audio.title.orEmpty().ifBlank { stringResource(R.string.untitled) }
+                        },
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth()
+                    )
 
                     AudioWaveformScrubber(
                         waveform = audio.waveform,

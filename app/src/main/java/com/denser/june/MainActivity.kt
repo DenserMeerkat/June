@@ -20,6 +20,7 @@ import androidx.core.graphics.drawable.toDrawable
 import com.denser.june.core.domain.preferences.PrivacyPreferences
 import com.denser.june.core.domain.preferences.JournalPreferences
 import androidx.compose.ui.platform.LocalHapticFeedback
+import com.denser.june.playback.PlaybackController
 import com.denser.june.presentation.JuneApp
 import com.denser.june.presentation.navigation.Route
 import com.denser.june.presentation.utils.ExternalIntentProcessor
@@ -42,6 +43,7 @@ class MainActivity : AppCompatActivity() {
     private val journalPreferences: JournalPreferences by inject()
     private val externalIntentProcessor: ExternalIntentProcessor by inject()
     private val lockSessionVM: LockSessionVM by inject()
+    private val playbackController: PlaybackController by inject()
     private var isAppLockConfigured by mutableStateOf<Boolean?>(null)
     private var pendingRoute by mutableStateOf<Route?>(null)
     private var pendingIntentRoute: Route? = null
@@ -56,6 +58,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        playbackController.pause()
         lockSessionVM.clearAll()
     }
 

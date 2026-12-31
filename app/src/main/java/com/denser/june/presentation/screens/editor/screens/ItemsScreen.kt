@@ -11,7 +11,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.*
 import androidx.compose.ui.platform.*
@@ -20,13 +21,11 @@ import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.denser.june.core.R
 import com.denser.june.core.domain.model.*
-import com.denser.june.core.media.exif.MediaMetadataReader
-import com.denser.june.core.media.exif.model.MediaMetadata
 import com.denser.june.presentation.components.*
-import com.denser.june.presentation.components.journal.ItemActions
 import com.denser.june.presentation.components.sheets.*
 import com.denser.june.presentation.navigation.*
 import com.denser.june.presentation.screens.editor.*
+import com.denser.june.presentation.screens.editor.components.EditorUndoRedoBar
 import com.denser.june.presentation.screens.editor.components.dialogs.AddLocationDialog
 import com.denser.june.presentation.screens.editor.components.items.*
 import com.denser.june.presentation.utils.rememberJuneHaptics
@@ -69,9 +68,10 @@ fun ItemsScreen(
         )
     }
     val orderedMediaPaths = remember(resolvedBlocks) { flattenMediaPaths(resolvedBlocks) }
-    val canRearrange = resolvedBlocks.size > 1 || resolvedBlocks.any { block ->
+    val isReadMode = state.isReadMode
+    val canRearrange = !isReadMode && (resolvedBlocks.size > 1 || resolvedBlocks.any { block ->
         block is ResolvedMediaBlock.MediaGroup && block.paths.size > 1
-    }
+    })
 
     val currentBlocksState = rememberUpdatedState(resolvedBlocks)
     val currentProcessingMedia = rememberUpdatedState(state.processingMediaPaths)
@@ -103,8 +103,8 @@ fun ItemsScreen(
         if (!isArrangeMode) dragState.cancel()
     }
 
-    LaunchedEffect(canRearrange) {
-        if (!canRearrange && isArrangeMode) isArrangeMode = false
+    LaunchedEffect(canRearrange, isReadMode) {
+        if ((!canRearrange || isReadMode) && isArrangeMode) isArrangeMode = false
     }
 
     BackHandler(enabled = dragState.isDragging || isArrangeMode) {
@@ -127,49 +127,51 @@ fun ItemsScreen(
         isArrangeMode = false
     }
 
-    val mediaOperations = remember(orderedMediaPaths, state.songDetails, state.audios, state.journalId, state.dateTime, isArrangeMode, canRearrange) {
-        ItemActions(
-            onRemoveMedia = { viewModel.onAction(EditorAction.RemoveImage(it)) },
-            onOpenItems = if (!isArrangeMode && canRearrange) enterArrange else null,
-            itemsLabelRes = R.string.rearrange,
-            itemsIconRes = R.drawable.swap_vert_24px,
-            onMediaClick = { path ->
-                val idx = orderedMediaPaths.indexOf(path).coerceAtLeast(0)
-                navigator.navigateTo(
-                    Route.JournalMediaDetail(
-                        journalId = state.journalId ?: "",
-                        initialIndex = idx,
-                        dateTime = state.dateTime
-                    ),
-                    isSingleTop = true,
-                )
-            },
-            onMediaInfo = { infoMediaPath = it },
-            onRemoveSong = { viewModel.onAction(EditorAction.RemoveSong) },
-            onSongSheetToggle = { navigator.navigateTo(Route.AddSong, isSingleTop = true) },
-            onTrimSong = {
-                val song = state.songDetails ?: return@ItemActions
-                viewModel.onAction(EditorAction.OpenClipTrimmer(song))
-                navigator.navigateTo(Route.AddSong, isSingleTop = true)
-            },
-            onEditJournalSong = {
-                viewModel.onAction(EditorAction.OpenJournalSongEdit)
-                navigator.navigateTo(Route.AddSong, isSingleTop = true)
-            },
-            onRemoveLocation = { viewModel.onAction(EditorAction.RemoveLocation) },
-            onLocationDialogToggle = { showLocationDialog = true },
-            onAudioClick = { initialAudioId ->
-                navigator.navigateTo(Route.RecordAudio(initialAudioId), isSingleTop = true)
-            },
-            onRemoveAudio = { viewModel.onAction(EditorAction.RemoveAudio(it)) }
-        )
-    }
+    val mediaOperations = rememberEditorItemActions(
+        state = state,
+        orderedMediaPaths = orderedMediaPaths,
+        navigator = navigator,
+        onAction = viewModel::onAction,
+        onOpenItems = if (!isReadMode && !isArrangeMode && canRearrange) enterArrange else null,
+        onMediaInfo = { infoMediaPath = it },
+        onLocationDialogOpen = { showLocationDialog = true },
+        itemsLabelRes = R.string.rearrange,
+        itemsIconRes = R.drawable.swap_vert_24px
+    )
     val currentOperations = rememberUpdatedState(mediaOperations)
 
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
+    val fastEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val fastSpatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val fastSpatialOffset = MaterialTheme.motionScheme.fastSpatialSpec<IntOffset>()
+
     JuneScaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier
+            .nestedScroll(scrollBehavior.nestedScrollConnection)
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown && !isReadMode) {
+                    val isMod = event.isCtrlPressed || event.isMetaPressed
+                    when {
+                        isMod && event.key == Key.Z && event.isShiftPressed && state.canRedoItems -> {
+                            dragState.cancel()
+                            viewModel.onAction(EditorAction.RedoItems)
+                            true
+                        }
+                        isMod && event.key == Key.Z && state.canUndoItems -> {
+                            dragState.cancel()
+                            viewModel.onAction(EditorAction.UndoItems)
+                            true
+                        }
+                        isMod && event.key == Key.Y && state.canRedoItems -> {
+                            dragState.cancel()
+                            viewModel.onAction(EditorAction.RedoItems)
+                            true
+                        }
+                        else -> false
+                    }
+                } else false
+            },
         topBar = {
             JuneTopAppBar(
                 scrollBehavior = scrollBehavior,
@@ -180,36 +182,66 @@ fun ItemsScreen(
                     })
                 },
                 actions = {
-                    if (isArrangeMode) {
-                        if (state.mediaLayout != null) {
-                            IconButton(onClick = {
-                                haptics.tick()
-                                viewModel.onAction(EditorAction.UpdateMediaLayout(null))
-                            }) {
-                                Icon(
-                                    painter = painterResource(R.drawable.replay_24px),
-                                    contentDescription = stringResource(R.string.action_reset)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (!isReadMode) {
+                            AnimatedVisibility(
+                                visible = state.canUndoItems || state.canRedoItems,
+                                enter = fadeIn(fastEffects) +
+                                    scaleIn(fastSpatial, initialScale = 0.85f, transformOrigin = TransformOrigin(1f, 0.5f)) +
+                                    slideInHorizontally(fastSpatialOffset) { it / 3 },
+                                exit = fadeOut(fastEffects) +
+                                    scaleOut(fastSpatial, targetScale = 0.85f, transformOrigin = TransformOrigin(1f, 0.5f)) +
+                                    slideOutHorizontally(fastSpatialOffset) { it / 3 }
+                            ) {
+                                EditorUndoRedoBar(
+                                    canUndo = state.canUndoItems,
+                                    canRedo = state.canRedoItems,
+                                    onUndoClick = {
+                                        dragState.cancel()
+                                        viewModel.onAction(EditorAction.UndoItems)
+                                    },
+                                    onRedoClick = {
+                                        dragState.cancel()
+                                        viewModel.onAction(EditorAction.RedoItems)
+                                    }
                                 )
                             }
                         }
-                        FilledIconButton(
-                            onClick = exitArrange,
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary
-                            )
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.check_24px),
-                                contentDescription = stringResource(R.string.action_done)
-                            )
-                        }
-                    } else if (canRearrange) {
-                        IconButton(onClick = enterArrange) {
-                            Icon(
-                                painter = painterResource(R.drawable.swap_vert_24px),
-                                contentDescription = stringResource(R.string.rearrange)
-                            )
+                        if (isArrangeMode && !isReadMode) {
+                            val doneDesc = stringResource(R.string.action_done)
+                            JuneTooltip(text = doneDesc) {
+                                FilledIconButton(
+                                    onClick = exitArrange,
+                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary
+                                    )
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.check_24px),
+                                        contentDescription = doneDesc
+                                    )
+                                }
+                            }
+                        } else if (canRearrange) {
+                            val rearrangeDesc = stringResource(R.string.rearrange)
+                            JuneTooltip(text = rearrangeDesc) {
+                                FilledIconButton(
+                                    onClick = enterArrange,
+                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.swap_vert_24px),
+                                        contentDescription = rearrangeDesc
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -238,8 +270,6 @@ fun ItemsScreen(
                     )
                 }
             } else {
-                val fastEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-                val fastSpatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
                 val defaultSpatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
                 val defaultSizeSpatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
 
@@ -307,6 +337,9 @@ fun ItemsScreen(
                                     cardShape = CardShape,
                                     processingMediaPaths = state.processingMediaPaths,
                                     processingAudioIds = state.processingAudioIds,
+                                    isReadMode = isReadMode,
+                                    journalId = state.journalId,
+                                    isLocked = state.isLocked,
                                     allowScrub = true,
                                     enableContextMenu = !isArrangeMode,
                                     captureTileTouch = !(isArrangeMode && !hasProcessing),
@@ -325,7 +358,7 @@ fun ItemsScreen(
                                     onSongInfo = { infoSong = it },
                                     librarySongs = state.librarySongs,
                                     isFetchingSong = state.isFetchingSong,
-                                    onAddSongToLibrary = { viewModel.onAction(EditorAction.AddSongToLibrary(it)) },
+                                    onAddSongToLibrary = if (!isReadMode) { { viewModel.onAction(EditorAction.AddSongToLibrary(it)) } } else null,
                                     theme = state.theme
                                 )
 
@@ -427,12 +460,11 @@ private fun ItemsModals(
     onDismissMedia: () -> Unit,
     onAction: (EditorAction) -> Unit,
 ) {
-    val context = LocalContext.current
-
     if (showLocationDialog) {
         AddLocationDialog(
             existingLocation = state.location,
             journalTheme = state.theme,
+            readOnly = state.isReadMode,
             onLocationSelected = { onAction(EditorAction.SetLocation(it)) },
             onRemoveLocation = { onAction(EditorAction.RemoveLocation) },
             onDismiss = onDismissLocation
@@ -460,23 +492,11 @@ private fun ItemsModals(
     }
 
     infoMediaPath?.let { path ->
-        val metadata by produceState<MediaMetadata?>(initialValue = null, key1 = path, key2 = state.dateTime, key3 = state.title) {
-            value = withContext(Dispatchers.IO) {
-                MediaMetadataReader.readMediaMetadata(
-                    context = context,
-                    path = path,
-                    fallbackDateTime = state.dateTime.takeIf { it > 946684800000L } ?: System.currentTimeMillis(),
-                    journalTitle = state.title
-                )
-            }
-        }
-        metadata?.let { meta ->
-            MediaInfoSheet(
-                metadata = meta,
-                dateTime = state.dateTime,
-                isJournalNavigationEnabled = false,
-                onDismiss = onDismissMedia
-            )
-        }
+        EditorMediaInfoSheet(
+            path = path,
+            dateTime = state.dateTime,
+            title = state.title,
+            onDismiss = onDismissMedia
+        )
     }
 }

@@ -30,14 +30,18 @@ fun SongItem(
     itemsIconRes: Int = R.drawable.view_carousel_24px,
     isInLibrary: Boolean = true,
     theme: JournalTheme? = null,
+    journalId: String? = null,
+    isLocked: Boolean = false,
+    onCardClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier.fillMaxWidth().aspectRatio(1.7f)
 ) {
     val context = LocalContext.current
     val playerState = rememberSongPlayerState(
-        previewUrl = details?.previewUrl,
-        localPreviewPath = details?.localPreviewPath,
+        song = details,
         clipStartMs = details?.clipStartMs,
-        clipEndMs = details?.clipEndMs
+        clipEndMs = details?.clipEndMs,
+        journalId = journalId,
+        isLocked = isLocked
     )
     val hasLocalAudio = remember(details?.localPreviewPath) {
         SongMediaStorage.resolveSongMedia(context, details?.localPreviewPath, "library") != null
@@ -48,11 +52,12 @@ fun SongItem(
         details != null -> {
             val isMenuEnabled = onEditJournal != null || onOpenLibrary != null || onTrim != null ||
                 onAddToLibrary != null || onInfo != null || onOpenItems != null || onRemove != null
+            val tapAction = onCardClick ?: onOpenLibrary
             ContextMenuBox(
                 modifier = modifier.clip(RoundedCornerShape(32.dp)),
-                captureTouch = onOpenLibrary != null || isMenuEnabled,
+                captureTouch = tapAction != null || isMenuEnabled,
                 overlayTouch = false,
-                onTap = onOpenLibrary,
+                onTap = tapAction,
                 menuEnabled = isMenuEnabled,
                 menuContent = { dismiss ->
                     if (onEditJournal != null) {

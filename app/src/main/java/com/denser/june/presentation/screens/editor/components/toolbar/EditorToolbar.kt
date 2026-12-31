@@ -1,55 +1,24 @@
-package com.denser.june.presentation.screens.editor.components
+package com.denser.june.presentation.screens.editor.components.toolbar
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.IconToggleButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.denser.hyphen.model.MarkupStyle
-import com.denser.hyphen.model.TriggerState
+import androidx.compose.ui.unit.*
+import com.denser.hyphen.model.*
 import com.denser.hyphen.state.HyphenTextState
 import com.denser.june.core.R
 import com.denser.june.core.domain.model.Tag
-import com.denser.june.core.domain.model.enums.EditorToolbarConfig
-import com.denser.june.core.domain.model.enums.EditorToolbarGroup
-import com.denser.june.core.domain.model.enums.EditorToolbarItem
-import com.denser.june.presentation.components.tags.TagPill
-import com.denser.june.presentation.components.tags.rememberResolvedTags
+import com.denser.june.core.domain.model.enums.*
+import com.denser.june.presentation.components.tags.*
 import com.denser.june.presentation.utils.TagUiUtils
 
 val EditorToolbarGroup.title: String
@@ -134,57 +103,6 @@ private val EditorToolbarItem.markupStyle: MarkupStyle?
     }
 
 @Composable
-fun EditorToolbar(
-    state: HyphenTextState,
-    modifier: Modifier = Modifier,
-    toolbarConfig: EditorToolbarConfig = EditorToolbarConfig.DEFAULT,
-    activeTrigger: TriggerState? = null,
-    tagSuggestions: List<String> = emptyList(),
-    currentTags: List<String> = emptyList(),
-    availableTags: List<Tag> = emptyList(),
-    onTagSelect: (tag: String) -> Unit = {},
-    onFormatAction: () -> Unit = {},
-) {
-    val triggerPrefix = activeTrigger?.config?.trigger
-    val isTagMode = triggerPrefix == "@" || triggerPrefix == "#"
-    val sections = remember(toolbarConfig) { toolbarConfig.enabledSections() }
-
-    ToolbarChrome(
-        canUndo = state.canUndo,
-        canRedo = state.canRedo,
-        onUndo = {
-            state.undo()
-            onFormatAction()
-        },
-        onRedo = {
-            state.redo()
-            onFormatAction()
-        },
-        applyNavBarPadding = true,
-        modifier = modifier,
-    ) {
-        if (isTagMode) {
-            TagChipsContent(
-                trigger = activeTrigger,
-                tagSuggestions = tagSuggestions,
-                currentTags = currentTags,
-                availableTags = availableTags,
-                hyphenState = state,
-                onTagSelect = onTagSelect,
-            )
-        } else {
-            ToolbarSectionItems(sections = sections) { item ->
-                EditorToolbarItemButton(
-                    state = state,
-                    item = item,
-                    onFormatAction = onFormatAction,
-                )
-            }
-        }
-    }
-}
-
-@Composable
 fun EditorToolbarPreview(
     config: EditorToolbarConfig,
     modifier: Modifier = Modifier,
@@ -194,10 +112,6 @@ fun EditorToolbarPreview(
     val sections = remember(config) { config.enabledSections() }
 
     ToolbarChrome(
-        canUndo = true,
-        canRedo = false,
-        onUndo = {},
-        onRedo = {},
         shape = shape,
         modifier = modifier,
     ) {
@@ -224,13 +138,8 @@ fun EditorToolbarPreview(
 
 @Composable
 private fun ToolbarChrome(
-    canUndo: Boolean,
-    canRedo: Boolean,
-    onUndo: () -> Unit,
-    onRedo: () -> Unit,
     modifier: Modifier = Modifier,
-    shape: Shape = androidx.compose.ui.graphics.RectangleShape,
-    applyNavBarPadding: Boolean = false,
+    shape: Shape = RectangleShape,
     content: @Composable () -> Unit,
 ) {
     Surface(
@@ -239,38 +148,25 @@ private fun ToolbarChrome(
         color = MaterialTheme.colorScheme.surfaceContainer,
         tonalElevation = 3.dp,
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(if (applyNavBarPadding) Modifier.navigationBarsPadding() else Modifier)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(horizontal = 8.dp, vertical = 6.dp)
+                .height(40.dp),
+            contentAlignment = Alignment.CenterStart
         ) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(40.dp),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                content()
-            }
-
-            UndoRedoControls(
-                canUndo = canUndo,
-                canRedo = canRedo,
-                onUndo = onUndo,
-                onRedo = onRedo,
-            )
+            content()
         }
     }
 }
 
 @Composable
-private fun ToolbarSectionItems(
+internal fun ToolbarSectionItems(
     sections: List<List<EditorToolbarItem>>,
+    trailingContent: (@Composable () -> Unit)? = null,
     itemContent: @Composable (EditorToolbarItem) -> Unit,
 ) {
-    if (sections.isEmpty()) return
+    if (sections.isEmpty() && trailingContent == null) return
 
     Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -289,59 +185,24 @@ private fun ToolbarSectionItems(
             section.forEach { item -> itemContent(item) }
         }
 
+        if (trailingContent != null) {
+            if (sections.isNotEmpty()) {
+                VerticalDivider(
+                    modifier = Modifier
+                        .height(16.dp)
+                        .padding(horizontal = 2.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                )
+            }
+            trailingContent()
+        }
+
         Spacer(Modifier.width(4.dp))
     }
 }
 
 @Composable
-private fun UndoRedoControls(
-    canUndo: Boolean,
-    canRedo: Boolean,
-    onUndo: () -> Unit,
-    onRedo: () -> Unit,
-) {
-    VerticalDivider(
-        modifier = Modifier
-            .height(24.dp)
-            .padding(horizontal = 4.dp),
-        color = MaterialTheme.colorScheme.outlineVariant,
-    )
-
-    IconButton(
-        onClick = onUndo,
-        enabled = canUndo,
-        modifier = Modifier.size(36.dp),
-        colors = IconButtonDefaults.iconButtonColors(
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-        ),
-    ) {
-        Icon(
-            painterResource(R.drawable.undo_24px),
-            contentDescription = "Undo",
-            modifier = Modifier.size(20.dp),
-        )
-    }
-
-    IconButton(
-        onClick = onRedo,
-        enabled = canRedo,
-        modifier = Modifier.size(36.dp),
-        colors = IconButtonDefaults.iconButtonColors(
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-        ),
-    ) {
-        Icon(
-            painterResource(R.drawable.redo_24px),
-            contentDescription = "Redo",
-            modifier = Modifier.size(20.dp),
-        )
-    }
-}
-
-@Composable
-private fun TagChipsContent(
+internal fun TagChipsContent(
     trigger: TriggerState,
     tagSuggestions: List<String>,
     currentTags: List<String>,
@@ -427,7 +288,7 @@ private fun TagChipsContent(
 }
 
 @Composable
-private fun EditorToolbarItemButton(
+internal fun EditorToolbarItemButton(
     state: HyphenTextState,
     item: EditorToolbarItem,
     onFormatAction: () -> Unit,

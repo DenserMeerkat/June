@@ -19,18 +19,27 @@ class PlusSheetController {
         private set
 
     private var pendingUnlockCallback: (() -> Unit)? = null
+    private var pendingDismissCallback: (() -> Unit)? = null
 
-    fun show(onPlusUnlocked: (() -> Unit)? = null) {
+    fun show(
+        onPlusUnlocked: (() -> Unit)? = null,
+        onDismiss: (() -> Unit)? = null
+    ) {
         pendingUnlockCallback = onPlusUnlocked
+        pendingDismissCallback = onDismiss
         isVisible = true
     }
 
     fun dismiss(isUnlocked: Boolean = false) {
-        val callback = pendingUnlockCallback
+        val unlockCallback = pendingUnlockCallback
+        val dismissCallback = pendingDismissCallback
         isVisible = false
         pendingUnlockCallback = null
+        pendingDismissCallback = null
         if (isUnlocked) {
-            callback?.invoke()
+            unlockCallback?.invoke()
+        } else {
+            dismissCallback?.invoke()
         }
     }
 

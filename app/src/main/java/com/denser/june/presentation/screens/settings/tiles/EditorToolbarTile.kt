@@ -5,7 +5,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.res.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.denser.june.core.R
-import com.denser.june.presentation.screens.editor.components.ToolbarSheet
+import com.denser.june.presentation.screens.editor.components.toolbar.ToolbarSheet
 import com.denser.june.presentation.screens.settings.*
 import com.denser.june.presentation.screens.settings.components.SettingsItem
 import org.koin.compose.viewmodel.koinViewModel
@@ -23,7 +23,7 @@ fun EditorToolbarTile() {
         enabled = enabled,
         leadingContent = {
             Icon(
-                painter = painterResource(R.drawable.format_underlined_squiggle_24px),
+                painter = painterResource(R.drawable.format_size_24px),
                 contentDescription = null,
                 tint = if (enabled) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f)
             )

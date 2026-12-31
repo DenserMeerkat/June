@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,7 +41,8 @@ fun JuneMediaLightbox(
     dateTime: Long? = null,
     journalId: String? = null,
     allowCompression: Boolean = true,
-    onDeleteMedia: ((String) -> Unit)? = null
+    onDeleteMedia: ((String) -> Unit)? = null,
+    onMediaCompressed: ((String) -> Unit)? = null
 ) {
     val navigator = koinInject<AppNavigator>()
     val context = LocalContext.current
@@ -105,11 +107,11 @@ fun JuneMediaLightbox(
         videoQualityPref = videoQualityPref
     )
 
-    BackHandler(enabled = compressionState.isCompressMode || isInfoVisible) {
-        if (compressionState.isCompressMode) {
-            compressionState.cancelCompression()
-        } else if (isInfoVisible) {
-            isInfoVisible = false
+    BackHandler(enabled = compressionState.isCompressing || compressionState.isCompressMode || isInfoVisible) {
+        when {
+            compressionState.isCompressing -> Unit
+            compressionState.isCompressMode -> compressionState.cancelCompression()
+            isInfoVisible -> isInfoVisible = false
         }
     }
 
@@ -182,18 +184,22 @@ fun JuneMediaLightbox(
                     globalCache?.keys?.filter { it.key.contains(fileName) }?.forEach { globalCache.remove(it) }
                     refreshTrigger++
 
-                    val journalToUpdate = metadataState.parentJournal ?: withContext(Dispatchers.IO) {
-                        journalRepo.getAllJournalsIncludeDeletedSync().firstOrNull { j ->
-                            j.images.any { File(it).name == fileName }
+                    if (onMediaCompressed != null) {
+                        onMediaCompressed(currentPath)
+                    } else {
+                        val journalToUpdate = metadataState.parentJournal ?: withContext(Dispatchers.IO) {
+                            journalRepo.getAllJournalsIncludeDeletedSync().firstOrNull { j ->
+                                j.images.any { File(it).name == fileName }
+                            }
                         }
-                    }
-                    journalToUpdate?.let { j ->
-                        val updated = j.copy(
-                            updatedAt = System.currentTimeMillis(),
-                            syncedAt = null
-                        )
-                        withContext(Dispatchers.IO) {
-                            journalRepo.updateJournal(updated)
+                        journalToUpdate?.let { j ->
+                            val updated = j.copy(
+                                updatedAt = System.currentTimeMillis(),
+                                syncedAt = null
+                            )
+                            withContext(Dispatchers.IO) {
+                                journalRepo.updateJournal(updated)
+                            }
                         }
                     }
                 }
@@ -248,7 +254,6 @@ fun JuneMediaLightbox(
             onDeleteMedia = onDeleteMedia?.let { callback ->
                 {
                     if (currentPath != null) {
-                        CompressUtils.cleanUncompressedOriginalFile(context, currentPath)
                         callback(currentPath)
                     }
                 }
@@ -285,6 +290,7 @@ fun JuneMediaLightbox(
                         isDarkTheme = isDarkTheme,
                         refreshTrigger = refreshTrigger,
                         onToggleUI = { showUI = !showUI },
+                        onSetUIVisibility = { showUI = it },
                         onShowInfo = { isInfoVisible = true },
                         onHideInfo = { isInfoVisible = false },
                         onVideoZoomChanged = { isVideoZoomed = it }
@@ -374,6 +380,7 @@ fun JuneMediaLightbox(
                     isDarkTheme = isDarkTheme,
                     refreshTrigger = refreshTrigger,
                     onToggleUI = { showUI = !showUI },
+                    onSetUIVisibility = { showUI = it },
                     onShowInfo = { isInfoVisible = true },
                     onHideInfo = { isInfoVisible = false },
                     onVideoZoomChanged = { isVideoZoomed = it }
@@ -442,7 +449,14 @@ fun JuneMediaLightbox(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.5f)),
+                    .background(Color.Black.copy(alpha = 0.5f))
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                            }
+                        }
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 CircularWavyProgressIndicator(

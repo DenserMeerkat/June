@@ -1,4 +1,4 @@
-package com.denser.june.presentation.screens.editor.components
+package com.denser.june.presentation.screens.editor.components.toolbar
 
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.*
