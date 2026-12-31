@@ -117,7 +117,7 @@ fun JournalOptionsSheet(
                             onDelete = {
                                 if (journal.isDeleted) {
                                     onDeleteOrRestore()
-                                    onDismiss?.invoke()
+                                    onDismiss()
                                 } else {
                                     currentMode = JournalOptionsSheetMode.CONFIRM_DELETE
                                 }
@@ -151,7 +151,7 @@ fun JournalOptionsSheet(
                         dismissIcon = R.drawable.close_24px,
                         onConfirm = {
                             onToggleLock?.invoke()
-                            onDismiss?.invoke()
+                            onDismiss()
                         },
                         onDismiss = { currentMode = JournalOptionsSheetMode.OPTIONS }
                     )
@@ -173,7 +173,7 @@ fun JournalOptionsSheet(
                         dismissIcon = R.drawable.close_24px,
                         onConfirm = {
                             onDeleteOrRestore()
-                            onDismiss?.invoke()
+                            onDismiss()
                         },
                         onDismiss = { currentMode = JournalOptionsSheetMode.OPTIONS }
                     )
@@ -195,7 +195,7 @@ fun JournalOptionsSheet(
                         dismissIcon = R.drawable.close_24px,
                         onConfirm = {
                             onPermanentDelete?.invoke()
-                            onDismiss?.invoke()
+                            onDismiss()
                         },
                         onDismiss = { currentMode = JournalOptionsSheetMode.OPTIONS }
                     )

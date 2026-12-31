@@ -70,8 +70,11 @@ fun ColorTabContent(
 
     var lastEmittedColor by rememberSaveable { mutableStateOf<Int?>(null) }
 
+    var pendingColor by remember { mutableStateOf<Int?>(null) }
+
     LaunchedEffect(effectiveSeedColor) {
         if (effectiveSeedColor != lastEmittedColor) {
+            pendingColor = null
             val outHsl = FloatArray(3)
             ColorUtils.colorToHSL(effectiveSeedColor, outHsl)
             val defaultS = if (outHsl[1] < 0.05f) 0.8f else outHsl[1]
@@ -85,7 +88,6 @@ fun ColorTabContent(
     val currentOnThemeChange by rememberUpdatedState(onThemeChange)
     val currentStyleName by rememberUpdatedState(currentPaletteStyle.name)
 
-    var pendingColor by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(pendingColor) {
         val color = pendingColor ?: return@LaunchedEffect
         delay(35L.milliseconds)

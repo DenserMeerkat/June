@@ -83,6 +83,7 @@ fun MediaTile(
     isLargeItem: Boolean,
     enablePlayback: Boolean = true,
     enableContextMenu: Boolean = true,
+    showRemove: Boolean = true,
     captureTouch: Boolean = true,
     isProcessing: Boolean = false,
 ) {
@@ -102,11 +103,12 @@ fun MediaTile(
     val shouldCaptureTouch = captureTouch && !isProcessing && (enablePlayback || operations.onMediaClick != null || operations.onMediaLongClick != null)
     val imageModel = rememberMediaModel(path = path, crossfade = enablePlayback)
 
+    val hasMenuItems = showRemove || operations.onMediaInfo != null || operations.onOpenItems != null
     ContextMenuBox(
         modifier = modifier.clip(RoundedCornerShape(4.dp)),
         captureTouch = shouldCaptureTouch,
         onTap = operations.onMediaClick?.let { callback -> { callback(path) } },
-        menuEnabled = enableContextMenu,
+        menuEnabled = enableContextMenu && hasMenuItems,
         onLongPressFallback = operations.onMediaLongClick?.let { callback -> { callback(path) } },
         menuContent = { dismiss ->
             if (operations.onMediaInfo != null) {
@@ -129,26 +131,35 @@ fun MediaTile(
                     leadingIcon = { Icon(painterResource(operations.itemsIconRes), null) }
                 )
             }
-            JuneDropdownMenuItem(
-                text = { Text(stringResource(R.string.action_remove)) },
-                onClick = {
-                    dismiss()
-                    isPlaying = false
-                    operations.onRemoveMedia(path)
-                },
-                leadingIcon = {
-                    Icon(
-                        painterResource(R.drawable.delete_24px),
-                        null,
-                        tint = MaterialTheme.colorScheme.error
-                    )
-                }
-            )
+            if (showRemove) {
+                JuneDropdownMenuItem(
+                    text = { Text(stringResource(R.string.action_remove)) },
+                    onClick = {
+                        dismiss()
+                        isPlaying = false
+                        operations.onRemoveMedia(path)
+                    },
+                    leadingIcon = {
+                        Icon(
+                            painterResource(R.drawable.delete_24px),
+                            null,
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                    }
+                )
+            }
         }
     ) {
         if (showVideoPlayer) {
+            val videoUri = remember(path, context) {
+                if (path.startsWith("content://") || path.startsWith("file://")) {
+                    Uri.parse(path)
+                } else {
+                    Uri.fromFile(MediaStorageManager.resolveMediaFile(context, path))
+                }
+            }
             VideoPlayer(
-                uri = if (path.startsWith("content://")) Uri.parse(path) else Uri.fromFile(File(path)),
+                uri = videoUri,
                 isMuted = isMuted,
                 isPlaying = isPlaying,
                 onPlayingChanged = { isPlaying = it },
@@ -282,8 +293,8 @@ fun VideoPlayer(
         onIsPlayingChanged = onPlayingChanged
     )
 
-    LaunchedEffect(isPlaying) { if (isPlaying) exoPlayer.play() else exoPlayer.pause() }
-    LaunchedEffect(isMuted) { exoPlayer.volume = if (isMuted) 0f else 1f }
+    LaunchedEffect(exoPlayer, isPlaying) { if (isPlaying) exoPlayer.play() else exoPlayer.pause() }
+    LaunchedEffect(exoPlayer, isMuted) { exoPlayer.volume = if (isMuted) 0f else 1f }
     LaunchedEffect(exoPlayer) {
         while (true) {
             if (exoPlayer.isPlaying) onTimestampChanged(exoPlayer.currentPosition)

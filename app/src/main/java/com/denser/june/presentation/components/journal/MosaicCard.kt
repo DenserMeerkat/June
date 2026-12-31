@@ -124,6 +124,7 @@ fun MosaicCard(
     roundedCornerShape: RoundedCornerShape = RoundedCornerShape(24.dp),
     processingMediaPaths: Set<String> = emptySet(),
     enableContextMenu: Boolean = true,
+    showRemove: Boolean = true,
     captureTileTouch: Boolean = true,
     tileOverlay: (@Composable BoxScope.(index: Int, path: String) -> Unit)? = null,
 ) {
@@ -144,6 +145,7 @@ fun MosaicCard(
             isLargeItem = isLargeItem,
             enablePlayback = enablePlayback,
             enableContextMenu = enableContextMenu,
+            showRemove = showRemove,
             captureTouch = captureTileTouch,
             operations = operations,
             isProcessing = processingMediaPaths.contains(path),

@@ -8,8 +8,7 @@ import androidx.exifinterface.media.ExifInterface
 import com.denser.june.core.media.compress.model.CompressionPreset
 import com.denser.june.core.media.compress.model.CompressionPreviewResult
 import com.denser.june.core.media.storage.MediaStorageManager
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.*
 import java.io.File
 
 object PhotoCompressor {
@@ -149,10 +148,16 @@ object PhotoCompressor {
             rotatedBitmap
         }
 
-        cacheFile.outputStream().use { out ->
-            finalBitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
+        try {
+            cacheFile.outputStream().use { out ->
+                finalBitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
+            }
+        } finally {
+            finalBitmap.recycle()
         }
-        finalBitmap.recycle()
+        if (!currentCoroutineContext().isActive) {
+            cacheFile.delete()
+        }
 
         copyExifAttributes(sourceFile, cacheFile, preset)
 
@@ -182,19 +187,7 @@ object PhotoCompressor {
         if (!file.exists() || file.length() == 0L) return@withContext false
         val origFile = CompressUtils.getUncompressedOriginalFile(context, path)
         if (preset == CompressionPreset.ORIGINAL) {
-            if (origFile != null && origFile.exists()) {
-                val origTimestamp = origFile.lastModified()
-                val ok = origFile.copyTo(file, overwrite = true).exists()
-                if (origTimestamp > 0L) {
-                    file.setLastModified(origTimestamp)
-                }
-                return@withContext ok
-            }
-            return@withContext false
-        }
-
-        if (origFile == null) {
-            CompressUtils.saveUncompressedOriginalFile(context, path)
+            return@withContext CompressUtils.restoreUncompressedOriginalFile(context, path)
         }
 
         val preview = generatePhotoPreview(context, path, preset)
@@ -203,10 +196,16 @@ object PhotoCompressor {
         }
 
         val previewFile = File(preview.previewPath)
-        val success = if (previewFile.exists() && previewFile.length() > 0L) {
-            CompressUtils.applyCompressedFile(previewFile, file)
-        } else {
-            false
+        if (!previewFile.exists() || previewFile.length() == 0L) {
+            return@withContext false
+        }
+        val savedOrig = origFile ?: CompressUtils.saveUncompressedOriginalFile(context, path)
+        val success = CompressUtils.applyCompressedFile(previewFile, file)
+        if (previewFile.name.startsWith("preview_")) {
+            previewFile.delete()
+        }
+        if (!success && origFile == null && savedOrig != null) {
+            savedOrig.delete()
         }
         success
     }

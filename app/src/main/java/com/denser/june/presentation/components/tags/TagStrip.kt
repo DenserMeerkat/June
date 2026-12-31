@@ -1,14 +1,11 @@
 package com.denser.june.presentation.components.tags
 
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -16,16 +13,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.*
+import androidx.compose.ui.res.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.zIndex
+import com.denser.june.core.R
 import com.denser.june.core.domain.model.Tag
 import com.denser.june.core.domain.model.enums.TagCategory
+import com.denser.june.presentation.components.JuneTooltip
 import com.denser.june.presentation.plus.LocalIsPlus
 import com.denser.june.presentation.utils.TagUiUtils.toComposeShape
+import com.denser.june.presentation.utils.rememberJuneHaptics
 import kotlin.math.roundToInt
 
 private val TAG_STRIP_ROW_HEIGHT = 32.dp
@@ -41,6 +41,7 @@ fun TagStrip(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     resetKey: Any? = Unit,
+    onTagClick: ((Tag) -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
     avatarBorderColor: Color = MaterialTheme.colorScheme.surface,
@@ -79,12 +80,16 @@ fun TagStrip(
     ) {
         groupedTags.forEach { (category, categoryGroup) ->
             if (categoryGroup.size == 1) {
+                val singleTag = categoryGroup.first()
                 TagPill(
-                    tag = categoryGroup.first(),
+                    tag = singleTag,
+                    enabled = enabled,
                     avatarSize = 26.dp,
                     borderWidth = 0.dp,
                     contentPadding = PaddingValues(start = 3.dp, end = 10.dp),
-                    containerColor = chipContainerColor
+                    containerColor = chipContainerColor,
+                    onClick = onTagClick?.let { cb -> { cb(singleTag) } },
+                    onLongClick = onLongClick
                 )
             } else {
                 ExpandableTagGroup(
@@ -92,6 +97,7 @@ fun TagStrip(
                     tags = categoryGroup,
                     enabled = enabled,
                     resetKey = resetKey,
+                    onTagClick = onTagClick,
                     onLongClick = onLongClick,
                     avatarBorderColor = avatarBorderColor,
                     chipContainerColor = chipContainerColor
@@ -107,6 +113,7 @@ private fun ExpandableTagGroup(
     tags: List<Tag>,
     enabled: Boolean,
     resetKey: Any?,
+    onTagClick: ((Tag) -> Unit)?,
     onLongClick: (() -> Unit)?,
     avatarBorderColor: Color,
     chipContainerColor: Color
@@ -147,6 +154,11 @@ private fun ExpandableTagGroup(
                     modifier = Modifier
                         .height(TAG_STRIP_ROW_HEIGHT)
                         .zIndex((tags.size - index).toFloat())
+                        .then(
+                            if (isExpanded && enabled && onTagClick != null) {
+                                Modifier.clickable { onTagClick(tag) }
+                            } else Modifier
+                        )
                         .drawBehind {
                             val p = expandProgress.value.coerceIn(0f, 1f)
                             if (p > 0.01f) {
@@ -238,6 +250,36 @@ private fun ExpandableTagGroup(
                                 maxLines = 1
                             )
                         }
+                    }
+                }
+            }
+            if (onTagClick != null && (isExpanded || expandProgress.value > 0.005f)) {
+                val haptics = rememberJuneHaptics()
+                val closeLabel = stringResource(R.string.action_close)
+                JuneTooltip(text = closeLabel) {
+                    Box(
+                        modifier = Modifier
+                            .size(TAG_STRIP_ROW_HEIGHT)
+                            .graphicsLayer {
+                                val p = expandProgress.value.coerceIn(0f, 1f)
+                                scaleX = p
+                                scaleY = p
+                                alpha = p
+                            }
+                            .clip(CircleShape)
+                            .background(chipContainerColor)
+                            .clickable(enabled = enabled && isExpanded) {
+                                haptics.tick()
+                                isExpanded = false
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.close_24px),
+                            contentDescription = closeLabel,
+                            tint = labelColor.copy(alpha = 0.7f),
+                            modifier = Modifier.size(16.dp)
+                        )
                     }
                 }
             }
