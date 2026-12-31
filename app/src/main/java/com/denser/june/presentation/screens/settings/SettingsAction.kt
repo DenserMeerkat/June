@@ -61,6 +61,7 @@ sealed interface SettingsAction {
     data class OnMapThemeChange(val theme: MapTheme) : SettingsAction
     data class OnMarkdownToggle(val enabled: Boolean) : SettingsAction
     data class OnAlwaysOpenNewNoteToggle(val enabled: Boolean) : SettingsAction
+    data class OnOpenInReadModeToggle(val enabled: Boolean) : SettingsAction
     data class OnKeyboardCapitalizationToggle(val enabled: Boolean) : SettingsAction
     data class OnEditorToolbarConfigChange(val config: EditorToolbarConfig) : SettingsAction
     data object OnResetEditorToolbarConfig : SettingsAction

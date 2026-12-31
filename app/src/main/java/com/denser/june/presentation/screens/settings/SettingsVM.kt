@@ -163,7 +163,8 @@ class SettingsVM(
             autoBackupPrefs.getIncludeSongs(),
             autoBackupPrefs.getIncludeSettings(),
             journalPrefs.binRetention(),
-            journalPrefs.isHapticFeedbackEnabled()
+            journalPrefs.isHapticFeedbackEnabled(),
+            journalPrefs.openInReadMode()
         )
     ) { array ->
         val local = array[0] as SettingsState
@@ -209,6 +210,7 @@ class SettingsVM(
             autoBackupIncludeSettings = array[43] as Boolean,
             binRetention = array[44] as BinRetention,
             isHapticFeedbackEnabled = array[45] as Boolean,
+            openInReadMode = array[46] as Boolean,
 
             appTheme = local.appTheme.copy(
                 seedColor = array[1] as Int,
@@ -355,6 +357,7 @@ class SettingsVM(
                 is SettingsAction.OnMapThemeChange -> journalPrefs.setMapTheme(action.theme)
                 is SettingsAction.OnMarkdownToggle -> journalPrefs.setMarkdownEnabled(action.enabled)
                 is SettingsAction.OnAlwaysOpenNewNoteToggle -> journalPrefs.setAlwaysOpenNewNote(action.enabled)
+                is SettingsAction.OnOpenInReadModeToggle -> journalPrefs.setOpenInReadMode(action.enabled)
                 is SettingsAction.OnKeyboardCapitalizationToggle -> journalPrefs.setKeyboardCapitalizationEnabled(action.enabled)
                 is SettingsAction.OnEditorToolbarConfigChange -> journalPrefs.setEditorToolbarConfig(action.config)
                 SettingsAction.OnResetEditorToolbarConfig -> journalPrefs.setEditorToolbarConfig(EditorToolbarConfig.DEFAULT)

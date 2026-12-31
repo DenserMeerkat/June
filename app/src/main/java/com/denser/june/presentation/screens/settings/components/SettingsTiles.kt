@@ -48,7 +48,15 @@ object SettingsTileRegistry {
                 subtitle = { _, _ -> null },
                 category = "General",
                 keywords = listOf("open", "new", "note", "start", "startup", "always", "editor"),
-                content = { AlwaysOpenNewNoteTile() }
+                content = { NewNoteTile() }
+            ),
+            SettingTile(
+                key = "OPEN_IN_READ_MODE",
+                title = stringResource(R.string.open_in_read_mode),
+                subtitle = { _, _ -> null },
+                category = "General",
+                keywords = listOf("open", "read", "mode", "view", "preview", "editor"),
+                content = { ReadModeTile() }
             ),
             SettingTile(
                 key = "REMINDERS",

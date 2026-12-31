@@ -632,6 +632,7 @@
     <!-- Editor & Formatting -->
     <string name="add_attachment">Add Attachment</string>
     <string name="add_emoji">Add Emoji</string>
+    <string name="change_emoji">Change Emoji</string>
     <string name="add_item">Add Item</string>
     <string name="add_location_and_map">Add location &amp; map</string>
     <string name="add_photo_or_video">Add photo / video</string>
@@ -643,6 +644,7 @@
     <string name="edit_details">Edit Details</string>
     <string name="link_url_label">Link URL</string>
     <string name="link_url_placeholder" translatable="false">https://example.com</string>
+    <string name="pick_time">Pick time</string>
     <string name="local_audio">Local Audio</string>
     <string name="remove_from_journal_desc">This will detach the song from this journal entry. The library copy stays unchanged.</string>
     <string name="remove_from_journal_title">Remove from journal?</string>
@@ -705,4 +707,10 @@
     <string name="vault_no_lock_warning">No Vault lock set</string>
     <string name="haptic_feedback">Haptic feedback</string>
     <string name="edit_toolbar">Edit Toolbar</string>
+    <string name="open_in_read_mode">Open in read mode</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_redo">Redo</string>
+    <string name="formatting">Formatting</string>
+    <string name="hide_keyboard">Hide keyboard</string>
+    <string name="open_in_maps">Open in Maps</string>
 </resources>

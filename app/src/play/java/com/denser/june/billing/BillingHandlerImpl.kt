@@ -36,6 +36,9 @@ class BillingHandlerImpl(
     private val _isPlus = MutableStateFlow(false)
     override val isPlus: StateFlow<Boolean> = _isPlus.asStateFlow()
 
+    private val _isInitialized = MutableStateFlow(false)
+    override val isInitialized: StateFlow<Boolean> = _isInitialized.asStateFlow()
+
     private val _plusPrice = MutableStateFlow<String?>(null)
     override val plusPrice: StateFlow<String?> = _plusPrice.asStateFlow()
 
@@ -47,8 +50,12 @@ class BillingHandlerImpl(
 
     init {
         scope.launch {
-            if (privacyPreferences.getIsPlusPurchasedFlow().first()) {
-                _isPlus.value = true
+            try {
+                if (privacyPreferences.getIsPlusPurchasedFlow().first()) {
+                    _isPlus.value = true
+                }
+            } finally {
+                _isInitialized.value = true
             }
 
             if (!privacyPreferences.getIsInternetAllowedFlow().first()) {

@@ -64,6 +64,7 @@ class SettingsBackupRepoImpl(
 
         val isMarkdown = journalPreferences.isMarkdownEnabled().first()
         val alwaysOpenNote = journalPreferences.alwaysOpenNewNote().first()
+        val openInReadMode = journalPreferences.openInReadMode().first()
         val capitalization = journalPreferences.isKeyboardCapitalizationEnabled().first()
         val layoutDirection = journalPreferences.editorLayoutDirection().first()
         val forceLtr = journalPreferences.isForceLtrUiEnabled().first()
@@ -72,6 +73,7 @@ class SettingsBackupRepoImpl(
         val editor = EditorSettingsBackup(
             isMarkdownEnabled = isMarkdown,
             alwaysOpenNewNote = alwaysOpenNote,
+            openInReadMode = openInReadMode,
             keyboardCapitalization = capitalization,
             layoutDirection = layoutDirection.name,
             forceLtrUi = forceLtr,
@@ -178,6 +180,7 @@ class SettingsBackupRepoImpl(
         backup.editor?.let {
             journalPreferences.setMarkdownEnabled(it.isMarkdownEnabled)
             journalPreferences.setAlwaysOpenNewNote(it.alwaysOpenNewNote)
+            journalPreferences.setOpenInReadMode(it.openInReadMode)
             journalPreferences.setKeyboardCapitalizationEnabled(it.keyboardCapitalization)
             runCatching { EditorLayoutDirection.valueOf(it.layoutDirection) }.getOrNull()?.let { dir ->
                 journalPreferences.setEditorLayoutDirection(dir)

@@ -60,7 +60,8 @@ fun EditorSettingsScreen() {
 
             item {
                 SettingSection {
-                    AlwaysOpenNewNoteTile()
+                    NewNoteTile()
+                    ReadModeTile()
                 }
             }
 

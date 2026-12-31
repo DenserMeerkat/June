@@ -21,6 +21,7 @@ class FakeJournalPreferences(
     private val _maptilerKey = MutableStateFlow("")
     private val _stadiaKey = MutableStateFlow("")
     private val _alwaysOpenNote = MutableStateFlow(false)
+    private val _openInReadMode = MutableStateFlow(false)
     private val _capitalization = MutableStateFlow(true)
     private val _layoutDirection = MutableStateFlow(EditorLayoutDirection.AUTO)
     private val _toolbarConfig = MutableStateFlow(EditorToolbarConfig.DEFAULT)
@@ -61,6 +62,8 @@ class FakeJournalPreferences(
     override suspend fun setMapProviderVerified(provider: MapStyleProvider, verified: Boolean) {}
     override fun alwaysOpenNewNote(): Flow<Boolean> = _alwaysOpenNote
     override suspend fun setAlwaysOpenNewNote(enabled: Boolean) { _alwaysOpenNote.value = enabled }
+    override fun openInReadMode(): Flow<Boolean> = _openInReadMode
+    override suspend fun setOpenInReadMode(enabled: Boolean) { _openInReadMode.value = enabled }
     override fun isKeyboardCapitalizationEnabled(): Flow<Boolean> = _capitalization
     override suspend fun setKeyboardCapitalizationEnabled(enabled: Boolean) { _capitalization.value = enabled }
     override fun editorToolbarConfig(): Flow<EditorToolbarConfig> = _toolbarConfig

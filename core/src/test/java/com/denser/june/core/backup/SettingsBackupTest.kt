@@ -79,6 +79,7 @@ class SettingsBackupTest {
             editor = EditorSettingsBackup(
                 isMarkdownEnabled = true,
                 alwaysOpenNewNote = true,
+                openInReadMode = true,
                 keyboardCapitalization = false,
                 layoutDirection = "LTR",
                 forceLtrUi = true,
@@ -175,6 +176,7 @@ class SettingsBackupTest {
         assertTrue(result.isSuccess)
         assertEquals(BinRetention.THIRTY_DAYS, fakeJournalPrefs.binRetention().first())
         assertTrue(fakeJournalPrefs.isHapticFeedbackEnabled().first())
+        assertFalse(fakeJournalPrefs.openInReadMode().first())
     }
 
     @Test
@@ -277,6 +279,7 @@ class SettingsBackupTest {
             editor = EditorSettingsBackup(
                 isMarkdownEnabled = false,
                 alwaysOpenNewNote = true,
+                openInReadMode = true,
                 keyboardCapitalization = false,
                 layoutDirection = "RTL",
                 forceLtrUi = false,
@@ -331,6 +334,7 @@ class SettingsBackupTest {
         // Verify editor
         assertFalse(fakeJournalPrefs.isMarkdownEnabled().first())
         assertTrue(fakeJournalPrefs.alwaysOpenNewNote().first())
+        assertTrue(fakeJournalPrefs.openInReadMode().first())
         assertEquals(EditorLayoutDirection.RTL, fakeJournalPrefs.editorLayoutDirection().first())
         val restoredToolbar = fakeJournalPrefs.editorToolbarConfig().first()
         assertEquals(
@@ -383,6 +387,7 @@ class SettingsBackupTest {
         private val _maptilerKey = MutableStateFlow(maptilerKey)
         private val _stadiaKey = MutableStateFlow(stadiaKey)
         private val _alwaysOpenNote = MutableStateFlow(false)
+        private val _openInReadMode = MutableStateFlow(false)
         private val _capitalization = MutableStateFlow(true)
         private val _layoutDirection = MutableStateFlow(EditorLayoutDirection.AUTO)
         private val _toolbarConfig = MutableStateFlow(EditorToolbarConfig.DEFAULT)
@@ -423,6 +428,8 @@ class SettingsBackupTest {
         override suspend fun setMapProviderVerified(provider: MapStyleProvider, verified: Boolean) {}
         override fun alwaysOpenNewNote(): Flow<Boolean> = _alwaysOpenNote
         override suspend fun setAlwaysOpenNewNote(enabled: Boolean) { _alwaysOpenNote.value = enabled }
+        override fun openInReadMode(): Flow<Boolean> = _openInReadMode
+        override suspend fun setOpenInReadMode(enabled: Boolean) { _openInReadMode.value = enabled }
         override fun isKeyboardCapitalizationEnabled(): Flow<Boolean> = _capitalization
         override suspend fun setKeyboardCapitalizationEnabled(enabled: Boolean) { _capitalization.value = enabled }
         override fun editorToolbarConfig(): Flow<EditorToolbarConfig> = _toolbarConfig

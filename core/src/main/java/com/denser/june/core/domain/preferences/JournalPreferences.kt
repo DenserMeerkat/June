@@ -50,6 +50,9 @@ interface JournalPreferences {
     fun alwaysOpenNewNote(): Flow<Boolean>
     suspend fun setAlwaysOpenNewNote(enabled: Boolean)
 
+    fun openInReadMode(): Flow<Boolean>
+    suspend fun setOpenInReadMode(enabled: Boolean)
+
     fun isKeyboardCapitalizationEnabled(): Flow<Boolean>
     suspend fun setKeyboardCapitalizationEnabled(enabled: Boolean)
 

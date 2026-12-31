@@ -40,6 +40,7 @@ class JournalPreferencesImpl(
         val MAPTILER_KEY_VERIFIED = booleanPreferencesKey("maptiler_key_verified")
         val STADIA_KEY_VERIFIED = booleanPreferencesKey("stadia_key_verified")
         val ALWAYS_OPEN_NEW_NOTE = booleanPreferencesKey("always_open_new_note")
+        val OPEN_IN_READ_MODE = booleanPreferencesKey("open_in_read_mode")
         val KEYBOARD_CAPITALIZATION_ENABLED = booleanPreferencesKey("keyboard_capitalization_enabled")
         val EDITOR_TOOLBAR_CONFIG = stringPreferencesKey("editor_toolbar_config")
         val EDITOR_LAYOUT_DIRECTION = stringPreferencesKey("editor_layout_direction")
@@ -212,6 +213,15 @@ class JournalPreferencesImpl(
     override suspend fun setAlwaysOpenNewNote(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[ALWAYS_OPEN_NEW_NOTE] = enabled
+        }
+    }
+
+    override fun openInReadMode(): Flow<Boolean> = dataStore.data
+        .map { preferences -> preferences[OPEN_IN_READ_MODE] ?: false }
+
+    override suspend fun setOpenInReadMode(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[OPEN_IN_READ_MODE] = enabled
         }
     }
 
