@@ -45,9 +45,10 @@ fun TagStrip(
     onLongClick: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
     avatarBorderColor: Color = MaterialTheme.colorScheme.surface,
-    chipContainerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow
+    chipContainerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    trailingContent: (@Composable RowScope.() -> Unit)? = null
 ) {
-    if (tags.isEmpty()) return
+    if (tags.isEmpty() && trailingContent == null) return
 
     val groupedTags = remember(tags) {
         TAG_STRIP_CATEGORY_ORDER.mapNotNull { category ->
@@ -104,6 +105,7 @@ fun TagStrip(
                 )
             }
         }
+        trailingContent?.invoke(this)
     }
 }
 
