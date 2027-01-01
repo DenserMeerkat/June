@@ -38,6 +38,7 @@ fun AudioListPanel(
     onDeleteAudio: (String) -> Unit,
     onAudioInfo: (JournalAudio) -> Unit,
     processingAudioIds: Set<String> = emptySet(),
+    readOnly: Boolean = false,
     maxListHeight: Dp = Dp.Unspecified
 ) {
     Column(
@@ -162,7 +163,7 @@ fun AudioListPanel(
                                     ) {
                                         Icon(
                                             painter = painterResource(R.drawable.more_vert_24px),
-                                            contentDescription = null,
+                                            contentDescription = stringResource(R.string.cd_more_options),
                                             modifier = Modifier.size(18.dp),
                                             tint = if (isSelected) {
                                                 MaterialTheme.colorScheme.onPrimaryContainer
@@ -176,7 +177,7 @@ fun AudioListPanel(
                                         expanded = showMenu,
                                         onDismissRequest = { showMenu = false }
                                     ) {
-                                        if (index > 0) {
+                                        if (!readOnly && index > 0) {
                                             JuneDropdownMenuItem(
                                                 text = { Text(stringResource(R.string.move_up)) },
                                                 onClick = {
@@ -196,7 +197,7 @@ fun AudioListPanel(
                                              )
                                         }
 
-                                        if (index < audios.size - 1) {
+                                        if (!readOnly && index < audios.size - 1) {
                                             JuneDropdownMenuItem(
                                                 text = { Text(stringResource(R.string.move_down)) },
                                                 onClick = {
@@ -217,7 +218,7 @@ fun AudioListPanel(
                                         }
 
                                         JuneDropdownMenuItem(
-                                            text = { Text("Info") },
+                                            text = { Text(stringResource(R.string.info)) },
                                             onClick = {
                                                 showMenu = false
                                                 onAudioInfo(audio)
@@ -231,21 +232,23 @@ fun AudioListPanel(
                                             }
                                         )
 
-                                        JuneDropdownMenuItem(
-                                            text = { Text(stringResource(R.string.action_delete)) },
-                                            onClick = {
-                                                showMenu = false
-                                                onDeleteAudio(audio.id)
-                                            },
-                                            leadingIcon = {
-                                                Icon(
-                                                    painter = painterResource(R.drawable.delete_24px),
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(20.dp),
-                                                    tint = MaterialTheme.colorScheme.error
-                                                )
-                                            }
-                                        )
+                                        if (!readOnly) {
+                                            JuneDropdownMenuItem(
+                                                text = { Text(stringResource(R.string.action_remove)) },
+                                                onClick = {
+                                                    showMenu = false
+                                                    onDeleteAudio(audio.id)
+                                                },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        painter = painterResource(R.drawable.delete_24px),
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(20.dp),
+                                                        tint = MaterialTheme.colorScheme.error
+                                                    )
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                             },

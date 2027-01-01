@@ -71,6 +71,32 @@ class FakeJournalDao : JournalDao {
     override suspend fun getLatestJournal(): JournalEntity? =
         journals.values.maxByOrNull { it.dateTime }
 
+    override fun observePreviousJournalId(id: String, dateTime: Long, createdAt: Long, isLocked: Boolean): Flow<String?> =
+        flowOf(
+            journals.values
+                .filter { j -> j.deletedAt == null && !j.isDraft && j.isLocked == isLocked }
+                .filter { j ->
+                    j.dateTime < dateTime ||
+                        (j.dateTime == dateTime && j.createdAt < createdAt) ||
+                        (j.dateTime == dateTime && j.createdAt == createdAt && j.id < id)
+                }
+                .maxWithOrNull(compareBy({ j -> j.dateTime }, { j -> j.createdAt }, { j -> j.id }))
+                ?.id
+        )
+
+    override fun observeNextJournalId(id: String, dateTime: Long, createdAt: Long, isLocked: Boolean): Flow<String?> =
+        flowOf(
+            journals.values
+                .filter { j -> j.deletedAt == null && !j.isDraft && j.isLocked == isLocked }
+                .filter { j ->
+                    j.dateTime > dateTime ||
+                        (j.dateTime == dateTime && j.createdAt > createdAt) ||
+                        (j.dateTime == dateTime && j.createdAt == createdAt && j.id > id)
+                }
+                .minWithOrNull(compareBy({ j -> j.dateTime }, { j -> j.createdAt }, { j -> j.id }))
+                ?.id
+        )
+
     override fun searchJournal(query: String): Flow<List<JournalEntity>> = flowOf(emptyList())
 
     override fun getJournalsByDateRange(startDate: Long, endDate: Long): Flow<List<JournalEntity>> =

@@ -135,6 +135,7 @@ fun JuneTextField(
     placeholderStyle: TextStyle = MaterialTheme.typography.bodyLarge,
     textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
     enabled: Boolean = true,
+    readOnly: Boolean = false,
     isError: Boolean = false,
     errorText: String? = null,
     supportingText: @Composable (() -> Unit)? = null,
@@ -156,7 +157,11 @@ fun JuneTextField(
         hasError -> colors.errorTextColor
         else -> colors.unfocusedTextColor
     }
-    val cursorColor = if (hasError) colors.errorCursorColor else colors.cursorColor
+    val cursorColor = when {
+        readOnly -> Color.Transparent
+        hasError -> colors.errorCursorColor
+        else -> colors.cursorColor
+    }
 
     JuneInputContainer(
         modifier = modifier,
@@ -176,6 +181,7 @@ fun JuneTextField(
                     )
                 ),
             enabled = enabled,
+            readOnly = readOnly,
             singleLine = true,
             textStyle = textStyle.merge(TextStyle(color = textColor)),
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),

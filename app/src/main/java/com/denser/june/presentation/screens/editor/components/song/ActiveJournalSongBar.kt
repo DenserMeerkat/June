@@ -36,14 +36,17 @@ fun ActiveJournalSongBar(
     onEdit: () -> Unit,
     onTrim: () -> Unit,
     onRemove: () -> Unit,
+    journalId: String? = null,
+    isLocked: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     var showRemoveConfirm by remember { mutableStateOf(false) }
     val playerState = rememberSongPlayerState(
-        previewUrl = song.previewUrl,
-        localPreviewPath = song.localPreviewPath,
+        song = song,
         clipStartMs = song.clipStartMs,
-        clipEndMs = song.clipEndMs
+        clipEndMs = song.clipEndMs,
+        journalId = journalId,
+        isLocked = isLocked
     )
 
     if (showRemoveConfirm) {
@@ -58,7 +61,7 @@ fun ActiveJournalSongBar(
         )
     }
 
-    val totalDuration = playerState.exoPlayer?.duration?.takeIf { it > 0L }
+    val totalDuration = playerState.totalDurationMs.takeIf { it > 0L }
     val effectiveEnd = song.clipEndMs ?: totalDuration
     val durationMs = effectiveEnd?.let { (it - song.clipStartMs).coerceAtLeast(0L) }
     val durationStr = durationMs?.toSongDurationString()

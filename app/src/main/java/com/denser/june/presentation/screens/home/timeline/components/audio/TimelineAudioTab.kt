@@ -6,19 +6,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.denser.june.core.R
 import com.denser.june.core.domain.model.Journal
 import com.denser.june.core.utils.toLocalDate
 import com.denser.june.presentation.components.journal.DayJournalGroupData
 import com.denser.june.presentation.components.sheets.AudioInfoSheet
-import com.denser.june.presentation.navigation.AppNavigator
-import com.denser.june.presentation.navigation.Route
+import com.denser.june.presentation.navigation.*
 import com.denser.june.presentation.screens.home.timeline.TimelineVM
 import com.denser.june.presentation.screens.home.timeline.components.common.EmptyStateMessage
 import org.koin.compose.koinInject
@@ -53,26 +48,11 @@ fun TimelineAudioTab(
         DayAudioEntry(updatedJournal, updatedAudio)
     }
 
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE) {
-                viewModel.pause()
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-            viewModel.pause()
-        }
-    }
-
     LaunchedEffect(audioJournals) {
         if (activeAudio == null && audioJournals.isNotEmpty()) {
             val firstJournal = audioJournals.first()
             val firstAudio = firstJournal.audios.first()
-            viewModel.onAudioSelected(firstAudio, firstJournal.id, autoPlay = false)
-            viewModel.pause()
+            viewModel.selectDefaultAudio(firstJournal, firstAudio)
         }
     }
 
@@ -99,7 +79,10 @@ fun TimelineAudioTab(
                                 entries = dayAudios,
                                 activeAudio = activeAudio,
                                 onAudioClick = { audio, journalId ->
-                                    viewModel.onAudioSelected(audio, journalId)
+                                    val journal = dayGroup.journals.firstOrNull { it.id == journalId }
+                                    if (journal != null) {
+                                        viewModel.onAudioClicked(journal, audio)
+                                    }
                                 },
                                 onAudioLongClick = { audio, journalId ->
                                     val journal = dayGroup.journals.firstOrNull { it.id == journalId }
@@ -112,13 +95,13 @@ fun TimelineAudioTab(
                         }
                     } else if (dayAudios.isNotEmpty()) {
                         val singleEntry = dayAudios.first()
-                        item(key = "single_audio_${singleEntry.audio.id}") {
+                        item(key = "single_audio_${singleEntry.journal.id}_${singleEntry.audio.id}") {
                             TimelineAudioCard(
                                 journal = singleEntry.journal,
                                 audio = singleEntry.audio,
                                 isActive = activeAudio?.id == singleEntry.audio.id,
                                 onClick = {
-                                    viewModel.onAudioSelected(singleEntry.audio, singleEntry.journal.id)
+                                    viewModel.onAudioClicked(singleEntry.journal, singleEntry.audio)
                                 },
                                 onLongClick = {
                                     selectedAudioEntryForOptions = singleEntry

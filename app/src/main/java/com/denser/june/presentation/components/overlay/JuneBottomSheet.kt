@@ -5,7 +5,7 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -15,7 +15,10 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.nestedscroll.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.*
 import androidx.compose.ui.unit.*
+import com.denser.june.core.R
+import com.denser.june.presentation.components.JuneTooltip
 import com.denser.june.presentation.utils.UiUtils
 import com.denser.june.presentation.utils.safeHorizontalInsetsPadding
 import kotlinx.coroutines.launch
@@ -37,9 +40,34 @@ fun JuneDragHandle(
             .height(4.dp)
             .background(
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                shape = androidx.compose.foundation.shape.CircleShape
+                shape = CircleShape
             )
     )
+}
+
+@Composable
+fun JuneSheetCloseButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val closeLabel = stringResource(R.string.action_close)
+    JuneTooltip(text = closeLabel, modifier = modifier) {
+        FilledIconButton(
+            onClick = onClick,
+            shape = CircleShape,
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+            ),
+            modifier = Modifier.size(32.dp)
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.close_24px),
+                contentDescription = closeLabel,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -51,8 +79,9 @@ fun JuneBottomSheet(
     maxWidth: Dp = UiUtils.SHEET_MAX_WIDTH,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     isFullHeight: Boolean = false,
+    showCloseButton: Boolean = false,
     dragHandle: (@Composable () -> Unit)? = if (isFullHeight) null else {
-        { BottomSheetDefaults.DragHandle() }
+        { JuneDragHandle() }
     },
     content: @Composable JuneBottomSheetScope.() -> Unit,
 ) {
@@ -194,12 +223,22 @@ fun JuneBottomSheet(
                             )
                             .imePadding()
                     ) {
-                        if (dragHandle != null) {
-                            Box(
-                                modifier = Modifier.fillMaxWidth(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                dragHandle()
+                        if (dragHandle != null || showCloseButton) {
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                if (dragHandle != null) {
+                                    Box(modifier = Modifier.align(Alignment.TopCenter)) {
+                                        dragHandle()
+                                    }
+                                }
+                                if (showCloseButton) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(top = 12.dp, end = 12.dp)
+                                    ) {
+                                        JuneSheetCloseButton(onClick = requestDismiss)
+                                    }
+                                }
                             }
                         }
                         sheetScope.content()

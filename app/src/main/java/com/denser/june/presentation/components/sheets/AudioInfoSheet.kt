@@ -20,7 +20,8 @@ fun AudioInfoSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     journal: Journal? = null,
-    onOpenJournal: (() -> Unit)? = null
+    onOpenJournal: (() -> Unit)? = null,
+    showParentJournal: Boolean = true
 ) {
     val context = LocalContext.current
     val metadata = remember(audio) {
@@ -41,7 +42,7 @@ fun AudioInfoSheet(
     ItemInfoSheet(
         onDismissRequest = onDismiss,
         dateDisplay = dateDisplay,
-        parentJournal = journal,
+        parentJournal = if (showParentJournal) journal else null,
         onOpenJournal = {
             onDismiss()
             onOpenJournal?.invoke()

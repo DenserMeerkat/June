@@ -28,13 +28,18 @@ fun JuneNavHost(
     val switchCoordinator = LocalEditorSwitchCoordinator.current
 
     val editorSessions = remember { mutableStateMapOf<Route.Editor, RouteSession<EditorVM>>() }
+    val staleEditorKeys = remember { mutableSetOf<Route.Editor>() }
     val tagDetailSessions = remember { mutableStateMapOf<Route.TagDetail, RouteSession<TagDetailVM>>() }
     val staleTagDetailKeys = remember { mutableSetOf<Route.TagDetail>() }
 
-    fun getOrCreateEditorSession(route: Route.Editor): RouteSession<EditorVM> =
-        editorSessions.getOrPut(route) {
+    fun getOrCreateEditorSession(route: Route.Editor): RouteSession<EditorVM> {
+        if (staleEditorKeys.remove(route)) {
+            editorSessions.remove(route)?.viewModelStore?.clear()
+        }
+        return editorSessions.getOrPut(route) {
             createRouteSession { koin.get<EditorVM> { parametersOf(route) } }
         }
+    }
 
     fun getOrCreateTagDetailSession(route: Route.TagDetail): RouteSession<TagDetailVM> {
         if (staleTagDetailKeys.remove(route)) {
@@ -61,12 +66,15 @@ fun JuneNavHost(
 
     LaunchedEffect(editorRoutesInBackStack) {
         val activeSet = editorRoutesInBackStack.toSet()
-        val staleKeys = editorSessions.keys.filter { it !in activeSet }
-        if (staleKeys.isNotEmpty()) {
+        staleEditorKeys.removeAll(activeSet)
+        val newlyStale = editorSessions.keys.filter { it !in activeSet }
+        if (newlyStale.isNotEmpty()) {
+            staleEditorKeys.addAll(newlyStale)
             kotlinx.coroutines.delay(300)
             val currentActiveSet = backStack.filterIsInstance<Route.Editor>().toSet()
             editorSessions.keys.toList().forEach { key ->
                 if (key !in currentActiveSet) {
+                    staleEditorKeys.remove(key)
                     editorSessions.remove(key)?.viewModelStore?.clear()
                 }
             }
@@ -95,6 +103,7 @@ fun JuneNavHost(
             if (backStack.none { it is Route.Editor }) {
                 editorSessions.values.forEach { it.viewModelStore.clear() }
                 editorSessions.clear()
+                staleEditorKeys.clear()
                 switchCoordinator?.setActiveEditor(null)
             }
             if (backStack.none { it is Route.TagDetail }) {
@@ -182,7 +191,7 @@ fun JuneNavHost(
                     fadeTransitionMetadata = fadeTransitionMetadata,
                     editorVmForRoute = { route -> getOrCreateEditorSession(route).viewModel },
                     tagDetailVmForRoute = { route -> getOrCreateTagDetailSession(route).viewModel },
-                    activeEditorVM = { activeSession?.viewModel },
+                    activeEditorVM = { activeEditorRoute?.let { getOrCreateEditorSession(it).viewModel } },
                 )
                 settingsEntries()
             }

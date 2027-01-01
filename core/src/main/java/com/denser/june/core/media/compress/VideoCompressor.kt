@@ -184,19 +184,7 @@ object VideoCompressor {
         if (!targetFile.exists() || targetFile.length() == 0L) return@withContext false
         val origFile = CompressUtils.getUncompressedOriginalFile(context, path)
         if (preset == CompressionPreset.ORIGINAL) {
-            if (origFile != null && origFile.exists()) {
-                val origTimestamp = targetFile.lastModified()
-                val ok = origFile.copyTo(targetFile, overwrite = true).exists()
-                if (origTimestamp > 0L) {
-                    targetFile.setLastModified(origTimestamp)
-                }
-                return@withContext ok
-            }
-            return@withContext false
-        }
-
-        if (origFile == null) {
-            CompressUtils.saveUncompressedOriginalFile(context, path)
+            return@withContext CompressUtils.restoreUncompressedOriginalFile(context, path)
         }
 
         val inputFile = origFile ?: targetFile
@@ -206,24 +194,28 @@ object VideoCompressor {
         if (targetHeight <= 0 || targetBitrate <= 0) return@withContext false
 
         val tempOutputFile = File(context.cacheDir, "comp_${System.currentTimeMillis()}_${targetFile.name}")
-        val success = transcodeVideo(context, inputFile, tempOutputFile, targetHeight, targetBitrate, clipEndMs = null)
-
-        if (success && tempOutputFile.exists() && tempOutputFile.length() > 0L) {
-            if (tempOutputFile.length() < targetFile.length() || origFile != null) {
-                val origTimestamp = targetFile.lastModified()
-                tempOutputFile.copyTo(targetFile, overwrite = true)
-                if (origTimestamp > 0L) {
-                    targetFile.setLastModified(origTimestamp)
+        return@withContext try {
+            val success = transcodeVideo(context, inputFile, tempOutputFile, targetHeight, targetBitrate, clipEndMs = null)
+            val referenceSize = origFile?.length() ?: targetFile.length()
+            if (success && tempOutputFile.exists() && tempOutputFile.length() > 0L && tempOutputFile.length() < referenceSize) {
+                val savedOrig = origFile ?: CompressUtils.saveUncompressedOriginalFile(context, path)
+                val copied = try {
+                    val origTimestamp = targetFile.lastModified()
+                    tempOutputFile.copyTo(targetFile, overwrite = true)
+                    if (origTimestamp > 0L) {
+                        targetFile.setLastModified(origTimestamp)
+                    }
+                    true
+                } catch (_: Exception) {
+                    if (origFile == null && savedOrig != null) savedOrig.delete()
+                    false
                 }
-                tempOutputFile.delete()
-                true
+                copied
             } else {
-                tempOutputFile.delete()
                 false
             }
-        } else {
+        } finally {
             tempOutputFile.delete()
-            false
         }
     }
 
@@ -303,7 +295,10 @@ object VideoCompressor {
                     .build()
 
                 continuation.invokeOnCancellation {
-                    transformer.cancel()
+                    Handler(Looper.getMainLooper()).post {
+                        transformer.cancel()
+                        outputFile.delete()
+                    }
                 }
 
                 Handler(Looper.getMainLooper()).post {

@@ -24,6 +24,7 @@ import com.denser.june.core.domain.preferences.JournalPreferences
 import com.denser.june.core.domain.repository.JournalRepository
 import com.denser.june.core.utils.*
 import com.denser.june.presentation.components.JuneActionContent
+import com.denser.june.presentation.components.JuneSheetActionButton
 import com.denser.june.presentation.components.overlay.JuneBottomSheet
 import com.denser.june.presentation.components.tags.*
 import com.denser.june.presentation.plus.*
@@ -82,7 +83,8 @@ fun JournalOptionsSheet(
 
     JuneBottomSheet(
         onDismiss = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        showCloseButton = true
     ) {
         AnimatedContent(
             targetState = currentMode,
@@ -117,7 +119,7 @@ fun JournalOptionsSheet(
                             onDelete = {
                                 if (journal.isDeleted) {
                                     onDeleteOrRestore()
-                                    onDismiss?.invoke()
+                                    onDismiss()
                                 } else {
                                     currentMode = JournalOptionsSheetMode.CONFIRM_DELETE
                                 }
@@ -151,7 +153,7 @@ fun JournalOptionsSheet(
                         dismissIcon = R.drawable.close_24px,
                         onConfirm = {
                             onToggleLock?.invoke()
-                            onDismiss?.invoke()
+                            onDismiss()
                         },
                         onDismiss = { currentMode = JournalOptionsSheetMode.OPTIONS }
                     )
@@ -173,7 +175,7 @@ fun JournalOptionsSheet(
                         dismissIcon = R.drawable.close_24px,
                         onConfirm = {
                             onDeleteOrRestore()
-                            onDismiss?.invoke()
+                            onDismiss()
                         },
                         onDismiss = { currentMode = JournalOptionsSheetMode.OPTIONS }
                     )
@@ -195,7 +197,7 @@ fun JournalOptionsSheet(
                         dismissIcon = R.drawable.close_24px,
                         onConfirm = {
                             onPermanentDelete?.invoke()
-                            onDismiss?.invoke()
+                            onDismiss()
                         },
                         onDismiss = { currentMode = JournalOptionsSheetMode.OPTIONS }
                     )
@@ -297,25 +299,17 @@ fun JournalOptionsActionRow(
     ) {
         customItem(
             buttonGroupContent = {
-                FilledTonalIconButton(
+                JuneSheetActionButton(
                     onClick = onToggleBookmark,
+                    iconRes = if (journal.isBookmarked) R.drawable.bookmark_added_24px_fill else R.drawable.bookmark_24px,
+                    contentDescription = stringResource(if (journal.isBookmarked) R.string.remove_bookmark else R.string.bookmark),
                     interactionSource = interactionSources[0],
+                    containerColor = if (journal.isBookmarked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = if (journal.isBookmarked) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
                         .weight(1f)
-                        .height(52.dp)
-                        .animateWidth(interactionSources[0]),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = if (journal.isBookmarked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = if (journal.isBookmarked) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                ) {
-                    Icon(
-                        painter = painterResource(if (journal.isBookmarked) R.drawable.bookmark_added_24px_fill else R.drawable.bookmark_24px),
-                        contentDescription = stringResource(if (journal.isBookmarked) R.string.remove_bookmark else R.string.bookmark),
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
+                        .animateWidth(interactionSources[0])
+                )
             },
             menuContent = {}
         )
@@ -338,25 +332,15 @@ fun JournalOptionsActionRow(
 
         customItem(
             buttonGroupContent = {
-                FilledTonalIconButton(
+                JuneSheetActionButton(
                     onClick = onShare,
+                    iconRes = R.drawable.share_24px,
+                    contentDescription = stringResource(R.string.action_share),
                     interactionSource = interactionSources[2],
                     modifier = Modifier
                         .weight(1f)
-                        .height(52.dp)
-                        .animateWidth(interactionSources[2]),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.share_24px),
-                        contentDescription = stringResource(R.string.action_share),
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
+                        .animateWidth(interactionSources[2])
+                )
             },
             menuContent = {}
         )
@@ -364,25 +348,15 @@ fun JournalOptionsActionRow(
         if (onExportMarkdown != null) {
             customItem(
                 buttonGroupContent = {
-                    FilledTonalIconButton(
+                    JuneSheetActionButton(
                         onClick = onExportMarkdown,
+                        iconRes = R.drawable.file_save_24px,
+                        contentDescription = stringResource(R.string.export_as_markdown),
                         interactionSource = interactionSources[3],
                         modifier = Modifier
                             .weight(1f)
-                            .height(52.dp)
-                            .animateWidth(interactionSources[3]),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.file_save_24px),
-                            contentDescription = stringResource(R.string.export_as_markdown),
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
+                            .animateWidth(interactionSources[3])
+                    )
                 },
                 menuContent = {}
             )
@@ -406,25 +380,16 @@ fun JournalOptionsActionRow(
             val permInteractionSource = interactionSources[5]
             customItem(
                 buttonGroupContent = {
-                    FilledTonalIconButton(
+                    JuneSheetActionButton(
                         onClick = onPermanentDelete,
+                        iconRes = R.drawable.delete_24px,
+                        contentDescription = stringResource(R.string.permanently_delete),
                         interactionSource = permInteractionSource,
+                        contentColor = MaterialTheme.colorScheme.error,
                         modifier = Modifier
                             .weight(1f)
-                            .height(52.dp)
-                            .animateWidth(permInteractionSource),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = MaterialTheme.colorScheme.error
-                        )
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.delete_24px),
-                            contentDescription = stringResource(R.string.permanently_delete),
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
+                            .animateWidth(permInteractionSource)
+                    )
                 },
                 menuContent = {}
             )

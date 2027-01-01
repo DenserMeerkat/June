@@ -256,6 +256,7 @@ dependencies {
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.ui.text.google.fonts)
     implementation(libs.hyphen)
+    implementation(libs.snipme.highlights)
 
     // Play
     "playImplementation"(libs.gms.location)

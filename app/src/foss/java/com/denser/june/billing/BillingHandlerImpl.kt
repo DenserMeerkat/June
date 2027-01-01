@@ -10,6 +10,9 @@ class BillingHandlerImpl : BillingHandler {
     private val _isPlus = MutableStateFlow(true)
     override val isPlus: StateFlow<Boolean> = _isPlus.asStateFlow()
 
+    private val _isInitialized = MutableStateFlow(true)
+    override val isInitialized: StateFlow<Boolean> = _isInitialized.asStateFlow()
+
     private val _plusPrice = MutableStateFlow<String?>(null)
     override val plusPrice: StateFlow<String?> = _plusPrice.asStateFlow()
 

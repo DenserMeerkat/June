@@ -94,19 +94,36 @@ fun JuneConnectedItem(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = MaterialTheme.colorScheme.onSurface.let { if (enabled) it else it.copy(alpha = 0.5f) },
                 modifier = Modifier.fillMaxWidth()
             )
             if (subtitle != null) {
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.let { if (enabled) it else it.copy(alpha = 0.5f) },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
         }
     }
+}
+
+private fun juneConnectedItemShape(index: Int, count: Int): RoundedCornerShape = when {
+    count <= 1 -> RoundedCornerShape(28.dp)
+    index == 0 -> RoundedCornerShape(
+        topStart = 28.dp,
+        topEnd = 28.dp,
+        bottomStart = 8.dp,
+        bottomEnd = 8.dp
+    )
+    index == count - 1 -> RoundedCornerShape(
+        topStart = 8.dp,
+        topEnd = 8.dp,
+        bottomStart = 28.dp,
+        bottomEnd = 28.dp
+    )
+    else -> RoundedCornerShape(8.dp)
 }
 
 @Composable
@@ -117,6 +134,7 @@ fun JuneConnectedRowItem(
     enabled: Boolean = true,
     shape: Shape? = null,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    shadowElevation: Dp = 0.dp,
     contentPadding: PaddingValues = PaddingValues(16.dp),
     onClick: (() -> Unit)? = null,
     index: Int? = null,
@@ -135,22 +153,7 @@ fun JuneConnectedRowItem(
     val defaultBaseShape = remember(index, count, shape) {
         shape
             ?: if (index != null && count != null) {
-                when {
-                    count == 1 -> RoundedCornerShape(28.dp)
-                    index == 0 -> RoundedCornerShape(
-                        topStart = 28.dp,
-                        topEnd = 28.dp,
-                        bottomStart = 8.dp,
-                        bottomEnd = 8.dp
-                    )
-                    index == count - 1 -> RoundedCornerShape(
-                        topStart = 8.dp,
-                        topEnd = 8.dp,
-                        bottomStart = 28.dp,
-                        bottomEnd = 28.dp
-                    )
-                    else -> RoundedCornerShape(8.dp)
-                }
+                juneConnectedItemShape(index = index, count = count)
             } else {
                 JuneConnectedItemShape
             }
@@ -190,6 +193,7 @@ fun JuneConnectedRowItem(
     Surface(
         color = containerColor.copy(alpha = if (enabled) 1f else 0.5f),
         shape = currentShape,
+        shadowElevation = shadowElevation,
         modifier = modifier
             .fillMaxWidth()
             .clip(currentShape)

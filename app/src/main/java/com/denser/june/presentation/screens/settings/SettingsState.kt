@@ -13,6 +13,7 @@ import com.denser.june.core.domain.model.enums.MapTheme
 import com.denser.june.core.domain.model.enums.TimeFormat
 import com.denser.june.core.domain.model.enums.FontType
 import com.denser.june.core.domain.model.enums.EditorLayoutDirection
+import com.denser.june.core.domain.model.enums.EditorToolbarConfig
 import com.denser.june.presentation.utils.AsyncOp
 import java.io.File
 import java.time.DayOfWeek
@@ -45,8 +46,9 @@ data class SettingsState(
     val mapTheme: MapTheme = MapTheme.APP,
     val isMarkdownEnabled: Boolean = true,
     val alwaysOpenNewNote: Boolean = false,
-    val isKeyboardAutocorrectEnabled: Boolean = true,
+    val openInReadMode: Boolean = true,
     val isKeyboardCapitalizationEnabled: Boolean = true,
+    val editorToolbarConfig: EditorToolbarConfig = EditorToolbarConfig.DEFAULT,
     val editorLayoutDirection: EditorLayoutDirection = EditorLayoutDirection.AUTO,
     val isForceLtrUi: Boolean = true,
     val isCompressPhotosEnabled: Boolean = false,

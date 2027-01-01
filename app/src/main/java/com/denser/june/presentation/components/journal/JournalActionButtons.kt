@@ -3,7 +3,7 @@ package com.denser.june.presentation.components.journal
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -14,6 +14,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.denser.june.core.R
+import com.denser.june.presentation.components.JuneSheetActionButton
 import com.denser.june.presentation.components.plus.PlusLeadingIconContainer
 import com.denser.june.presentation.plus.LocalIsPlus
 import com.denser.june.presentation.utils.UiUtils
@@ -40,7 +41,7 @@ fun JournalLockActionButton(
     FilledTonalIconButton(
         onClick = onClick,
         modifier = modifier.height(52.dp),
-        shape = RoundedCornerShape(16.dp),
+        shape = CircleShape,
         interactionSource = interactionSource,
         colors = IconButtonDefaults.filledTonalIconButtonColors(
             containerColor = containerColor,
@@ -73,20 +74,12 @@ fun JournalDeleteActionButton(
     modifier: Modifier = Modifier,
     interactionSource: MutableInteractionSource? = null
 ) {
-    FilledTonalIconButton(
+    JuneSheetActionButton(
         onClick = onClick,
-        modifier = modifier.height(52.dp),
-        shape = RoundedCornerShape(16.dp),
+        iconRes = if (isDeleted) R.drawable.restore_from_trash_24px else R.drawable.delete_24px,
+        contentDescription = stringResource(if (isDeleted) R.string.action_restore else R.string.action_delete),
+        modifier = modifier,
         interactionSource = interactionSource,
-        colors = IconButtonDefaults.filledTonalIconButtonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = if (isDeleted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
-        )
-    ) {
-        Icon(
-            painter = painterResource(if (isDeleted) R.drawable.restore_from_trash_24px else R.drawable.delete_24px),
-            contentDescription = stringResource(if (isDeleted) R.string.action_restore else R.string.action_delete),
-            modifier = Modifier.size(24.dp)
-        )
-    }
+        contentColor = if (isDeleted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+    )
 }

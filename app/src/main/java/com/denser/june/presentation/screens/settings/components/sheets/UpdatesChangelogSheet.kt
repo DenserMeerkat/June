@@ -86,7 +86,7 @@ fun UpdatesChangelogBottomSheet(
     JuneFullPaneOverlay(
         onDismiss = onDismiss,
         dismissOnBackPress = !showFrequencySheet && !showInternetDialog && selectedUpdateForSheet == null,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = MaterialTheme.colorScheme.surface,
         modifier = modifier
     ) { requestDismiss ->
         Column(modifier = Modifier.fillMaxSize()) {
@@ -108,8 +108,8 @@ fun UpdatesChangelogBottomSheet(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surface
                 )
             )
 

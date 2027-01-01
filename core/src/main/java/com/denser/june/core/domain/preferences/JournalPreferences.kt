@@ -6,6 +6,7 @@ import com.denser.june.core.domain.model.enums.TimeFormat
 import com.denser.june.core.domain.model.enums.MapStyleProvider
 import com.denser.june.core.domain.model.enums.BinRetention
 import com.denser.june.core.domain.model.enums.EditorLayoutDirection
+import com.denser.june.core.domain.model.enums.EditorToolbarConfig
 import java.time.DayOfWeek
 import kotlinx.coroutines.flow.Flow
 
@@ -49,11 +50,14 @@ interface JournalPreferences {
     fun alwaysOpenNewNote(): Flow<Boolean>
     suspend fun setAlwaysOpenNewNote(enabled: Boolean)
 
-    fun isKeyboardAutocorrectEnabled(): Flow<Boolean>
-    suspend fun setKeyboardAutocorrectEnabled(enabled: Boolean)
+    fun openInReadMode(): Flow<Boolean>
+    suspend fun setOpenInReadMode(enabled: Boolean)
 
     fun isKeyboardCapitalizationEnabled(): Flow<Boolean>
     suspend fun setKeyboardCapitalizationEnabled(enabled: Boolean)
+
+    fun editorToolbarConfig(): Flow<EditorToolbarConfig>
+    suspend fun setEditorToolbarConfig(config: EditorToolbarConfig)
 
     fun editorLayoutDirection(): Flow<EditorLayoutDirection>
     suspend fun setEditorLayoutDirection(direction: EditorLayoutDirection)

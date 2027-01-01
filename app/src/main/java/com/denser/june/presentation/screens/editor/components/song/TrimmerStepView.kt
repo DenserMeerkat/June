@@ -15,7 +15,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.media3.common.Player
 import com.denser.june.core.domain.model.SongDetails
 import com.denser.june.core.media.storage.SongMediaStorage
 import com.denser.june.core.utils.toAudioTimestamp
@@ -28,6 +27,8 @@ import kotlinx.coroutines.withContext
 fun TrimmerStepView(
     modifier: Modifier = Modifier,
     songDetails: SongDetails,
+    journalId: String? = null,
+    isLocked: Boolean = false,
     onBindSaveAction: (() -> Unit) -> Unit,
     onSaveClip: (song: SongDetails, startMs: Long, endMs: Long?) -> Unit
 ) {
@@ -96,32 +97,29 @@ fun TrimmerStepView(
     }
 
     val auditionPlayerState = rememberSongPlayerState(
-        previewUrl = songDetails.previewUrl,
-        localPreviewPath = songDetails.localPreviewPath,
+        song = songDetails,
         clipStartMs = startMs,
         clipEndMs = endMs,
-        autoRepeat = true
+        autoRepeat = true,
+        journalId = journalId,
+        isLocked = isLocked,
+        isLibrary = true
     )
 
-    LaunchedEffect(auditionPlayerState.exoPlayer) {
-        auditionPlayerState.exoPlayer?.let { player ->
-            val listener = object : Player.Listener {
-                override fun onPlaybackStateChanged(playbackState: Int) {
-                    if (playbackState == Player.STATE_READY && player.duration > 0L) {
-                        totalDurationMs = player.duration
-                    }
-                }
-            }
-            player.addListener(listener)
-            if (player.playbackState == Player.STATE_READY && player.duration > 0L) {
-                totalDurationMs = player.duration
-            }
+    val latestOnPause by rememberUpdatedState(auditionPlayerState.onPause)
+    DisposableEffect(Unit) {
+        onDispose { latestOnPause() }
+    }
+
+    LaunchedEffect(auditionPlayerState.totalDurationMs) {
+        if (auditionPlayerState.totalDurationMs > 0L) {
+            totalDurationMs = auditionPlayerState.totalDurationMs
         }
     }
 
     LaunchedEffect(songDetails, startMs, endMs, clipDurationMs, totalDurationMs) {
         onBindSaveAction {
-            auditionPlayerState.exoPlayer?.pause()
+            auditionPlayerState.onPause()
             val finalEndMs = if (clipDurationMs >= totalDurationMs && startMs == 0L) null else endMs
             onSaveClip(songDetails, startMs, finalEndMs)
         }
@@ -193,12 +191,12 @@ fun TrimmerStepView(
                 clipDurationMs = newDur
                 val maxStart = (totalDurationMs - newDur).coerceAtLeast(0L)
                 startMs = startMs.coerceIn(0L, maxStart)
-                auditionPlayerState.exoPlayer?.seekTo(startMs)
+                auditionPlayerState.onSeekToMs(startMs)
             },
             onSeekStartMs = { newStartMs ->
                 if (isDraggable) {
                     startMs = newStartMs
-                    auditionPlayerState.exoPlayer?.seekTo(newStartMs)
+                    auditionPlayerState.onSeekToMs(newStartMs)
                 }
             }
         )
@@ -218,7 +216,7 @@ fun TrimmerStepView(
                 }
             },
             onDragFinished = {
-                auditionPlayerState.exoPlayer?.seekTo(startMs)
+                auditionPlayerState.onSeekToMs(startMs)
             }
         )
 

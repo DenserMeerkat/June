@@ -8,12 +8,20 @@ object TagUtils {
 
     const val TAG_CHARACTER_LIMIT = 25
     const val DISPLAY_NAME_CHARACTER_LIMIT = 40
+    const val MAX_INLINE_TAG_SUGGESTIONS = 5
     private const val MAX_CO_TAG_SUGGESTIONS = 20
     private const val MILLIS_PER_DAY = 86_400_000.0
     private val WHITESPACE_RUN_REGEX = Regex("\\s+")
     private val NEWLINE_TAB_RUN_REGEX = Regex("[\\n\\r\\t]+")
     private val NEWLINE_TAB_REGEX = Regex("[\\n\\r\\t]")
     private val INVALID_HANDLE_CHARS_REGEX = Regex("[^\\p{L}\\p{N}_-]")
+    private val CODE_FENCE_REGEX = Regex("""```[\s\S]*?```|~~~[\s\S]*?~~~""")
+    private val INLINE_CODE_REGEX = Regex("""`[^`\n]+`""")
+    private val URL_REGEX = Regex("""(?:https?://|www\.)\S+""", RegexOption.IGNORE_CASE)
+    private val INLINE_TAG_REGEX = Regex("""(?<![\p{L}\p{N}_@#])([@#])([\p{L}\p{N}_-]+)""")
+    private val NUMERIC_ONLY_REGEX = Regex("^[@#][0-9]+$")
+    private val HEX_COLOR_REGEX = Regex("^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
+    private val TRAILING_PUNCTUATION = charArrayOf(',', '.', '!', '?', ':', ';', ')', ']', '}', '"', '\'', '”', '’')
 
     private data class CoTagStats(
         var count: Int = 0,
@@ -32,6 +40,114 @@ object TagUtils {
 
     fun filterTagsByCategory(tags: List<String>, category: TagCategory): List<String> =
         tags.filter { getCategoryForTag(it) == category }
+
+    fun findUnassignedInlineTags(
+        content: String,
+        assignedTags: Collection<String>,
+        availableTags: Collection<String> = emptyList(),
+        excludedTags: Set<String> = emptySet(),
+        cursorPosition: Int? = null,
+        maxResults: Int = MAX_INLINE_TAG_SUGGESTIONS
+    ): List<String> {
+        if (content.isBlank() || maxResults <= 0) return emptyList()
+
+        val masked = maskNonTagRegions(content)
+        val candidates = INLINE_TAG_REGEX.findAll(masked)
+            .filter { match ->
+                cursorPosition == null || cursorPosition !in match.range.first..(match.range.last + 1)
+            }
+            .map { match ->
+                val category = if (match.groupValues[1] == "@") TagCategory.People else TagCategory.Topics
+                match.groupValues[2] to category
+            }
+
+        return collectUnassignedMentions(candidates, assignedTags, availableTags, excludedTags, maxResults)
+    }
+
+    fun findUnassignedMentions(
+        mentions: Collection<Pair<String, TagCategory>>,
+        assignedTags: Collection<String>,
+        availableTags: Collection<String> = emptyList(),
+        excludedTags: Set<String> = emptySet(),
+        maxResults: Int = MAX_INLINE_TAG_SUGGESTIONS
+    ): List<String> {
+        if (mentions.isEmpty() || maxResults <= 0) return emptyList()
+        return collectUnassignedMentions(mentions.asSequence(), assignedTags, availableTags, excludedTags, maxResults)
+    }
+
+    private fun collectUnassignedMentions(
+        candidates: Sequence<Pair<String, TagCategory>>,
+        assignedTags: Collection<String>,
+        availableTags: Collection<String>,
+        excludedTags: Set<String>,
+        maxResults: Int
+    ): List<String> {
+        val blocked = HashSet<String>(assignedTags.size + excludedTags.size)
+        assignedTags.forEach { tag ->
+            val key = tag.trim().lowercase()
+            if (key.isNotEmpty()) blocked.add(key)
+        }
+        excludedTags.forEach { tag ->
+            val key = tag.trim().lowercase()
+            if (key.isNotEmpty()) blocked.add(key)
+        }
+
+        val existingByLower = HashMap<String, String>(availableTags.size)
+        availableTags.forEach { tag ->
+            val trimmed = tag.trim()
+            if (trimmed.isNotEmpty()) existingByLower.putIfAbsent(trimmed.lowercase(), trimmed)
+        }
+
+        val existingResults = ArrayList<String>(minOf(maxResults, 8))
+        val newResults = ArrayList<String>(minOf(maxResults, 8))
+        val seen = HashSet<String>()
+        for ((rawToken, category) in candidates) {
+            val normalized = normalizeInlineMention(rawToken, category, existingByLower) ?: continue
+            val key = normalized.lowercase()
+            if (key in blocked || !seen.add(key)) continue
+            if (key in existingByLower) {
+                existingResults.add(normalized)
+                if (existingResults.size >= maxResults) break
+            } else {
+                newResults.add(normalized)
+            }
+        }
+        return if (existingResults.size >= maxResults) {
+            existingResults
+        } else {
+            val remaining = maxResults - existingResults.size
+            existingResults + newResults.take(remaining)
+        }
+    }
+
+    private fun normalizeInlineMention(
+        rawToken: String,
+        category: TagCategory,
+        existingByLower: Map<String, String>
+    ): String? {
+        val cleaned = getCleanTagName(rawToken.trim()).trimEnd(*TRAILING_PUNCTUATION)
+        if (cleaned.isBlank()) return null
+        val canonical = buildCanonicalName(cleaned, category) ?: return null
+        existingByLower[canonical.lowercase()]?.let { return it }
+        if (NUMERIC_ONLY_REGEX.matches(canonical)) return null
+        if (category == TagCategory.Topics && HEX_COLOR_REGEX.matches(canonical)) return null
+        return canonical
+    }
+
+    private fun maskNonTagRegions(content: String): String {
+        val chars = content.toCharArray()
+        fun mask(regex: Regex) {
+            regex.findAll(content).forEach { match ->
+                for (i in match.range) {
+                    if (chars[i] != '\n') chars[i] = ' '
+                }
+            }
+        }
+        mask(CODE_FENCE_REGEX)
+        mask(INLINE_CODE_REGEX)
+        mask(URL_REGEX)
+        return String(chars)
+    }
 
     fun deriveInitials(label: String): String {
         val clean = getCleanTagName(label).trim()

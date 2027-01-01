@@ -1,6 +1,6 @@
 package com.denser.june.core.sync
 
-import com.denser.june.core.domain.model.SongDetails
+import com.denser.june.core.domain.model.*
 import com.denser.june.core.domain.sync.SyncStatus
 import com.denser.june.core.sync.fixtures.SyncFixtures
 import com.denser.june.core.sync.fixtures.SyncFixtures.T1
@@ -420,5 +420,39 @@ class SyncSongMediaTest : BaseSyncTest() {
         assertNotNull("One of the journals must preserve the song details", targetWithSong?.songDetails)
         assertNotNull("Album art path must be populated", targetWithSong?.songDetails?.localThumbnailPath)
         assertTrue("Album art must exist on disk after sync", File(targetWithSong!!.songDetails!!.localThumbnailPath!!).exists())
+    }
+
+    @Test
+    fun `pushed journal strips local paths from songs and normalizes mediaLayout`() = runTest {
+        val imgFile = harness.givenMediaFileOnDisk("photo.jpg", byteArrayOf(1, 2))
+        val songFile = harness.givenSongInLibrary("s_san", "track.mp3", artFilename = "art.jpg", bytes = byteArrayOf(3, 4))
+        val artPath = File(harness.songMediaDir, "art/art.jpg").absolutePath
+        val song = SongDetails(
+            title = "Track",
+            artistName = "Artist",
+            localPreviewPath = songFile.absolutePath,
+            localThumbnailPath = artPath
+        )
+        val layout = listOf(
+            MediaLayoutBlock.MediaGroup(id = "g1", items = listOf(imgFile.absolutePath), layout = MediaGroupLayout.SINGLE),
+            MediaLayoutBlock.Song
+        )
+        val j1 = SyncFixtures.newJournal("j_san", updatedAt = T1, images = listOf(imgFile.absolutePath)).copy(
+            songDetails = song,
+            songs = listOf(song),
+            mediaLayout = layout
+        )
+        harness.repo.seed(j1)
+
+        val result = harness.sync()
+
+        assertTrue(result.isSuccess)
+        val uploaded = harness.cloud.getJournal("j_san")!!
+        assertEquals("track.mp3", uploaded.songDetails?.localPreviewPath)
+        assertEquals("art.jpg", uploaded.songDetails?.localThumbnailPath)
+        assertEquals(listOf("track.mp3"), uploaded.songs.map { it.localPreviewPath })
+        assertEquals(listOf("art.jpg"), uploaded.songs.map { it.localThumbnailPath })
+        val group = uploaded.mediaLayout?.firstOrNull() as? MediaLayoutBlock.MediaGroup
+        assertEquals(listOf("photo.jpg"), group?.items)
     }
 }

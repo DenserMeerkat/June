@@ -68,6 +68,12 @@ fun AddSongScreen(
         }
     }
 
+    LaunchedEffect(state.isReadMode) {
+        if (state.isReadMode) {
+            onNavigateBack()
+        }
+    }
+
     LaunchedEffect(Unit) {
         viewModel.loadUnimportedSongs()
     }
@@ -101,6 +107,10 @@ fun AddSongScreen(
         viewModel.onAction(EditorAction.DismissClipTrimmer)
         activeTrimmerSong = null
         currentStep = AddSongStep.Library
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { viewModel.onAction(EditorAction.DismissClipTrimmer) }
     }
 
     BackHandler(enabled = currentStep != AddSongStep.Library) {
@@ -344,6 +354,8 @@ fun AddSongScreen(
             if (currentStep == AddSongStep.Library && attachedSong != null) {
                 ActiveJournalSongBar(
                     song = attachedSong,
+                    journalId = state.journalId,
+                    isLocked = state.isLocked,
                     onEdit = {
                         activeEditingSong = attachedSong
                         editTitle = attachedSong.title
@@ -557,6 +569,8 @@ fun AddSongScreen(
                                 .fillMaxSize()
                                 .padding(paddingValues),
                             songDetails = song,
+                            journalId = state.journalId,
+                            isLocked = state.isLocked,
                             onBindSaveAction = { pendingTrimmerSave = it },
                             onSaveClip = trimmerSaveClip
                         )

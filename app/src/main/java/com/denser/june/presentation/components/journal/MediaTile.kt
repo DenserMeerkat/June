@@ -4,37 +4,18 @@ import android.net.Uri
 import android.util.LruCache
 import android.view.LayoutInflater
 import androidx.annotation.OptIn
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.indication
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
-import com.denser.june.presentation.components.JuneDropdownMenu
-import com.denser.june.presentation.components.JuneDropdownMenuItem
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.*
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.util.UnstableApi
@@ -43,13 +24,11 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.denser.june.core.R
 import com.denser.june.core.media.exif.ExifUtils
-import com.denser.june.presentation.utils.rememberJuneHaptics
 import com.denser.june.core.media.storage.MediaStorageManager
 import com.denser.june.core.utils.toHoursMinutesSeconds
+import com.denser.june.presentation.components.*
 import com.denser.june.presentation.utils.rememberManagedExoPlayer
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.*
 import java.io.File
 
 private data class ResolvedMediaEntry(
@@ -60,40 +39,9 @@ private data class ResolvedMediaEntry(
 
 private val resolvedMediaCache = LruCache<String, ResolvedMediaEntry>(256)
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun JournalMediaItem(
-    path: String,
-    modifier: Modifier,
-    operations: MediaOperations,
-    isLargeItem: Boolean,
-    enablePlayback: Boolean = true,
-    enableContextMenu: Boolean = true,
-    isProcessing: Boolean = false,
-) {
+fun rememberMediaModel(path: String, crossfade: Boolean = false): Any? {
     val context = LocalContext.current
-    val haptics = rememberJuneHaptics()
-    val interactionSource = remember { MutableInteractionSource() }
-
-    var showMenu by remember { mutableStateOf(false) }
-    var pressOffset by remember { mutableStateOf(DpOffset.Zero) }
-
-    val isVideo = remember(path) {
-        if (path.startsWith("content://")) {
-            context.contentResolver.getType(Uri.parse(path))?.startsWith("video") == true
-        } else {
-            ExifUtils.isVideoPath(path)
-        }
-    }
-    var isPlaying by remember { mutableStateOf(false) }
-    var isMuted by remember { mutableStateOf(true) }
-    var currentTimestamp by remember { mutableLongStateOf(0L) }
-
-    val showVideoPlayer = isVideo && enablePlayback && !isProcessing
-
-    val shouldShowMoveToFront = path != operations.frontMediaPath
-    val shouldCaptureTouch = !isProcessing && (enablePlayback || operations.onMediaClick != null || operations.onMediaLongClick != null)
-
     val isUriPath = remember(path) { path.startsWith("content://") || path.startsWith("file://") }
     val resolvedEntry by produceState<ResolvedMediaEntry?>(
         initialValue = if (isUriPath) null else resolvedMediaCache.get(path),
@@ -109,7 +57,7 @@ fun JournalMediaItem(
         }
     }
 
-    val imageModel = remember(path, resolvedEntry, enablePlayback, isUriPath) {
+    return remember(path, resolvedEntry, crossfade, isUriPath) {
         if (isUriPath) {
             Uri.parse(path)
         } else {
@@ -119,47 +67,99 @@ fun JournalMediaItem(
                     .data(entry.file)
                     .memoryCacheKey(cacheKey)
                     .diskCacheKey(cacheKey)
-                    .crossfade(enablePlayback)
+                    .crossfade(crossfade)
                     .build()
             }
         }
     }
+}
 
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(4.dp))
-            .indication(interactionSource, LocalIndication.current)
-            .then(
-                if (shouldCaptureTouch) {
-                    Modifier.pointerInput(operations.onMediaClick, operations.onMediaLongClick, enableContextMenu) {
-                        detectTapGestures(
-                            onTap = { operations.onMediaClick?.invoke(path) },
-                            onLongPress = { offset ->
-                                if (enableContextMenu) {
-                                    haptics.longPress()
-                                    showMenu = true
-                                    pressOffset = DpOffset(offset.x.toDp(), offset.y.toDp())
-                                } else {
-                                    operations.onMediaLongClick?.let { longClick ->
-                                        haptics.longPress()
-                                        longClick(path)
-                                    }
-                                }
-                            },
-                            onPress = { offset ->
-                                val press = PressInteraction.Press(offset)
-                                interactionSource.emit(press)
-                                tryAwaitRelease()
-                                interactionSource.emit(PressInteraction.Release(press))
-                            }
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun MediaTile(
+    path: String,
+    modifier: Modifier,
+    operations: ItemActions,
+    isLargeItem: Boolean,
+    enablePlayback: Boolean = true,
+    enableContextMenu: Boolean = true,
+    showRemove: Boolean = true,
+    captureTouch: Boolean = true,
+    isProcessing: Boolean = false,
+) {
+    val context = LocalContext.current
+    val isVideo = remember(path) {
+        if (path.startsWith("content://")) {
+            context.contentResolver.getType(Uri.parse(path))?.startsWith("video") == true
+        } else {
+            ExifUtils.isVideoPath(path)
+        }
+    }
+    var isPlaying by remember { mutableStateOf(false) }
+    var isMuted by remember { mutableStateOf(true) }
+    var currentTimestamp by remember { mutableLongStateOf(0L) }
+
+    val showVideoPlayer = isVideo && enablePlayback && !isProcessing
+    val shouldCaptureTouch = captureTouch && !isProcessing && (enablePlayback || operations.onMediaClick != null || operations.onMediaLongClick != null)
+    val imageModel = rememberMediaModel(path = path, crossfade = enablePlayback)
+
+    val hasMenuItems = showRemove || operations.onMediaInfo != null || operations.onOpenItems != null
+    ContextMenuBox(
+        modifier = modifier.clip(RoundedCornerShape(4.dp)),
+        captureTouch = shouldCaptureTouch,
+        onTap = operations.onMediaClick?.let { callback -> { callback(path) } },
+        menuEnabled = enableContextMenu && hasMenuItems,
+        onLongPressFallback = operations.onMediaLongClick?.let { callback -> { callback(path) } },
+        menuContent = { dismiss ->
+            if (operations.onMediaInfo != null) {
+                JuneDropdownMenuItem(
+                    text = { Text(stringResource(R.string.info)) },
+                    onClick = {
+                        dismiss()
+                        operations.onMediaInfo.invoke(path)
+                    },
+                    leadingIcon = { Icon(painterResource(R.drawable.info_24px), null) }
+                )
+            }
+            if (operations.onOpenItems != null) {
+                JuneDropdownMenuItem(
+                    text = { Text(stringResource(operations.itemsLabelRes)) },
+                    onClick = {
+                        dismiss()
+                        operations.onOpenItems.invoke()
+                    },
+                    leadingIcon = { Icon(painterResource(operations.itemsIconRes), null) }
+                )
+            }
+            if (showRemove) {
+                JuneDropdownMenuItem(
+                    text = { Text(stringResource(R.string.action_remove)) },
+                    onClick = {
+                        dismiss()
+                        isPlaying = false
+                        operations.onRemoveMedia(path)
+                    },
+                    leadingIcon = {
+                        Icon(
+                            painterResource(R.drawable.delete_24px),
+                            null,
+                            tint = MaterialTheme.colorScheme.error
                         )
                     }
-                } else Modifier
-            )
+                )
+            }
+        }
     ) {
         if (showVideoPlayer) {
+            val videoUri = remember(path, context) {
+                if (path.startsWith("content://") || path.startsWith("file://")) {
+                    Uri.parse(path)
+                } else {
+                    Uri.fromFile(MediaStorageManager.resolveMediaFile(context, path))
+                }
+            }
             VideoPlayer(
-                uri = if (path.startsWith("content://")) Uri.parse(path) else Uri.fromFile(File(path)),
+                uri = videoUri,
                 isMuted = isMuted,
                 isPlaying = isPlaying,
                 onPlayingChanged = { isPlaying = it },
@@ -223,43 +223,6 @@ fun JournalMediaItem(
                     .align(Alignment.BottomEnd)
                     .padding(horizontal = 8.dp)
             )
-        }
-
-        if (showMenu && enableContextMenu) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .wrapContentSize(align = Alignment.TopStart)
-                    .offset(x = pressOffset.x, y = pressOffset.y)
-                    .size(1.dp)
-            ) {
-                JuneDropdownMenu(
-                    modifier = Modifier
-                        .defaultMinSize(minWidth = 200.dp),
-                    expanded = showMenu,
-                    onDismissRequest = { showMenu = false },
-                ) {
-                    JuneDropdownMenuItem(
-                        text = { Text(stringResource(R.string.action_delete)) },
-                        onClick = {
-                            showMenu = false
-                            isPlaying = false
-                            operations.onRemoveMedia(path)
-                        },
-                        leadingIcon = { Icon(painterResource(R.drawable.delete_24px), null) }
-                    )
-                    if (shouldShowMoveToFront) {
-                        JuneDropdownMenuItem(
-                            text = { Text(stringResource(R.string.move_to_front)) },
-                            onClick = {
-                                operations.onMoveToFront(path)
-                                showMenu = false
-                            },
-                            leadingIcon = { Icon(painterResource(R.drawable.turn_left_24px), null) }
-                        )
-                    }
-                }
-            }
         }
     }
 }
@@ -330,8 +293,8 @@ fun VideoPlayer(
         onIsPlayingChanged = onPlayingChanged
     )
 
-    LaunchedEffect(isPlaying) { if (isPlaying) exoPlayer.play() else exoPlayer.pause() }
-    LaunchedEffect(isMuted) { exoPlayer.volume = if (isMuted) 0f else 1f }
+    LaunchedEffect(exoPlayer, isPlaying) { if (isPlaying) exoPlayer.play() else exoPlayer.pause() }
+    LaunchedEffect(exoPlayer, isMuted) { exoPlayer.volume = if (isMuted) 0f else 1f }
     LaunchedEffect(exoPlayer) {
         while (true) {
             if (exoPlayer.isPlaying) onTimestampChanged(exoPlayer.currentPosition)

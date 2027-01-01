@@ -50,7 +50,9 @@ object CompressUtils {
         } else {
             false
         }
-        cleanUncompressedOriginalFile(context, path)
+        if (success) {
+            cleanUncompressedOriginalFile(context, path)
+        }
         return success
     }
 

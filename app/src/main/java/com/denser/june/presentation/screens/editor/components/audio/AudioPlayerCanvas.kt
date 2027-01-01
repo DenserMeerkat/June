@@ -28,6 +28,7 @@ import com.denser.june.presentation.components.JuneDropdownMenu
 import com.denser.june.presentation.components.JuneDropdownMenuItem
 import com.denser.june.presentation.utils.AudioPlayerState
 import ir.mahozad.multiplatform.wavyslider.material3.WavySlider
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -43,6 +44,7 @@ fun AudioPlayerCanvas(
     onAudioInfo: (JournalAudio) -> Unit,
     onUpdateTitle: (String, String) -> Unit,
     processingAudioIds: Set<String> = emptySet(),
+    readOnly: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     if (activeAudio == null) return
@@ -85,6 +87,7 @@ fun AudioPlayerCanvas(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
+                    var lastSyncedTitle by remember(activeAudio.id) { mutableStateOf(activeAudio.title.orEmpty()) }
                     var titleValue by remember(activeAudio.id) {
                         mutableStateOf(
                             TextFieldValue(
@@ -94,29 +97,44 @@ fun AudioPlayerCanvas(
                         )
                     }
 
-                    LaunchedEffect(activeAudio.id) {
+                    LaunchedEffect(activeAudio.id, activeAudio.title) {
                         val currentText = activeAudio.title.orEmpty()
-                        if (titleValue.text != currentText) {
+                        if (titleValue.text == lastSyncedTitle && currentText != lastSyncedTitle) {
                             titleValue = TextFieldValue(
                                 text = currentText,
                                 selection = TextRange(currentText.length)
                             )
                         }
+                        lastSyncedTitle = currentText
                     }
 
-                    LaunchedEffect(titleValue.text, activeAudio.id) {
-                        kotlinx.coroutines.delay(300L)
+                    val latestTitleText by rememberUpdatedState(titleValue.text)
+                    val latestAudioTitle by rememberUpdatedState(activeAudio.title.orEmpty())
+                    val latestOnUpdateTitle by rememberUpdatedState(onUpdateTitle)
+
+                    LaunchedEffect(titleValue.text, activeAudio.id, readOnly) {
+                        if (readOnly) return@LaunchedEffect
+                        delay(300L)
                         if (titleValue.text != activeAudio.title.orEmpty()) {
                             onUpdateTitle(activeAudio.id, titleValue.text)
+                        }
+                    }
+
+                    DisposableEffect(activeAudio.id, readOnly) {
+                        onDispose {
+                            if (!readOnly && latestTitleText != latestAudioTitle) {
+                                latestOnUpdateTitle(activeAudio.id, latestTitleText)
+                            }
                         }
                     }
 
                     BasicTextField(
                         value = titleValue,
                         onValueChange = { newValue ->
-                            titleValue = newValue
+                            if (!readOnly) titleValue = newValue
                         },
                         enabled = !isProcessing,
+                        readOnly = readOnly,
                         textStyle = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -183,7 +201,7 @@ fun AudioPlayerCanvas(
                             onDismissRequest = { showMenu = false }
                         ) {
                             JuneDropdownMenuItem(
-                                text = { Text("Info") },
+                                text = { Text(stringResource(R.string.info)) },
                                 onClick = {
                                     showMenu = false
                                     onAudioInfo(activeAudio)
@@ -196,21 +214,23 @@ fun AudioPlayerCanvas(
                                     )
                                 }
                             )
-                            JuneDropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_delete)) },
-                                onClick = {
-                                    showMenu = false
-                                    onDeleteAudio(activeAudio.id)
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        painter = painterResource(R.drawable.delete_24px),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(20.dp),
-                                        tint = MaterialTheme.colorScheme.error
-                                    )
-                                }
-                            )
+                            if (!readOnly) {
+                                JuneDropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_remove)) },
+                                    onClick = {
+                                        showMenu = false
+                                        onDeleteAudio(activeAudio.id)
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.delete_24px),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(20.dp),
+                                            tint = MaterialTheme.colorScheme.error
+                                        )
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -340,6 +360,7 @@ fun AudioPlayerCanvas(
                     onDeleteAudio = onDeleteAudio,
                     onAudioInfo = onAudioInfo,
                     processingAudioIds = processingAudioIds,
+                    readOnly = readOnly,
                     maxListHeight = maxListHeight,
                     modifier = Modifier.fillMaxWidth()
                 )
