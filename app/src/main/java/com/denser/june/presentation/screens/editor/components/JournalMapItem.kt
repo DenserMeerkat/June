@@ -72,6 +72,8 @@ fun JournalMapItem(
         .collectAsStateWithLifecycle(initialValue = MapStyleProvider.MAPTILER)
     val isMapThemeAccentEnabled by journalPreferences.isMapThemeAccentEnabled()
         .collectAsStateWithLifecycle(initialValue = true)
+    val isCustomLocationNameEnabled by journalPreferences.isCustomLocationNameEnabled()
+        .collectAsStateWithLifecycle(initialValue = true)
     val isPlus = LocalIsPlus.current
     val shouldApplyAccents = isPlus && isMapThemeAccentEnabled
     val colorScheme = MaterialTheme.colorScheme
@@ -181,7 +183,8 @@ fun JournalMapItem(
                         tint = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = location.name ?: stringResource(R.string.pinned_location),
+                        text = (if (isCustomLocationNameEnabled) location.customName?.takeIf { it.isNotBlank() } else null)
+                            ?: location.name ?: stringResource(R.string.pinned_location),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,

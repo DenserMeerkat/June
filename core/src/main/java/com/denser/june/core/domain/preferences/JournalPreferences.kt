@@ -82,6 +82,9 @@ interface JournalPreferences {
     fun isMapThemeAccentEnabled(): Flow<Boolean>
     suspend fun setMapThemeAccentEnabled(enabled: Boolean)
 
+    fun isCustomLocationNameEnabled(): Flow<Boolean>
+    suspend fun setCustomLocationNameEnabled(enabled: Boolean)
+
     fun binRetention(): Flow<BinRetention>
     suspend fun setBinRetention(retention: BinRetention)
 

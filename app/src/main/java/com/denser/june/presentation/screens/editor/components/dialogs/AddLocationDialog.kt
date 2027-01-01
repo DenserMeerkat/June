@@ -17,6 +17,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.*
@@ -72,6 +73,8 @@ fun AddLocationDialog(
     val mapStyleProvider by journalPreferences.mapStyleProvider()
         .collectAsStateWithLifecycle(initialValue = MapStyleProvider.MAPTILER)
     val isMapThemeAccentEnabled by journalPreferences.isMapThemeAccentEnabled()
+        .collectAsStateWithLifecycle(initialValue = true)
+    val isCustomLocationNameEnabled by journalPreferences.isCustomLocationNameEnabled()
         .collectAsStateWithLifecycle(initialValue = true)
     val isPlus = LocalIsPlus.current
     val shouldApplyAccents = isPlus && isMapThemeAccentEnabled
@@ -148,6 +151,7 @@ fun AddLocationDialog(
     var currentLocation by remember {
         mutableStateOf(existingLocation ?: JournalLocation(0.0, 0.0, name = defaultLocationName))
     }
+    var showEditNameDialog by remember { mutableStateOf(false) }
 
     val startPosition = remember {
         if (existingLocation != null && existingLocation.latitude != 0.0) {
@@ -196,7 +200,18 @@ fun AddLocationDialog(
 
         isAddressLoading = true
         delay(800)
-        currentLocation = MapProviderUtils.updateLocationFromCenter(context, newLatLng)
+        val fetchedLocation = MapProviderUtils.updateLocationFromCenter(context, newLatLng)
+        val preservedCustomName = existingLocation
+            ?.takeIf { existing ->
+                MapProviderUtils.isSameCoordinates(
+                    fetchedLocation.latitude,
+                    fetchedLocation.longitude,
+                    existing.latitude,
+                    existing.longitude
+                )
+            }
+            ?.customName
+        currentLocation = fetchedLocation.copy(customName = preservedCustomName)
         lastFetchedLatLng.value = newLatLng
         isAddressLoading = false
     }
@@ -297,6 +312,9 @@ fun AddLocationDialog(
                     onRemoveLocation?.invoke()
                     onDismiss()
                 }
+            } else null
+            val onEditLocationName: (() -> Unit)? = if (isCustomLocationNameEnabled) {
+                { showEditNameDialog = true }
             } else null
             val onResultSelected: (MapSearchResult) -> Unit = { result ->
                 dismissSearchAndKeyboard()
@@ -421,6 +439,8 @@ fun AddLocationDialog(
                                             location = displayLocation,
                                             isLoading = isAddressLoading,
                                             isAtTarget = isAtSelectedLocation,
+                                            customNameEnabled = isCustomLocationNameEnabled,
+                                            onEditName = onEditLocationName,
                                             onLocationIconClick = onJumpToExisting,
                                             onConfirm = onConfirmSelection,
                                             onRemove = onRemoveSelection,
@@ -548,6 +568,8 @@ fun AddLocationDialog(
                                     location = displayLocation,
                                     isLoading = isAddressLoading,
                                     isAtTarget = isAtSelectedLocation,
+                                    customNameEnabled = isCustomLocationNameEnabled,
+                                    onEditName = onEditLocationName,
                                     onLocationIconClick = onJumpToExisting,
                                     onConfirm = onConfirmSelection,
                                     onRemove = onRemoveSelection,
@@ -645,8 +667,68 @@ fun AddLocationDialog(
                     }
                 }
             }
+
+            if (showEditNameDialog) {
+                LocationNameDialog(
+                    initialName = currentLocation.customName ?: currentLocation.name.orEmpty(),
+                    canRestore = !currentLocation.customName.isNullOrBlank(),
+                    onDismiss = { showEditNameDialog = false },
+                    onRestore = {
+                        currentLocation = currentLocation.copy(customName = null)
+                        showEditNameDialog = false
+                    },
+                    onSave = { newName ->
+                        currentLocation = currentLocation.copy(customName = newName)
+                        showEditNameDialog = false
+                    }
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun LocationNameDialog(
+    initialName: String,
+    canRestore: Boolean,
+    onDismiss: () -> Unit,
+    onRestore: () -> Unit,
+    onSave: (String) -> Unit
+) {
+    var name by remember { mutableStateOf(initialName) }
+
+    JuneDialog(
+        onDismissRequest = onDismiss,
+        title = stringResource(R.string.edit_location_name),
+        icon = R.drawable.edit_24px,
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (canRestore) {
+                    TextButton(onClick = onRestore) {
+                        Text(stringResource(R.string.action_restore))
+                    }
+                }
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(name.trim()) },
+                enabled = name.isNotBlank()
+            ) {
+                Text(stringResource(R.string.action_save))
+            }
+        },
+        text = {
+            JuneTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = stringResource(R.string.location_name)
+            )
+        }
+    )
 }
 
 @Composable
@@ -795,6 +877,8 @@ fun MapBottomBar(
     location: JournalLocation,
     isLoading: Boolean,
     isAtTarget: Boolean,
+    customNameEnabled: Boolean = false,
+    onEditName: (() -> Unit)? = null,
     onLocationIconClick: (() -> Unit)? = null,
     onConfirm: () -> Unit,
     onRemove: (() -> Unit)? = null,
@@ -816,6 +900,8 @@ fun MapBottomBar(
                 location = location,
                 isLoading = isLoading,
                 isAtTarget = isAtTarget,
+                customNameEnabled = customNameEnabled,
+                onEditName = onEditName,
                 onLocationIconClick = onLocationIconClick,
                 onConfirm = onConfirm,
                 onRemove = onRemove,
@@ -831,19 +917,33 @@ private fun ActiveLocationDetailsContent(
     location: JournalLocation,
     isLoading: Boolean,
     isAtTarget: Boolean,
+    customNameEnabled: Boolean = false,
+    onEditName: (() -> Unit)? = null,
     onLocationIconClick: (() -> Unit)? = null,
     onConfirm: () -> Unit,
     onRemove: (() -> Unit)? = null,
     enabled: Boolean = true
 ) {
+            val displayName = if (customNameEnabled) {
+                location.customName?.takeIf { it.isNotBlank() } ?: location.name
+            } else location.name
+
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(
+                            enabled = customNameEnabled && !isLoading && onEditName != null,
+                            onClick = { onEditName?.invoke() }
+                        )
+                ) {
                     Text(
-                        text = if (isLoading) stringResource(R.string.locating) else (location.name ?: stringResource(R.string.unknown_place)),
+                        text = if (isLoading) stringResource(R.string.locating) else (displayName ?: stringResource(R.string.unknown_place)),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,

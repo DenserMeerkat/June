@@ -113,6 +113,7 @@ class SettingsBackupRepoImpl(
         val mapTheme = journalPreferences.mapTheme().first()
         val mapProvider = journalPreferences.mapStyleProvider().first()
         val mapAccent = journalPreferences.isMapThemeAccentEnabled().first()
+        val customLocationName = journalPreferences.isCustomLocationNameEnabled().first()
         val maptilerKey = if (includeMapKeys) journalPreferences.maptilerKey().first().ifBlank { null } else null
         val stadiaKey = if (includeMapKeys) journalPreferences.stadiaKey().first().ifBlank { null } else null
 
@@ -120,6 +121,7 @@ class SettingsBackupRepoImpl(
             mapTheme = mapTheme.name,
             mapStyleProvider = mapProvider.name,
             mapThemeAccentEnabled = mapAccent,
+            customLocationNameEnabled = customLocationName,
             maptilerKey = maptilerKey,
             stadiaKey = stadiaKey
         )
@@ -220,6 +222,7 @@ class SettingsBackupRepoImpl(
                 journalPreferences.setMapStyleProvider(provider)
             }
             journalPreferences.setMapThemeAccentEnabled(it.mapThemeAccentEnabled)
+            journalPreferences.setCustomLocationNameEnabled(it.customLocationNameEnabled)
             if (it.maptilerKey != null) {
                 journalPreferences.setMaptilerKey(it.maptilerKey)
             }

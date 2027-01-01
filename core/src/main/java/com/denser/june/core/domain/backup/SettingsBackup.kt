@@ -62,6 +62,7 @@ data class MapSettingsBackup(
     val mapTheme: String = "APP",
     val mapStyleProvider: String = "CARTO",
     val mapThemeAccentEnabled: Boolean = true,
+    val customLocationNameEnabled: Boolean = true,
     val maptilerKey: String? = null,
     val stadiaKey: String? = null
 )
