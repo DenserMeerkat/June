@@ -556,6 +556,9 @@
     <string name="default_map_theme">Default map theme</string>
     <string name="map_theme_accents">Theme accents</string>
     <string name="map_theme_accents_desc">CARTO &amp; Stadia only</string>
+    <string name="custom_location_name">Custom location names</string>
+    <string name="edit_location_name">Edit location name</string>
+    <string name="location_name">Location name</string>
     <string name="failed_to_load_map">Failed to load map</string>
     <string name="get_api_key_or_token">Get API key or access token</string>
     <string name="map" translatable="false">Map</string>

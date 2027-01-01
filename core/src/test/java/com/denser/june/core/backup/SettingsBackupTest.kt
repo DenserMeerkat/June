@@ -378,6 +378,7 @@ class SettingsBackupTest {
         private val _compressAudio = MutableStateFlow(false)
         private val _audioQuality = MutableStateFlow(128)
         private val _mapAccent = MutableStateFlow(true)
+        private val _customLocationName = MutableStateFlow(true)
         private val _binRetention = MutableStateFlow(BinRetention.THIRTY_DAYS)
         private val _hapticFeedbackEnabled = MutableStateFlow(true)
 
@@ -429,6 +430,8 @@ class SettingsBackupTest {
         override suspend fun setAudioCompressionQuality(quality: Int) { _audioQuality.value = quality }
         override fun isMapThemeAccentEnabled(): Flow<Boolean> = _mapAccent
         override suspend fun setMapThemeAccentEnabled(enabled: Boolean) { _mapAccent.value = enabled }
+        override fun isCustomLocationNameEnabled(): Flow<Boolean> = _customLocationName
+        override suspend fun setCustomLocationNameEnabled(enabled: Boolean) { _customLocationName.value = enabled }
         override fun binRetention(): Flow<BinRetention> = _binRetention
         override suspend fun setBinRetention(retention: BinRetention) { _binRetention.value = retention }
         override fun isHapticFeedbackEnabled(): Flow<Boolean> = _hapticFeedbackEnabled

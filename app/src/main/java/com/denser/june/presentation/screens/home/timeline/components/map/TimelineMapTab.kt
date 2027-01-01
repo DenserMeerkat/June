@@ -75,6 +75,8 @@ fun TimelineMapTab(
         .collectAsStateWithLifecycle(initialValue = MapStyleProvider.MAPTILER)
     val isMapThemeAccentEnabled by journalPreferences.isMapThemeAccentEnabled()
         .collectAsStateWithLifecycle(initialValue = true)
+    val isCustomLocationNameEnabled by journalPreferences.isCustomLocationNameEnabled()
+        .collectAsStateWithLifecycle(initialValue = true)
     val isPlus = com.denser.june.presentation.plus.LocalIsPlus.current
     val colorScheme = MaterialTheme.colorScheme
 
@@ -207,13 +209,15 @@ fun TimelineMapTab(
         val markerLayerId = "timeline-marker-layer"
 
         locationGroups.forEach { group ->
-            val locationName = group.location.name?.ifBlank { "Location" } ?: "Location"
+            val locationName = (if (isCustomLocationNameEnabled) group.location.customName?.takeIf { it.isNotBlank() } else null)
+                ?: group.location.name?.ifBlank { "Location" } ?: "Location"
             val imageId = "marker-icon-$locationName"
             style.addImage(imageId, getMarkerBitmap(locationName))
         }
 
         val markerFeatures = locationGroups.map { group ->
-            val locationName = group.location.name?.ifBlank { "Location" } ?: "Location"
+            val locationName = (if (isCustomLocationNameEnabled) group.location.customName?.takeIf { it.isNotBlank() } else null)
+                ?: group.location.name?.ifBlank { "Location" } ?: "Location"
             val imageId = "marker-icon-$locationName"
             Feature.fromGeometry(Point.fromLngLat(group.location.longitude, group.location.latitude)).apply {
                 addStringProperty("icon-image", imageId)
@@ -287,7 +291,7 @@ fun TimelineMapTab(
         if (isInternetAllowed && mapView != null) {
             MapViewLifecycleEffect(mapView)
 
-            LaunchedEffect(styleUrl, sortedPoints, mapView, isMapThemeAccentEnabled, colorScheme) {
+            LaunchedEffect(styleUrl, sortedPoints, mapView, isMapThemeAccentEnabled, colorScheme, isCustomLocationNameEnabled) {
                 if (styleUrl.isBlank()) return@LaunchedEffect
                 mapView.getMapAsync { mapboxMap ->
                     val previousCamera = mapboxMap.cameraPosition

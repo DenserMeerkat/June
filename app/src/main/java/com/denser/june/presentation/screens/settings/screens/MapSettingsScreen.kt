@@ -29,6 +29,7 @@ import com.denser.june.presentation.components.*
 import com.denser.june.presentation.navigation.AppNavigator
 import com.denser.june.presentation.plus.LocalIsPlus
 import com.denser.june.presentation.screens.settings.components.SettingSection
+import com.denser.june.presentation.screens.settings.tiles.CustomLocationNameTile
 import com.denser.june.presentation.screens.settings.tiles.DefaultMapThemeTile
 import com.denser.june.presentation.screens.settings.tiles.MapThemeAccentTile
 import com.denser.june.presentation.theme.LocalInternetAllowed
@@ -167,6 +168,7 @@ fun MapSettingsScreen() {
                         }
                     }
                 )
+                CustomLocationNameTile()
             }
 
             Column(

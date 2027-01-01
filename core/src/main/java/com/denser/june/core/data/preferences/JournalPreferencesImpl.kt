@@ -47,6 +47,7 @@ class JournalPreferencesImpl(
         val COMPRESS_AUDIO_ENABLED = booleanPreferencesKey("compress_audio_enabled")
         val AUDIO_COMPRESSION_QUALITY = intPreferencesKey("audio_compression_quality")
         val MAP_THEME_ACCENT_ENABLED = booleanPreferencesKey("map_theme_accent_enabled")
+        val CUSTOM_LOCATION_NAME_ENABLED = booleanPreferencesKey("custom_location_name_enabled")
         val BIN_RETENTION = stringPreferencesKey("bin_retention")
         val HAPTIC_FEEDBACK_ENABLED = booleanPreferencesKey("haptic_feedback_enabled")
         const val DEFAULT_REMINDER_TIME = "21:14"
@@ -314,6 +315,15 @@ class JournalPreferencesImpl(
     override suspend fun setMapThemeAccentEnabled(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[MAP_THEME_ACCENT_ENABLED] = enabled
+        }
+    }
+
+    override fun isCustomLocationNameEnabled(): Flow<Boolean> = dataStore.data
+        .map { preferences -> preferences[CUSTOM_LOCATION_NAME_ENABLED] ?: true }
+
+    override suspend fun setCustomLocationNameEnabled(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[CUSTOM_LOCATION_NAME_ENABLED] = enabled
         }
     }
 

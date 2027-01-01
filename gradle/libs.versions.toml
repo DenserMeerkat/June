@@ -33,6 +33,7 @@ aboutLibraries = "14.2.1"
 
 # June
 mapLibrecompose = "0.13.0"
+mapLibreAndroid = "13.0.2"
 osmdroid = "6.1.20"
 gmsLocation = "21.3.0"
 gmsAuth = "21.2.0"
@@ -105,6 +106,7 @@ aboutLibraries-compose-m3 = { group = "com.mikepenz", name = "aboutlibraries-com
 
 # June
 maplibre-compose = { group = "org.maplibre.compose", name = "maplibre-compose", version.ref = "mapLibrecompose" }
+maplibre-android-opengl = { group = "org.maplibre.gl", name = "android-sdk-opengl", version.ref = "mapLibreAndroid" }
 osmdroid = { group = "org.osmdroid", name = "osmdroid-android", version.ref = "osmdroid" }
 gms-location = { group = "com.google.android.gms", name = "play-services-location", version.ref = "gmsLocation" }
 gms-auth = { group = "com.google.android.gms", name = "play-services-auth", version.ref = "gmsAuth" }

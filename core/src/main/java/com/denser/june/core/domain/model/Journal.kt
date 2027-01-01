@@ -1,6 +1,8 @@
 package com.denser.june.core.domain.model
 
 import com.denser.june.core.utils.toHexString
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.io.File
@@ -92,11 +94,15 @@ private val canonicalJsonFormatter = kotlinx.serialization.json.Json {
     explicitNulls = true
 }
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class JournalLocation(
     val latitude: Double,
     val longitude: Double,
     val address: String? = null,
     val name: String? = null,
-    val locality: String? = null
+    val locality: String? = null,
+    // Omitted when null so existing location hashes and payloads stay unchanged.
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val customName: String? = null
 )
