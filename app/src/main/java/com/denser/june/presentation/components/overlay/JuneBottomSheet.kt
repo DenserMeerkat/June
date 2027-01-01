@@ -81,7 +81,7 @@ fun JuneBottomSheet(
     isFullHeight: Boolean = false,
     showCloseButton: Boolean = false,
     dragHandle: (@Composable () -> Unit)? = if (isFullHeight) null else {
-        { BottomSheetDefaults.DragHandle() }
+        { JuneDragHandle() }
     },
     content: @Composable JuneBottomSheetScope.() -> Unit,
 ) {

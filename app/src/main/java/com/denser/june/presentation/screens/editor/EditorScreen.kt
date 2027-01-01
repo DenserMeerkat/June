@@ -566,6 +566,13 @@ fun EditorScreen(
                                     readOnly = state.isReadMode || isCustomizing,
                                     blockAllTouch = isCustomizing,
                                     isReadMode = state.isReadMode,
+                                    availableTags = state.availableTags,
+                                    onTagClick = { tag ->
+                                        if (!isCustomizing) {
+                                            dismissInput()
+                                            dialogState.previewTag = tag
+                                        }
+                                    },
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .defaultMinSize(

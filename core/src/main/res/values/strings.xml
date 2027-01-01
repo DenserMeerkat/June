@@ -91,6 +91,7 @@
     <string name="record_video">Record Video</string>
     <string name="refresh">Refresh</string>
     <string name="remove_bookmark">Remove Bookmark</string>
+    <string name="remove_link">Remove Link</string>
     <string name="restore_all">Restore All</string>
     <string name="save_and_enable_lock">Save &amp; Enable Lock</string>
     <string name="search_or_create">Search or create…</string>
@@ -635,6 +636,7 @@
     <string name="add_emoji">Add Emoji</string>
     <string name="change_emoji">Change Emoji</string>
     <string name="add_item">Add Item</string>
+    <string name="add_link">Add Link</string>
     <string name="add_location_and_map">Add location &amp; map</string>
     <string name="add_photo_or_video">Add photo / video</string>
     <string name="add_song">Add Song</string>
@@ -644,6 +646,7 @@
     <string name="display_text_label">Display Text</string>
     <string name="display_text_placeholder">Enter text to display</string>
     <string name="edit_details">Edit Details</string>
+    <string name="link">Link</string>
     <string name="link_url_label">Link URL</string>
     <string name="link_url_placeholder" translatable="false">https://example.com</string>
     <string name="pick_time">Pick time</string>

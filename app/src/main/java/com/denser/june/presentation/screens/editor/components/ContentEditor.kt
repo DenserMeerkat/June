@@ -24,10 +24,12 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import com.denser.hyphen.state.HyphenTextState
+import com.denser.hyphen.ui.interaction.HyphenLinkScope
 import com.denser.hyphen.ui.interaction.hyphenInteractions
 import com.denser.hyphen.ui.material3.HyphenTextField
 import com.denser.hyphen.ui.style.*
 import com.denser.june.core.R
+import com.denser.june.core.domain.model.Tag
 import com.denser.june.core.domain.model.enums.EditorLayoutDirection
 import com.denser.june.core.utils.LanguageHelper
 import com.denser.june.presentation.utils.UiUtils
@@ -51,7 +53,9 @@ fun ContentEditor(
     fontFamily: FontFamily? = null,
     readOnly: Boolean = false,
     blockAllTouch: Boolean = false,
-    isReadMode: Boolean = false
+    isReadMode: Boolean = false,
+    availableTags: List<Tag> = emptyList(),
+    onTagClick: ((Tag) -> Unit)? = null
 ) {
     val layoutDirectionOverride = when (editorLayoutDirection) {
         EditorLayoutDirection.AUTO -> null
@@ -68,16 +72,36 @@ fun ContentEditor(
     CompositionLocalProvider(LocalLayoutDirection provides editorDirection) {
         val keyboardController = LocalSoftwareKeyboardController.current
         val focusManager = LocalFocusManager.current
+        val uriHandler = LocalUriHandler.current
+        val currentOnTextActivity by rememberUpdatedState(onTextActivity)
+        val currentOnPlainTextChanged by rememberUpdatedState(onPlainTextChanged)
+        val currentAvailableTags by rememberUpdatedState(availableTags)
+        val currentOnTagClick by rememberUpdatedState(onTagClick)
+        val currentUriHandler by rememberUpdatedState(uriHandler)
+        var activeLink by remember(state) { mutableStateOf<HyphenLinkScope?>(null) }
+
+        LaunchedEffect(readOnly) {
+            activeLink = null
+        }
+
         val refocusEditor = {
             focusRequester.requestFocus()
             keyboardController?.show()
         }
 
-        val interactions = remember(keyboardController, focusManager, focusRequester, readOnly) {
+        val hasTagClickHandler = onTagClick != null
+        val interactions = remember(keyboardController, focusManager, focusRequester, readOnly, hasTagClickHandler) {
             hyphenInteractions {
                 links = links.copy(
                     defaultUi = false,
-                    overlayContent = { link -> JuneLinkMenu(link = link, readOnly = readOnly) },
+                    overlayContent = null,
+                    onFollow = { url -> safeOpenUri(currentUriHandler, url) },
+                    onTap = { link ->
+                        keyboardController?.hide()
+                        focusManager.clearFocus()
+                        activeLink = link
+                        true
+                    },
                     editDialogContent = { link ->
                         if (readOnly) {
                             LaunchedEffect(link.span) { link.dismiss() }
@@ -90,21 +114,32 @@ fun ContentEditor(
                                 ready = true
                             }
                             if (ready) {
-                                JuneLinkSheet(
-                                    span = link.span,
-                                    initialText = link.displayText,
-                                    onDismiss = {
+                                EditorLinkSheet(
+                                    link = link,
+                                    readOnly = false,
+                                    onTextChanged = { currentOnTextActivity(state.text.isNotBlank()) },
+                                    onClose = {
                                         link.dismiss()
-                                        refocusEditor()
-                                    },
-                                    onConfirm = { newText, newUrl ->
-                                        link.update(newText, newUrl)
                                         refocusEditor()
                                     }
                                 )
                             }
                         }
                     }
+                )
+                mentions = mentions.copy(
+                    onTap = if (readOnly && hasTagClickHandler) onMentionTap@{ mention ->
+                        val prefix = when (mention.scheme) {
+                            "person" -> "@"
+                            "topic" -> "#"
+                            else -> return@onMentionTap false
+                        }
+                        val target = "$prefix${mention.id}"
+                        val matched = currentAvailableTags.firstOrNull { it.name.equals(target, ignoreCase = true) }
+                            ?: return@onMentionTap false
+                        currentOnTagClick?.invoke(matched)
+                        true
+                    } else null
                 )
                 codeBlock = codeBlock.copy(
                     headerEnd = { scope -> JuneCodeLanguagePicker(scope) },
@@ -155,9 +190,6 @@ fun ContentEditor(
                 unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                 focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
             )
-
-            val currentOnTextActivity by rememberUpdatedState(onTextActivity)
-            val currentOnPlainTextChanged by rememberUpdatedState(onPlainTextChanged)
 
             if (!isMarkdownEnabled) {
                 LaunchedEffect(plainTextState) {
@@ -291,8 +323,56 @@ fun ContentEditor(
                         }
                 )
             }
+
+            activeLink?.let { link ->
+                EditorLinkSheet(
+                    link = link,
+                    readOnly = readOnly,
+                    onTextChanged = { currentOnTextActivity(state.text.isNotBlank()) },
+                    onClose = { activeLink = null }
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun EditorLinkSheet(
+    link: HyphenLinkScope,
+    readOnly: Boolean,
+    onTextChanged: () -> Unit,
+    onClose: () -> Unit
+) {
+    JuneLinkSheet(
+        span = link.span,
+        initialText = link.displayText,
+        readOnly = readOnly,
+        onOpen = {
+            link.follow()
+            onClose()
+        },
+        onCopy = {
+            link.copyUrl()
+            onClose()
+        },
+        onRemove = {
+            link.unlink()
+            onTextChanged()
+            onClose()
+        },
+        onDismiss = onClose,
+        onConfirm = { newText, newUrl ->
+            link.update(newText, newUrl)
+            onTextChanged()
+            onClose()
+        }
+    )
+}
+
+private fun safeOpenUri(uriHandler: UriHandler, rawUrl: String) {
+    val normalized = normalizeUrl(rawUrl)
+    if (normalized.isEmpty()) return
+    runCatching { uriHandler.openUri(normalized) }
 }
 
 internal fun Modifier.suppressBringIntoView(): Modifier = this then SuppressBringIntoViewElement

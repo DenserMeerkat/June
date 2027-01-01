@@ -41,8 +41,7 @@ fun TagPreviewSheet(
     JuneBottomSheet(
         onDismiss = onDismiss,
         containerColor = sheetBg,
-        showCloseButton = true,
-        dragHandle = { JuneDragHandle(padding = PaddingValues(top = 12.dp, bottom = 0.dp)) }
+        showCloseButton = true
     ) {
         Row(
             modifier = Modifier
