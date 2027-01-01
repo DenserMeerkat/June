@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,6 +27,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.*
+import com.denser.hyphen.model.MarkupStyle
+import com.denser.hyphen.state.HyphenTextState
+import com.denser.hyphen.state.mentions
 import com.denser.june.core.R
 import com.denser.june.core.domain.model.*
 import com.denser.june.core.domain.model.enums.*
@@ -36,6 +40,7 @@ import com.denser.june.core.utils.*
 import com.denser.june.presentation.components.*
 import com.denser.june.presentation.components.color.*
 import com.denser.june.presentation.components.font.FontPanel
+import com.denser.june.presentation.components.tags.rememberResolvedTags
 import com.denser.june.presentation.navigation.*
 import com.denser.june.presentation.plus.LocalIsPlus
 import com.denser.june.presentation.screens.editor.components.*
@@ -96,6 +101,14 @@ fun EditorScreen(
     val isFontMode = activeStylePanel == EditorStylePanel.Font
     val isColorMode = activeStylePanel == EditorStylePanel.Theme
     val isCustomizing = activeStylePanel != null
+
+    val suggestedInlineTags = rememberInlineTagSuggestions(
+        state = state,
+        hyphenState = hyphenState,
+        plainTextState = plainTextState,
+        isBodyFocused = isEditorFocused,
+        enabled = !state.isReadMode && !isCustomizing
+    )
 
     val exitStyleMode = {
         if (activeStylePanel != null) {
@@ -464,6 +477,8 @@ fun EditorScreen(
                                             formattedTime = formattedTime,
                                             tags = state.tags,
                                             availableTags = state.availableTags,
+                                            suggestedTags = suggestedInlineTags,
+                                            onTagSuggestionClick = onTagSelect,
                                             isReadMode = state.isReadMode,
                                             showEmoji = !hasItems,
                                             enabled = !isCustomizing,
@@ -686,6 +701,102 @@ fun EditorScreen(
             )
         }
     }
+}
+
+@Composable
+private fun rememberInlineTagSuggestions(
+    state: EditorState,
+    hyphenState: HyphenTextState,
+    plainTextState: TextFieldState,
+    isBodyFocused: Boolean,
+    enabled: Boolean
+): List<Tag> {
+    val availableNames = remember(state.availableTags) { state.availableTags.map { it.name } }
+    var suppressedTags by remember(state.journalId) { mutableStateOf(emptySet<String>()) }
+    var previousTags by remember(state.journalId) { mutableStateOf(state.tags) }
+
+    LaunchedEffect(state.tags) {
+        val currentLower = state.tags.mapTo(HashSet()) { it.trim().lowercase() }
+        val removed = previousTags
+            .map { it.trim().lowercase() }
+            .filter { it.isNotEmpty() && it !in currentLower }
+        if (removed.isNotEmpty()) {
+            suppressedTags = suppressedTags + removed
+        }
+        previousTags = state.tags
+    }
+
+    fun detect(includeActive: Boolean, excluded: Set<String>, maxResults: Int): List<String> =
+        if (state.isMarkdownEnabled) {
+            TagUtils.findUnassignedMentions(
+                mentions = hyphenState.tagMentions(includeActive = includeActive),
+                assignedTags = state.tags,
+                availableTags = availableNames,
+                excludedTags = excluded,
+                maxResults = maxResults
+            )
+        } else {
+            TagUtils.findUnassignedInlineTags(
+                content = plainTextState.text.toString(),
+                assignedTags = state.tags,
+                availableTags = availableNames,
+                excludedTags = excluded,
+                cursorPosition = if (includeActive) null else plainTextState.selection.end,
+                maxResults = maxResults
+            )
+        }
+
+    LaunchedEffect(state.journalId, state.isLoading, state.isDraft, state.isDirty) {
+        if (!state.isLoading && !state.isDraft && !state.isDirty) {
+            val baseline = detect(includeActive = true, excluded = emptySet(), maxResults = Int.MAX_VALUE)
+            if (baseline.isNotEmpty()) {
+                suppressedTags = suppressedTags + baseline.map { it.lowercase() }
+            }
+        }
+    }
+
+    val suggestedNames by remember(
+        state.isLoading,
+        state.isMarkdownEnabled,
+        state.tags,
+        availableNames,
+        suppressedTags,
+        isBodyFocused,
+        enabled
+    ) {
+        derivedStateOf {
+            if (!enabled || state.isLoading) return@derivedStateOf emptyList()
+            detect(
+                includeActive = !isBodyFocused,
+                excluded = suppressedTags,
+                maxResults = TagUtils.MAX_INLINE_TAG_SUGGESTIONS
+            )
+        }
+    }
+
+    return rememberResolvedTags(suggestedNames, state.availableTags)
+}
+
+private fun HyphenTextState.tagMentions(includeActive: Boolean): List<Pair<String, TagCategory>> {
+    val completed = mentions().mapNotNull { span ->
+        val style = span.style as? MarkupStyle.Mention ?: return@mapNotNull null
+        val category = when (style.scheme) {
+            "person" -> TagCategory.People
+            "topic" -> TagCategory.Topics
+            else -> return@mapNotNull null
+        }
+        style.id to category
+    }
+    if (!includeActive) return completed
+    val active = activeTrigger?.let { trigger ->
+        val category = when (trigger.config.trigger) {
+            "@" -> TagCategory.People
+            "#" -> TagCategory.Topics
+            else -> return@let null
+        }
+        if (trigger.query.isBlank()) null else trigger.query to category
+    } ?: return completed
+    return completed + active
 }
 
 @Composable
