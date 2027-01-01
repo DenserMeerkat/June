@@ -40,7 +40,8 @@ fun SongInfoSheet(
     song: SongDetails,
     journal: Journal,
     onDismiss: () -> Unit,
-    onOpenJournal: () -> Unit,
+    onOpenJournal: () -> Unit = {},
+    showParentJournal: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -85,7 +86,7 @@ fun SongInfoSheet(
     ItemInfoSheet(
         onDismissRequest = onDismiss,
         dateDisplay = dateDisplay,
-        parentJournal = journal,
+        parentJournal = if (showParentJournal) journal else null,
         onOpenJournal = {
             onDismiss()
             onOpenJournal()

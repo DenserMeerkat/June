@@ -66,11 +66,12 @@ fun EmojiPickerSheet(
             addAll(emojiPreferences.getRecentEmojis())
         }
     }
+    var recentVersion by remember { mutableIntStateOf(0) }
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val debouncedQuery = rememberDebouncedQuery(searchQuery, delayMillis = 250L)
 
-    val recentDisplayEntries = remember(recentEmojis, emojiAssets) {
+    val recentDisplayEntries = remember(recentEmojis, recentVersion, emojiAssets) {
         val assets = emojiAssets ?: return@remember emptyList()
         recentEmojis.map { value ->
             val found = assets.emojisByValue[value]
@@ -246,6 +247,7 @@ fun EmojiPickerSheet(
                                 { emoji ->
                                     emojiPreferences.removeRecentEmoji(emoji)
                                     recentEmojis.remove(emoji)
+                                    recentVersion++
                                     if (stagedEmoji == emoji) stagedEmoji = null
                                 }
                             } else null,

@@ -211,9 +211,8 @@
     <string name="compress_videos">Comprimir vídeos</string>
     <string name="compress_audio">Comprimir audios</string>
     <string name="importing_audio">Importando audio…</string>
-    <string name="markdown_editor">Editor Markdown</string>
-    <string name="markdown_editor_desc">Formato de texto enriquecido habilitado</string>
-    <string name="plain_text_mode">Modo de texto plano</string>
+    <string name="markdown">Markdown</string>
+    <string name="edit_toolbar">Editar barra de herramientas</string>
     <string name="reminders">Recordatorios</string>
     <string name="reminders_desc">Configurar recordatorios para escribir</string>
     <string name="start_of_week">Inicio de la semana</string>

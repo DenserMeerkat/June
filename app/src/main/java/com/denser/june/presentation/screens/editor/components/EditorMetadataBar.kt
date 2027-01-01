@@ -1,22 +1,15 @@
 package com.denser.june.presentation.screens.editor.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.*
+import androidx.compose.ui.unit.*
 import com.denser.june.core.R
 import com.denser.june.core.domain.model.Tag
 import com.denser.june.presentation.components.*
-import com.denser.june.presentation.components.tags.TagStrip
-import com.denser.june.presentation.components.tags.rememberResolvedTags
+import com.denser.june.presentation.components.tags.*
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -27,16 +20,18 @@ fun EditorMetadataBar(
     formattedTime: String?,
     tags: List<String>,
     availableTags: List<Tag>,
-    onEmojiClick: () -> Unit,
+    onEmojiClick: (() -> Unit)? = null,
     onDatePickerOpen: () -> Unit,
     onTimePickerOpen: () -> Unit,
     onTagsClick: () -> Unit,
-    suggestedTags: List<String> = emptyList(),
-    onTagSuggestionClick: (String) -> Unit = {},
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    onTagClick: ((Tag) -> Unit)? = null,
+    isReadMode: Boolean = false,
+    showEmoji: Boolean = true,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier
 ) {
     val resolvedTags = rememberResolvedTags(tags, availableTags)
+    val interactive = enabled && !isReadMode
 
     Column(modifier = modifier.fillMaxWidth()) {
         BoxWithConstraints(
@@ -53,74 +48,55 @@ fun EditorMetadataBar(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val dateBg = MaterialTheme.colorScheme.surfaceContainerLow
+                val dateFg = MaterialTheme.colorScheme.onSurfaceVariant
                 JuneConnectedActionBar(
                     actions = listOf(
                         ConnectedBarAction(
                             label = displayDate,
-                            enabled = enabled,
+                            enabled = interactive,
                             onClick = onDatePickerOpen
                         ),
                         ConnectedBarAction(
                             iconRes = if (formattedTime == null) R.drawable.schedule_24px else null,
                             label = formattedTime,
-                            contentDescriptionRes = R.string.time_format,
-                            enabled = enabled,
+                            contentDescriptionRes = R.string.pick_time,
+                            enabled = interactive,
                             onClick = onTimePickerOpen
                         )
                     ),
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                    checkedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    containerColor = dateBg,
+                    checkedContainerColor = dateBg,
+                    contentColor = dateFg,
+                    disabledContainerColor = dateBg,
+                    disabledContentColor = dateFg,
                     buttonHeight = buttonHeight,
                     iconOnlyWidth = iconWidth
                 )
 
                 Spacer(modifier = Modifier.weight(1f))
 
-                JuneConnectedActionBar(
-                    actions = listOf(
-                        ConnectedBarAction(
-                            iconRes = if (emoji == null) R.drawable.mood_24px else null,
-                            customContent = if (emoji != null) {
-                                { Text(text = emoji, fontSize = 16.sp) }
-                            } else null,
-                            contentDescriptionRes = R.string.add_emoji,
-                            enabled = enabled,
-                            onClick = onEmojiClick,
-                            isActive = emoji != null,
-                            activeContainerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.4f),
-                            activeContentColor = MaterialTheme.colorScheme.tertiary
-                        ),
-                        ConnectedBarAction(
-                            iconRes = if (resolvedTags.isEmpty()) R.drawable.sell_24px else R.drawable.sell_24px_fill,
-                            contentDescriptionRes = R.string.tags,
-                            enabled = enabled,
-                            onClick = onTagsClick,
-                            isActive = resolvedTags.isNotEmpty(),
-                            activeContainerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f),
-                            activeContentColor = MaterialTheme.colorScheme.secondary
-                        )
-                    ),
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                    checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f),
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    buttonHeight = buttonHeight,
-                    iconOnlyWidth = iconWidth
-                )
+                if (showEmoji && (!isReadMode || emoji != null)) {
+                    EditorEmojiPill(
+                        emoji = emoji,
+                        isReadMode = isReadMode,
+                        enabled = enabled,
+                        onClick = onEmojiClick
+                    )
+                }
             }
         }
 
         AnimatedVisibility(
-            visible = resolvedTags.isNotEmpty() || suggestedTags.isNotEmpty(),
+            visible = resolvedTags.isNotEmpty(),
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut()
         ) {
             TagStrip(
                 tags = resolvedTags,
-                suggestedTags = suggestedTags,
-                onSuggestionClick = onTagSuggestionClick,
                 enabled = enabled,
-                onLongClick = onTagsClick,
+                onTagClick = onTagClick,
+                onLongClick = if (isReadMode) null else onTagsClick,
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp),
                 avatarBorderColor = MaterialTheme.colorScheme.surface,
                 chipContainerColor = MaterialTheme.colorScheme.surfaceContainerLow

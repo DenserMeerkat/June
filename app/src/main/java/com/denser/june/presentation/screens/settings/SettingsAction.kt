@@ -4,6 +4,7 @@ import android.net.Uri
 import com.denser.june.core.domain.model.FontVariationConfig
 import com.denser.june.core.domain.model.enums.AutoBackupInterval
 import com.denser.june.core.domain.model.enums.EditorLayoutDirection
+import com.denser.june.core.domain.model.enums.EditorToolbarConfig
 import com.denser.june.core.domain.model.enums.MapTheme
 import com.denser.june.core.domain.model.enums.ThemeMode
 import com.denser.june.core.domain.model.enums.TimeFormat
@@ -60,8 +61,10 @@ sealed interface SettingsAction {
     data class OnMapThemeChange(val theme: MapTheme) : SettingsAction
     data class OnMarkdownToggle(val enabled: Boolean) : SettingsAction
     data class OnAlwaysOpenNewNoteToggle(val enabled: Boolean) : SettingsAction
-    data class OnKeyboardAutocorrectToggle(val enabled: Boolean) : SettingsAction
+    data class OnOpenInReadModeToggle(val enabled: Boolean) : SettingsAction
     data class OnKeyboardCapitalizationToggle(val enabled: Boolean) : SettingsAction
+    data class OnEditorToolbarConfigChange(val config: EditorToolbarConfig) : SettingsAction
+    data object OnResetEditorToolbarConfig : SettingsAction
     data class OnEditorLayoutDirectionChange(val direction: EditorLayoutDirection) : SettingsAction
     data class OnForceLtrUiToggle(val enabled: Boolean) : SettingsAction
     data class OnCompressPhotosToggle(val enabled: Boolean) : SettingsAction

@@ -1,28 +1,21 @@
 package com.denser.june.presentation.screens.home.timeline.components.media
 
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.lazy.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.*
 import com.denser.june.core.R
 import com.denser.june.core.domain.model.Journal
 import com.denser.june.core.media.exif.MediaMetadataReader
 import com.denser.june.core.utils.toFullDate
-import com.denser.june.presentation.components.journal.JournalMediaItem
-import com.denser.june.presentation.components.journal.MediaOperations
+import com.denser.june.presentation.components.journal.*
 import com.denser.june.presentation.components.sheets.MediaInfoSheet
-import com.denser.june.presentation.navigation.AppNavigator
-import com.denser.june.presentation.navigation.Route
+import com.denser.june.presentation.navigation.*
 import com.denser.june.presentation.screens.home.timeline.TimelineVM
 import com.denser.june.presentation.screens.home.timeline.components.common.EmptyStateMessage
 import org.koin.compose.koinInject
@@ -89,14 +82,14 @@ fun TimelineMediaTab(
                             rowImages.forEach { mediaPath ->
                                 val parentJournal = journalsInDate.find { it.images.contains(mediaPath) } ?: journalsInDate.first()
                                 Box(modifier = Modifier.weight(1f)) {
-                                    JournalMediaItem(
+                                    MediaTile(
                                         path = mediaPath,
                                         modifier = Modifier
                                             .aspectRatio(1f),
                                         isLargeItem = true,
                                         enablePlayback = false,
                                         enableContextMenu = false,
-                                        operations = MediaOperations(
+                                        operations = ItemActions(
                                             onMediaClick = {
                                                 val globalIndex = allMedia.indexOf(mediaPath)
                                                 navigator.navigateTo(

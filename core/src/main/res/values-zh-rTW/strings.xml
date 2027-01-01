@@ -205,9 +205,8 @@
     <string name="compress_videos">壓縮影片</string>
     <string name="compress_audio">壓縮音訊</string>
     <string name="importing_audio">正在匯入音訊…</string>
-    <string name="markdown_editor">Markdown 編輯器</string>
-    <string name="markdown_editor_desc">啟用格式化文字編輯</string>
-    <string name="plain_text_mode">純文字模式</string>
+    <string name="markdown">Markdown</string>
+    <string name="edit_toolbar">編輯工具列</string>
     <string name="reminders">提醒事項</string>
     <string name="reminders_desc">設定寫日記提醒</string>
     <string name="start_of_week">一週的起始日</string>

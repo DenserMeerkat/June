@@ -1,189 +1,268 @@
 package com.denser.june.presentation.screens.editor.components
 
+import androidx.compose.animation.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.*
+import androidx.compose.ui.unit.*
 import com.denser.june.core.R
 import com.denser.june.presentation.components.*
 import com.denser.june.presentation.plus.LocalIsPlus
+import com.denser.june.presentation.screens.editor.*
 import com.denser.june.presentation.utils.UiUtils
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun EditorTopAppBar(
-    modifier: Modifier = Modifier,
-    isFontMode: Boolean,
-    isColorMode: Boolean = false,
-    showAddItemSheet: Boolean,
-    showSaveButton: Boolean,
-    isLoading: Boolean,
+    state: EditorState,
+    activeStylePanel: EditorStylePanel?,
+    showCloseButton: Boolean,
     onCloseClick: () -> Unit,
-    onFontModeToggle: () -> Unit,
-    onColorModeToggle: () -> Unit = {},
-    onAddItemClick: () -> Unit,
-    onSaveClick: () -> Unit,
     onOptionsClick: () -> Unit,
-    isFontDirty: Boolean = false,
-    onResetFont: () -> Unit = {},
-    isThemeDirty: Boolean = false,
-    onResetTheme: () -> Unit = {},
-    isPlusStylingActive: Boolean = false,
-    showCloseButton: Boolean = true,
+    onSaveClick: () -> Unit,
+    onAction: (EditorAction) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val isPlus = LocalIsPlus.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val fastEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val fastSpatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val fastSpatialOffset = MaterialTheme.motionScheme.fastSpatialSpec<IntOffset>()
+    val iconColors = IconButtonDefaults.filledIconButtonColors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.55f),
+        disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
+    )
 
-    JuneTopAppBar(
-        modifier = modifier,
-        title = {},
-        navigationIcon = {
-            if (isFontMode || isColorMode) {
-                JuneCloseButton(onClick = onCloseClick)
-            } else {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (showCloseButton) {
-                        JuneCloseButton(onClick = onCloseClick)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    0f to surfaceColor,
+                    0.38f to surfaceColor,
+                    1f to Color.Transparent
+                )
+            )
+            .padding(bottom = 16.dp)
+    ) {
+        JuneTopAppBar(
+            title = {},
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = Color.Transparent,
+                scrolledContainerColor = Color.Transparent
+            ),
+            navigationIcon = {
+                if (showCloseButton) {
+                    JuneCloseButton(
+                        onClick = onCloseClick,
+                        colors = iconColors
+                    )
+                }
+            },
+            actions = {
+                when {
+                    activeStylePanel != null -> {
+                        val isFont = activeStylePanel == EditorStylePanel.Font
+                        StyleModeActions(
+                            isDirty = if (isFont) state.isFontDirty else state.isThemeDirty,
+                            resetContentDescriptionRes = if (isFont) R.string.reset_font else R.string.reset_theme,
+                            iconColors = iconColors,
+                            onReset = {
+                                if (isFont) {
+                                    onAction(EditorAction.SetJournalFont(state.initialFont, state.initialFontVariation))
+                                } else {
+                                    onAction(EditorAction.SetJournalTheme(state.initialTheme))
+                                }
+                            },
+                            onDone = onCloseClick
+                        )
                     }
-
-                    JuneTooltip(text = stringResource(R.string.add_attachment)) {
-                        FilledIconButton(
-                            onClick = onAddItemClick,
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
-                            )
+                    state.isReadMode -> {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                painterResource(if (showAddItemSheet) R.drawable.add_circle_24px_fill else R.drawable.add_circle_24px),
-                                stringResource(R.string.add_attachment)
+                            if (!state.isDeleted) {
+                                val bookmarkDesc = stringResource(
+                                    if (state.isBookmarked) R.string.remove_bookmark else R.string.bookmark
+                                )
+                                JuneTooltip(text = bookmarkDesc) {
+                                    FilledIconButton(
+                                        onClick = { onAction(EditorAction.ToggleBookmark) },
+                                        colors = IconButtonDefaults.filledIconButtonColors(
+                                            containerColor = if (state.isBookmarked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                                            contentColor = if (state.isBookmarked) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    ) {
+                                        Icon(
+                                            painterResource(if (state.isBookmarked) R.drawable.bookmark_added_24px_fill else R.drawable.bookmark_24px),
+                                            contentDescription = bookmarkDesc
+                                        )
+                                    }
+                                }
+                            }
+                            JuneMoreOptionsButton(
+                                onClick = onOptionsClick,
+                                colors = iconColors
                             )
                         }
                     }
-
-                    JuneTooltip(text = stringResource(R.string.journal_font)) {
-                        FilledIconButton(
-                            onClick = onFontModeToggle,
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
-                            )
+                    else -> {
+                        val slideDir = if (isRtl) -1 else 1
+                        val originX = if (isRtl) 0f else 1f
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                painterResource(R.drawable.brand_family_24px),
-                                stringResource(R.string.journal_font)
-                            )
-                        }
-                    }
+                            AnimatedVisibility(
+                                visible = state.showSaveButton,
+                                enter = fadeIn(fastEffects) +
+                                    scaleIn(fastSpatial, initialScale = 0.82f, transformOrigin = TransformOrigin(originX, 0.5f)) +
+                                    slideInHorizontally(fastSpatialOffset) { slideDir * it / 3 },
+                                exit = fadeOut(fastEffects) +
+                                    scaleOut(fastSpatial, targetScale = 0.82f, transformOrigin = TransformOrigin(originX, 0.5f)) +
+                                    slideOutHorizontally(fastSpatialOffset) { slideDir * it / 3 }
+                            ) {
+                                Button(
+                                    enabled = !state.isLoading,
+                                    onClick = onSaveClick,
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                    modifier = Modifier.height(40.dp)
+                                ) {
+                                    if (state.isPlusStylingActive && !isPlus) {
+                                        Icon(
+                                            painter = painterResource(UiUtils.PLUS_ICON_RES),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                    }
+                                    Text(
+                                        text = stringResource(R.string.action_save),
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
+                                }
+                            }
 
-                    JuneTooltip(text = stringResource(R.string.journal_theme)) {
-                        FilledIconButton(
-                            onClick = onColorModeToggle,
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
-                            )
-                        ) {
-                            Icon(
-                                painterResource(R.drawable.format_paint_24px),
-                                stringResource(R.string.journal_theme)
+                            AnimatedContent(
+                                targetState = state.showEditDoneButton,
+                                transitionSpec = {
+                                    (fadeIn(fastEffects) + scaleIn(fastSpatial, initialScale = 0.92f)) togetherWith
+                                        (fadeOut(fastEffects) + scaleOut(fastSpatial, targetScale = 0.92f))
+                                },
+                                label = "editorTopRightAction"
+                            ) { showDone ->
+                                if (showDone) {
+                                    OutlinedButton(
+                                        onClick = { onAction(EditorAction.ExitEditToRead) },
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                                        modifier = Modifier.height(40.dp)
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.check_24px),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = stringResource(R.string.action_done),
+                                            style = MaterialTheme.typography.labelLarge
+                                        )
+                                    }
+                                } else {
+                                    EditorUndoRedoBar(
+                                        canUndo = state.canUndo,
+                                        canRedo = state.canRedo,
+                                        onUndoClick = { onAction(EditorAction.Undo) },
+                                        onRedoClick = { onAction(EditorAction.Redo) }
+                                    )
+                                }
+                            }
+
+                            JuneMoreOptionsButton(
+                                onClick = onOptionsClick,
+                                colors = iconColors
                             )
                         }
                     }
                 }
             }
-        },
-        actions = {
-            if (isFontMode) {
-                if (isFontDirty) {
-                    FilledIconButton(
-                        onClick = onResetFont,
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
-                        )
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.replay_24px),
-                            stringResource(R.string.reset_font)
-                        )
-                    }
-                }
-                FilledIconButton(
-                    onClick = onCloseClick,
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    )
-                ) {
-                    Icon(
-                        painterResource(R.drawable.check_24px),
-                        stringResource(R.string.action_done)
-                    )
-                }
-            } else if (isColorMode) {
-                if (isThemeDirty) {
-                    FilledIconButton(
-                        onClick = onResetTheme,
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
-                        )
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.replay_24px),
-                            stringResource(R.string.reset_theme)
-                        )
-                    }
-                }
-                FilledIconButton(
-                    onClick = onCloseClick,
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    )
-                ) {
-                    Icon(
-                        painterResource(R.drawable.check_24px),
-                        stringResource(R.string.action_done)
-                    )
-                }
-            } else {
-                if (showSaveButton) {
-                    Button(
-                        enabled = !isLoading,
-                        onClick = onSaveClick,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        modifier = Modifier.height(38.dp)
-                    ) {
-                        if (isPlusStylingActive && !isPlus) {
-                            Icon(
-                                painter = painterResource(UiUtils.PLUS_ICON_RES),
-                                contentDescription = "Plus",
-                                modifier = Modifier
-                                    .size(20.dp)
-                                    .padding(end = 4.dp)
-                            )
-                        }
-                        Text(
-                            text = stringResource(R.string.action_save),
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
-                    Spacer(Modifier.width(4.dp))
-                }
+        )
+    }
+}
 
-                Box {
-                    JuneMoreOptionsButton(onClick = onOptionsClick)
-                }
+@Composable
+private fun StyleModeActions(
+    isDirty: Boolean,
+    resetContentDescriptionRes: Int,
+    iconColors: IconButtonColors,
+    onReset: () -> Unit,
+    onDone: () -> Unit
+) {
+    if (isDirty) {
+        val resetDesc = stringResource(resetContentDescriptionRes)
+        JuneTooltip(text = resetDesc) {
+            FilledIconButton(onClick = onReset, colors = iconColors) {
+                Icon(painterResource(R.drawable.replay_24px), resetDesc)
             }
         }
+    }
+    val doneDesc = stringResource(R.string.action_done)
+    JuneTooltip(text = doneDesc) {
+        FilledIconButton(
+            onClick = onDone,
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            )
+        ) {
+            Icon(painterResource(R.drawable.check_24px), doneDesc)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun EditorUndoRedoBar(
+    canUndo: Boolean,
+    canRedo: Boolean,
+    onUndoClick: () -> Unit,
+    onRedoClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    JuneConnectedActionBar(
+        modifier = modifier,
+        actions = listOf(
+            ConnectedBarAction(
+                iconRes = R.drawable.undo_24px,
+                contentDescriptionRes = R.string.action_undo,
+                enabled = canUndo,
+                onClick = onUndoClick
+            ),
+            ConnectedBarAction(
+                iconRes = R.drawable.redo_24px,
+                contentDescriptionRes = R.string.action_redo,
+                enabled = canRedo,
+                onClick = onRedoClick
+            )
+        ),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
+        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.32f),
+        buttonHeight = 40.dp,
+        iconOnlyWidth = 48.dp,
+        iconSize = 20.dp
     )
 }

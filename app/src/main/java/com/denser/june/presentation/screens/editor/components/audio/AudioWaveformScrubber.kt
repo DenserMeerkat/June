@@ -1,19 +1,17 @@
 package com.denser.june.presentation.screens.editor.components.audio
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.unit.*
 import com.denser.june.presentation.utils.rememberJuneHaptics
+import kotlin.math.abs
 
 @Composable
 fun AudioWaveformScrubber(
@@ -47,26 +45,41 @@ fun AudioWaveformScrubber(
                 if (isInteractive) {
                     Modifier.pointerInput(totalBars) {
                         awaitEachGesture {
-                            val down = awaitFirstDown(pass = PointerEventPass.Initial)
-                            haptics.tick()
+                            val down = awaitFirstDown(requireUnconsumed = true, pass = PointerEventPass.Main)
+                            val touchSlop = viewConfiguration.touchSlop
                             var accumulated = currentSliderValue
+                            var scrubbing = false
+                            var totalDx = 0f
+                            var totalDy = 0f
                             val pointerId = down.id
                             while (true) {
-                                val event = awaitPointerEvent(pass = PointerEventPass.Initial)
+                                val event = awaitPointerEvent(pass = PointerEventPass.Main)
                                 val change = event.changes.firstOrNull { it.id == pointerId } ?: break
                                 if (!change.pressed) {
-                                    haptics.tick()
-                                    onSeekFinished()
+                                    if (scrubbing) {
+                                        haptics.tick()
+                                        onSeekFinished()
+                                    }
                                     break
                                 }
-                                val dragAmount = change.position.x - change.previousPosition.x
-                                if (dragAmount != 0f) {
+                                if (change.isConsumed) break
+                                val dx = change.position.x - change.previousPosition.x
+                                val dy = change.position.y - change.previousPosition.y
+                                if (!scrubbing) {
+                                    totalDx += dx
+                                    totalDy += dy
+                                    if (abs(totalDy) > touchSlop && abs(totalDy) > abs(totalDx)) break
+                                    if (abs(totalDx) > touchSlop && abs(totalDx) >= abs(totalDy)) {
+                                        scrubbing = true
+                                        haptics.tick()
+                                    }
+                                }
+                                if (scrubbing && dx != 0f) {
                                     change.consume()
                                     val stepPx = (barWidth + barSpacing).toPx()
                                     val totalWaveformWidth = (totalBars - 1) * stepPx
                                     if (totalWaveformWidth > 0f) {
-                                        val fractionDelta = -dragAmount / totalWaveformWidth
-                                        accumulated = (accumulated + fractionDelta).coerceIn(0f, 1f)
+                                        accumulated = (accumulated - dx / totalWaveformWidth).coerceIn(0f, 1f)
                                         haptics.throttledTick(65L)
                                         onSeek(accumulated)
                                     }

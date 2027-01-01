@@ -7,21 +7,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.denser.june.core.R
-import com.denser.june.core.domain.model.Journal
-import com.denser.june.core.domain.model.SongDetails
+import com.denser.june.core.domain.model.*
 import com.denser.june.core.media.storage.SongMediaStorage
 import com.denser.june.core.utils.toLocalDate
 import com.denser.june.presentation.components.journal.DayJournalGroupData
 import com.denser.june.presentation.components.sheets.SongInfoSheet
-import com.denser.june.presentation.navigation.AppNavigator
-import com.denser.june.presentation.navigation.Route
+import com.denser.june.presentation.navigation.*
 import com.denser.june.presentation.screens.home.timeline.TimelineVM
 import com.denser.june.presentation.screens.home.timeline.components.common.EmptyStateMessage
 import com.denser.june.presentation.theme.LocalInternetAllowed
@@ -60,28 +54,10 @@ fun TimelineMusicTab(
         updatedJournal to updatedSong
     }
 
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE) {
-                viewModel.pause()
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-            viewModel.pause()
-        }
-    }
     LaunchedEffect(musicJournals) {
         if (activeSong == null && musicJournals.isNotEmpty()) {
-            viewModel.onSongSelected(
-                musicJournals.first().songDetails!!,
-                musicJournals.first().id,
-                false
-            )
-            viewModel.pause()
+            val firstJournal = musicJournals.first()
+            firstJournal.songDetails?.let { viewModel.selectDefaultSong(firstJournal, it) }
         }
     }
 
@@ -104,7 +80,10 @@ fun TimelineMusicTab(
                                 journals = dayGroup.journals,
                                 activeSong = activeSong,
                                 onSongClick = { song, journalId ->
-                                    viewModel.onSongSelected(song, journalId)
+                                    val journal = dayGroup.journals.firstOrNull { it.id == journalId }
+                                    if (journal != null) {
+                                        viewModel.onSongClicked(journal, song)
+                                    }
                                 },
                                 onSongLongClick = { song, journalId ->
                                     val journal = dayGroup.journals.firstOrNull { it.id == journalId }
@@ -125,7 +104,7 @@ fun TimelineMusicTab(
                                 journal = singleJournal,
                                 song = song,
                                 isActive = isSongActive,
-                                onClick = { viewModel.onSongSelected(song, singleJournal.id) },
+                                onClick = { viewModel.onSongClicked(singleJournal, song) },
                                 onLongClick = {
                                     selectedSongEntryForOptions = singleJournal to song
                                 },

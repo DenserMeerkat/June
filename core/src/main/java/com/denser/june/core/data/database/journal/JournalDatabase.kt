@@ -23,7 +23,7 @@ abstract class JournalDatabase : RoomDatabase() {
     abstract fun songLibraryDao(): SongLibraryDao
 
     companion object {
-        const val VERSION = 8
+        const val VERSION = 9
         const val DB_NAME = "journal_database"
     }
 }

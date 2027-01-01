@@ -33,6 +33,7 @@ fun LightboxMediaPager(
     isDarkTheme: Boolean,
     refreshTrigger: Int,
     onToggleUI: () -> Unit,
+    onSetUIVisibility: (Boolean) -> Unit,
     onShowInfo: () -> Unit,
     onHideInfo: () -> Unit,
     onVideoZoomChanged: (Boolean) -> Unit,
@@ -68,14 +69,15 @@ fun LightboxMediaPager(
                             uri = Uri.fromFile(MediaStorageManager.resolveMediaFile(context, activePath)),
                             playWhenReady = false,
                             isVisible = showUI && !(isInfoVisible && !isSideBySide) && !compressionState.isCompressMode,
-                            onVisibilityChange = { onToggleUI() },
+                            onVisibilityChange = onSetUIVisibility,
                             onSwipeUp = {
                                 if (!isInfoVisible && !compressionState.isCompressMode) onShowInfo()
                             },
                             isInfoVisible = isInfoVisible && !isSideBySide,
                             isCompressMode = compressionState.isCompressMode,
                             onZoomChanged = onVideoZoomChanged,
-                            isDarkTheme = isDarkTheme
+                            isDarkTheme = isDarkTheme,
+                            isCurrentPage = page == pagerState.currentPage
                         )
                     }
                 } else {

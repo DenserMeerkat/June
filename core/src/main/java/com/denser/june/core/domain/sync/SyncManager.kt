@@ -6,6 +6,8 @@ import com.denser.june.core.domain.model.enums.BinRetention
 import com.denser.june.core.domain.preferences.JournalPreferences
 import com.denser.june.core.domain.model.SongDetails
 import com.denser.june.core.domain.model.SyncStatusUpdate
+import com.denser.june.core.domain.model.normalizeMediaLayoutForSync
+import com.denser.june.core.domain.model.replaceMediaKey
 import kotlinx.coroutines.withContext
 import com.denser.june.core.domain.repository.JournalRepository
 import com.denser.june.core.domain.preferences.SyncPreferences
@@ -400,6 +402,7 @@ class SyncManager(
             var repairedCount = 0
             journals.forEach { journal ->
                 var modified = false
+                var updatedLayout = journal.mediaLayout
                 val cleanedImages = journal.images.map { path ->
                     val file = File(path)
                     val name = file.name
@@ -410,6 +413,7 @@ class SyncManager(
                         if (file.exists() && !cleanedFile.exists()) {
                             file.renameTo(cleanedFile)
                         }
+                        updatedLayout = replaceMediaKey(updatedLayout, name, cleanedName)
                         cleanedFile.absolutePath
                     } else {
                         path
@@ -417,7 +421,7 @@ class SyncManager(
                 }
                 if (modified) {
                     repairedCount++
-                    journalRepo.insertJournal(journal.copy(images = cleanedImages))
+                    journalRepo.insertJournal(journal.copy(images = cleanedImages, mediaLayout = updatedLayout))
                 }
             }
             AppLogger.d(
@@ -2408,7 +2412,11 @@ class SyncManager(
             val local = journalRepo.getJournalById(id)
 
             val normalizedRemoteImages = journal.images.map { File(it).name }
-            val normalizedRemoteJournal = journal.copy(images = normalizedRemoteImages)
+            val normalizedRemoteLayout = normalizeMediaLayoutForSync(journal.mediaLayout)
+            val normalizedRemoteJournal = journal.copy(
+                images = normalizedRemoteImages,
+                mediaLayout = normalizedRemoteLayout
+            )
 
             val finalJournal = if (local != null && (local.updatedAt ?: 0L) > (local.syncedAt ?: 0L)) {
                 if (local.isContentEqualTo(normalizedRemoteJournal)) {
@@ -2445,6 +2453,12 @@ class SyncManager(
                 localPreviewPath = finalJournal.songDetails.localPreviewPath?.let { File(songMediaLibraryDir, File(it).name).absolutePath },
                 localThumbnailPath = finalJournal.songDetails.localThumbnailPath?.let { File(songMediaArtDir, File(it).name).absolutePath }
             )
+            val localizedSongs = finalJournal.songs.map { song ->
+                song.copy(
+                    localPreviewPath = song.localPreviewPath?.let { File(songMediaLibraryDir, File(it).name).absolutePath },
+                    localThumbnailPath = song.localThumbnailPath?.let { File(songMediaArtDir, File(it).name).absolutePath }
+                )
+            }
             val localizedAudios = finalJournal.audios.map { audio ->
                 audio.copy(path = File(audioDir, File(audio.path).name).absolutePath)
             }
@@ -2454,6 +2468,7 @@ class SyncManager(
             val toInsert = finalJournal.copy(
                 images = localizedImages,
                 songDetails = localizedSong,
+                songs = localizedSongs,
                 audios = localizedAudios,
                 updatedAt = finalJournal.updatedAt ?: remoteTime,
                 syncedAt = effectiveSyncedAt,
@@ -2479,10 +2494,23 @@ class SyncManager(
             localPreviewPath = journal.songDetails.localPreviewPath?.let { File(it).name },
             localThumbnailPath = journal.songDetails.localThumbnailPath?.let { File(it).name }
         )
+        val sanitizedSongs = journal.songs.map { song ->
+            song.copy(
+                localPreviewPath = song.localPreviewPath?.let { File(it).name },
+                localThumbnailPath = song.localThumbnailPath?.let { File(it).name }
+            )
+        }
         val sanitizedAudios = journal.audios.map { audio ->
             audio.copy(path = File(audio.path).name)
         }
-        val sanitizedJournal = journal.copy(images = sanitizedImages, songDetails = sanitizedSong, audios = sanitizedAudios)
+        val sanitizedLayout = normalizeMediaLayoutForSync(journal.mediaLayout)
+        val sanitizedJournal = journal.copy(
+            images = sanitizedImages,
+            songDetails = sanitizedSong,
+            songs = sanitizedSongs,
+            audios = sanitizedAudios,
+            mediaLayout = sanitizedLayout
+        )
 
         val now = System.currentTimeMillis()
         return provider.uploadJournal(sanitizedJournal).map { cloudId ->

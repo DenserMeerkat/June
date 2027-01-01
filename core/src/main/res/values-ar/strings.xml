@@ -169,9 +169,8 @@
     <string name="compress_videos">ضغط مقاطع الفيديو</string>
     <string name="compress_audio">ضغط التسجيلات الصوتية</string>
     <string name="importing_audio">جارٍ استيراد الصوت…</string>
-    <string name="markdown_editor">محرر Markdown</string>
-    <string name="markdown_editor_desc">تفعيل تنسيق النصوص الغني</string>
-    <string name="plain_text_mode">وضع النص العادي</string>
+    <string name="markdown">Markdown</string>
+    <string name="edit_toolbar">تعديل شريط الأدوات</string>
     <string name="reminders">التذكيرات</string>
     <string name="reminders_desc">تعيين تذكيرات لكتابة اليوميات</string>
     <string name="start_of_week">بداية الأسبوع</string>

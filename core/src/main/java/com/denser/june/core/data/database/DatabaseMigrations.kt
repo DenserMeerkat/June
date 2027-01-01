@@ -270,5 +270,33 @@ object DatabaseMigrations {
             )
         }
     }
+
+    val MIGRATION_8_9 = object : Migration(8, 9) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            AppLogger.d(
+                AppLogger.Category.DATABASE,
+                "DatabaseMigrations",
+                "Running database migration from version 8 to 9..."
+            )
+            db.execSQL("ALTER TABLE `journals` ADD COLUMN `mediaLayout` TEXT DEFAULT NULL")
+            db.execSQL("ALTER TABLE `journals` ADD COLUMN `locations` TEXT NOT NULL DEFAULT '[]'")
+            db.execSQL("""
+                UPDATE `journals`
+                SET `locations` = '[' || `location` || ']'
+                WHERE `location` IS NOT NULL AND TRIM(`location`) != '' AND `location` != 'null'
+            """.trimIndent())
+            db.execSQL("ALTER TABLE `journals` ADD COLUMN `songs` TEXT NOT NULL DEFAULT '[]'")
+            db.execSQL("""
+                UPDATE `journals`
+                SET `songs` = '[' || `songDetails` || ']'
+                WHERE `songDetails` IS NOT NULL AND TRIM(`songDetails`) != '' AND `songDetails` != 'null'
+            """.trimIndent())
+            AppLogger.d(
+                AppLogger.Category.DATABASE,
+                "DatabaseMigrations",
+                "Successfully completed database migration from version 8 to 9."
+            )
+        }
+    }
 }
 

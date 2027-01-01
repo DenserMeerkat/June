@@ -10,22 +10,21 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.denser.june.core.R
-import com.denser.june.core.domain.model.Journal
+import com.denser.june.core.domain.model.*
 import com.denser.june.core.domain.model.enums.TimeFormat
-import com.denser.june.core.domain.preferences.JournalPreferences
-import com.denser.june.core.media.compress.CompressUtils
-import com.denser.june.core.media.compress.model.CompressionPreset
-import com.denser.june.core.media.exif.ExifUtils
+import com.denser.june.core.media.exif.MediaMetadataReader
+import com.denser.june.core.media.exif.model.MediaMetadata
 import com.denser.june.core.media.storage.MediaStorageManager
 import com.denser.june.presentation.components.*
 import com.denser.june.presentation.components.journal.*
+import com.denser.june.presentation.components.pickers.emoji.EmojiPickerSheet
+import com.denser.june.presentation.components.sheets.*
 import com.denser.june.presentation.navigation.*
 import com.denser.june.presentation.plus.*
+import com.denser.june.presentation.screens.editor.components.toolbar.ToolbarSheet
 import com.denser.june.presentation.screens.editor.components.dialogs.*
-import com.denser.june.presentation.screens.editor.components.tags.JournalTagsSheet
-import com.denser.june.presentation.components.pickers.emoji.EmojiPickerSheet
+import com.denser.june.presentation.screens.editor.components.tags.*
 import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.first
 import org.koin.compose.koinInject
 
 class EditorDialogState {
@@ -41,6 +40,12 @@ class EditorDialogState {
     var onPlusSaveExitAfter by mutableStateOf(false)
     var journalToExport by mutableStateOf<Journal?>(null)
     var showOptionsSheet by mutableStateOf(false)
+    var showToolbarSheet by mutableStateOf(false)
+    var previewTag by mutableStateOf<Tag?>(null)
+    var pendingTagRoute by mutableStateOf<String?>(null)
+    var infoSong by mutableStateOf<SongDetails?>(null)
+    var infoAudio by mutableStateOf<JournalAudio?>(null)
+    var infoMediaPath by mutableStateOf<String?>(null)
 }
 
 @Composable
@@ -55,16 +60,21 @@ fun EditorModals(
 ) {
     val context = LocalContext.current
     val navigator = koinInject<AppNavigator>()
-    val journalPrefs = koinInject<JournalPreferences>()
     val isPlus = LocalIsPlus.current
     val plusSheetController = LocalPlusSheetController.current
-    val coroutineScope = rememberCoroutineScope()
 
     val entrySavedMessage = stringResource(R.string.entry_saved_default_theme)
     val switchCoordinator = LocalEditorSwitchCoordinator.current
 
-    fun finishNavigation() {
-        if (switchCoordinator?.pendingSwitchRoute != null) {
+    fun finishNavigation(discarded: Boolean = false) {
+        val tagName = dialogState.pendingTagRoute
+        if (tagName != null) {
+            dialogState.pendingTagRoute = null
+            if (discarded) {
+                navigator.navigateBack()
+            }
+            navigator.navigateTo(Route.TagDetail(tagName), isSingleTop = true)
+        } else if (switchCoordinator?.showUnsavedSwitchPrompt == true) {
             switchCoordinator.completePendingSwitch()
         } else {
             onAction(EditorAction.NavigateBack)
@@ -74,67 +84,19 @@ fun EditorModals(
     var tempCameraUri by remember { mutableStateOf<Uri?>(null) }
     var tempVideoUri by remember { mutableStateOf<Uri?>(null) }
 
-    fun processImportedMedia(uri: Uri, isVideoHint: Boolean? = null) {
-        val uriString = uri.toString()
-        onAction(EditorAction.AddImage(uriString))
-        onAction(EditorAction.SetMediaProcessing(uriString, true))
-        coroutineScope.launch {
-            val persistedPath = withContext(Dispatchers.IO) {
-                MediaStorageManager.persistMedia(context, uri)
-            }
-            if (persistedPath != null) {
-                onAction(EditorAction.ReplaceImage(uriString, persistedPath))
-                val isVideo = isVideoHint ?: ExifUtils.isVideoPath(persistedPath)
-                val isCompressVideosEnabled = if (isVideo) journalPrefs.isCompressVideosEnabled().first() else false
-                val videoQuality = if (isVideo && isCompressVideosEnabled) journalPrefs.getVideoCompressionQuality().first() else 1080
-                val isCompressPhotosEnabled = if (!isVideo) journalPrefs.isCompressPhotosEnabled().first() else false
-                val photoQuality = if (!isVideo && isCompressPhotosEnabled) journalPrefs.getPhotoCompressionQuality().first() else 80
-                val needsCompression = ((isVideo && isCompressVideosEnabled) || (!isVideo && isCompressPhotosEnabled)) &&
-                    CompressUtils.shouldCompressMedia(context, persistedPath, targetVideoHeight = videoQuality, maxPhotoDimension = 2048)
-                if (needsCompression) {
-                    withContext(Dispatchers.IO) {
-                        try {
-                            CompressUtils.saveUncompressedOriginalFile(context, persistedPath)
-                            if (isVideo) {
-                                val preset = when {
-                                    videoQuality <= 480 -> CompressionPreset.LOW
-                                    videoQuality <= 720 -> CompressionPreset.MEDIUM
-                                    else -> CompressionPreset.HIGH
-                                }
-                                CompressUtils.compressVideo(context, persistedPath, preset)
-                            } else {
-                                val preset = when {
-                                    photoQuality <= 70 -> CompressionPreset.LOW
-                                    photoQuality <= 80 -> CompressionPreset.MEDIUM
-                                    else -> CompressionPreset.HIGH
-                                }
-                                CompressUtils.compressPhoto(context, persistedPath, preset)
-                            }
-                        } finally {
-                            onAction(EditorAction.SetMediaProcessing(persistedPath, false))
-                        }
-                    }
-                } else {
-                    onAction(EditorAction.SetMediaProcessing(persistedPath, false))
-                }
-            } else {
-                onAction(EditorAction.RemoveImage(uriString))
-                onAction(EditorAction.SetMediaProcessing(uriString, false))
-            }
-        }
-    }
-
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia()
     ) { uris ->
-        uris.forEach { processImportedMedia(it) }
+        if (uris.isNotEmpty()) {
+            onAction(EditorAction.ImportMedia(uris))
+        }
     }
 
     val photoLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { success ->
         if (success && tempCameraUri != null) {
-            processImportedMedia(tempCameraUri!!, isVideoHint = false)
+            onAction(EditorAction.ImportMedia(listOf(tempCameraUri!!), isVideoHint = false))
         }
     }
 
@@ -142,7 +104,7 @@ fun EditorModals(
         contract = ActivityResultContracts.CaptureVideo()
     ) { success ->
         if (success && tempVideoUri != null) {
-            processImportedMedia(tempVideoUri!!, isVideoHint = true)
+            onAction(EditorAction.ImportMedia(listOf(tempVideoUri!!), isVideoHint = true))
         }
     }
 
@@ -175,19 +137,17 @@ fun EditorModals(
         JuneActionSheet(
             onDismiss = {
                 dialogState.showExitDialog = false
+                dialogState.pendingTagRoute = null
                 switchCoordinator?.cancelPendingSwitch()
             },
             onConfirm = {
-                val hasPlusStyling = (editorState.font != null || editorState.fontVariation != null || editorState.theme != null)
-                if (!isPlus && hasPlusStyling) {
+                if (!isPlus && editorState.isPlusStylingActive) {
                     dialogState.showExitDialog = false
                     dialogState.onPlusSaveExitAfter = true
                     dialogState.showPlusSaveDialog = true
                 } else {
                     dialogState.showExitDialog = false
-                    editorState.images.forEach { CompressUtils.cleanUncompressedOriginalFile(context, it) }
-                    onAction(EditorAction.SaveJournal)
-                    finishNavigation()
+                    onAction(EditorAction.SaveJournal(onComplete = { finishNavigation(discarded = false) }))
                 }
             },
             title = stringResource(R.string.save_entry),
@@ -198,9 +158,8 @@ fun EditorModals(
             dismissIcon = R.drawable.close_24px,
             onDismissAction = {
                 dialogState.showExitDialog = false
-                editorState.images.forEach { CompressUtils.restoreUncompressedOriginalFile(context, it) }
                 onAction(EditorAction.DiscardChanges)
-                finishNavigation()
+                finishNavigation(discarded = true)
             },
             icon = R.drawable.file_save_24px
         )
@@ -210,32 +169,34 @@ fun EditorModals(
         JunePlusSaveDialog(
             onDismissRequest = {
                 dialogState.showPlusSaveDialog = false
+                dialogState.pendingTagRoute = null
                 switchCoordinator?.cancelPendingSwitch()
             },
             onUnlockPlus = {
                 dialogState.showPlusSaveDialog = false
-                plusSheetController.show {
-                    editorState.images.forEach { CompressUtils.cleanUncompressedOriginalFile(context, it) }
-                    onAction(EditorAction.SaveJournal)
-                    if (dialogState.onPlusSaveExitAfter) {
-                        finishNavigation()
+                plusSheetController.show(
+                    onPlusUnlocked = {
+                        val onComplete = if (dialogState.onPlusSaveExitAfter) ({ finishNavigation() }) else null
+                        onAction(EditorAction.SaveJournal(onComplete = onComplete))
+                    },
+                    onDismiss = {
+                        dialogState.pendingTagRoute = null
+                        switchCoordinator?.cancelPendingSwitch()
                     }
-                }
+                )
             },
             onSaveWithoutPlusStyling = {
                 dialogState.showPlusSaveDialog = false
-                onAction(EditorAction.SetJournalFont(fontName = null, variation = null))
-                onAction(EditorAction.SetJournalTheme(theme = null))
-                editorState.images.forEach { CompressUtils.cleanUncompressedOriginalFile(context, it) }
-                onAction(EditorAction.SaveJournal)
-                Toast.makeText(
-                    context,
-                    entrySavedMessage,
-                    Toast.LENGTH_SHORT
-                ).show()
-                if (dialogState.onPlusSaveExitAfter) {
-                    finishNavigation()
-                }
+                val shouldExit = dialogState.onPlusSaveExitAfter
+                onAction(
+                    EditorAction.SaveJournal(
+                        onComplete = {
+                            Toast.makeText(context, entrySavedMessage, Toast.LENGTH_SHORT).show()
+                            if (shouldExit) finishNavigation()
+                        },
+                        stripPlusStyling = true
+                    )
+                )
             }
         )
     }
@@ -259,6 +220,7 @@ fun EditorModals(
         AddLocationDialog(
             existingLocation = editorState.location,
             journalTheme = editorState.theme,
+            readOnly = editorState.isReadMode,
             onLocationSelected = { loc -> onAction(EditorAction.SetLocation(loc)) },
             onRemoveLocation = { onAction(EditorAction.RemoveLocation) },
             onDismiss = { dialogState.showLocationDialog = false }
@@ -324,34 +286,68 @@ fun EditorModals(
         )
     }
 
+    dialogState.previewTag?.let { tag ->
+        TagPreviewSheet(
+            tag = tag,
+            onViewJournals = {
+                if (!editorState.isReadMode && !editorState.isDraft && editorState.isDirty) {
+                    dialogState.previewTag = null
+                    dialogState.pendingTagRoute = tag.name
+                    dialogState.showExitDialog = true
+                } else {
+                    dialogState.previewTag = null
+                    navigator.navigateTo(Route.TagDetail(tag.name), isSingleTop = true)
+                }
+            },
+            onDismiss = { dialogState.previewTag = null }
+        )
+    }
+
+    dialogState.infoSong?.let { song ->
+        val journalSnapshot = remember(editorState) { editorState.toJournal() }
+        SongInfoSheet(
+            song = song,
+            journal = journalSnapshot,
+            showParentJournal = false,
+            onDismiss = { dialogState.infoSong = null }
+        )
+    }
+
+    dialogState.infoAudio?.let { audio ->
+        val journalSnapshot = remember(editorState) { editorState.toJournal() }
+        AudioInfoSheet(
+            audio = audio,
+            journal = journalSnapshot,
+            showParentJournal = false,
+            onDismiss = { dialogState.infoAudio = null }
+        )
+    }
+
+    dialogState.infoMediaPath?.let { path ->
+        EditorMediaInfoSheet(
+            path = path,
+            dateTime = editorState.dateTime,
+            title = editorState.title,
+            onDismiss = { dialogState.infoMediaPath = null }
+        )
+    }
+
     ExportJournalSheet(
         journal = dialogState.journalToExport,
         onDismiss = { dialogState.journalToExport = null }
     )
 
+    if (dialogState.showToolbarSheet) {
+        ToolbarSheet(
+            config = editorState.editorToolbarConfig,
+            onConfigChange = { onAction(EditorAction.UpdateToolbarConfig(it)) },
+            onReset = { onAction(EditorAction.ResetToolbarConfig) },
+            onDismiss = { dialogState.showToolbarSheet = false }
+        )
+    }
+
     if (dialogState.showOptionsSheet) {
-        val journalPreview = remember(editorState) {
-            Journal(
-                id = editorState.journalId ?: "",
-                title = editorState.title,
-                content = editorState.content,
-                emoji = editorState.emoji,
-                images = editorState.images,
-                location = editorState.location,
-                songDetails = editorState.songDetails,
-                tags = editorState.tags,
-                createdAt = editorState.createdAt,
-                updatedAt = editorState.updatedAt,
-                dateTime = editorState.dateTime,
-                isBookmarked = editorState.isBookmarked,
-                isArchived = editorState.isArchived,
-                isDraft = editorState.isDraft,
-                isLocked = editorState.isLocked,
-                deletedAt = editorState.deletedAt,
-                syncedAt = editorState.syncedAt,
-                cloudId = editorState.cloudId
-            )
-        }
+        val journalPreview = remember(editorState) { editorState.toJournal() }
         JournalOptionsSheet(
             journal = journalPreview,
             is24Hour = editorState.timeFormat == TimeFormat.TWENTY_FOUR_HOUR,
@@ -369,6 +365,34 @@ fun EditorModals(
                     onAction(EditorAction.DeleteJournal)
                 }
             }
+        )
+    }
+}
+
+@Composable
+internal fun EditorMediaInfoSheet(
+    path: String,
+    dateTime: Long,
+    title: String,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val metadata by produceState<MediaMetadata?>(initialValue = null, key1 = path, key2 = dateTime, key3 = title) {
+        value = withContext(Dispatchers.IO) {
+            MediaMetadataReader.readMediaMetadata(
+                context = context,
+                path = path,
+                fallbackDateTime = dateTime.takeIf { it > 946684800000L } ?: System.currentTimeMillis(),
+                journalTitle = title
+            )
+        }
+    }
+    metadata?.let { meta ->
+        MediaInfoSheet(
+            metadata = meta,
+            dateTime = dateTime,
+            isJournalNavigationEnabled = false,
+            onDismiss = onDismiss
         )
     }
 }

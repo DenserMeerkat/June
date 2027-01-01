@@ -3,6 +3,7 @@ package com.denser.june.presentation.screens.editor.components.dialogs
 import android.Manifest
 import android.content.*
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -58,6 +59,7 @@ import kotlin.time.Duration.Companion.seconds
 fun AddLocationDialog(
     existingLocation: JournalLocation? = null,
     journalTheme: JournalTheme? = null,
+    readOnly: Boolean = false,
     onLocationSelected: (JournalLocation) -> Unit = {},
     onRemoveLocation: (() -> Unit)? = null,
     onDismiss: () -> Unit
@@ -70,7 +72,7 @@ fun AddLocationDialog(
         .collectAsStateWithLifecycle(initialValue = MapTheme.APP)
 
     val mapStyleProvider by journalPreferences.mapStyleProvider()
-        .collectAsStateWithLifecycle(initialValue = MapStyleProvider.MAPTILER)
+        .collectAsStateWithLifecycle(initialValue = MapStyleProvider.CARTO)
     val isMapThemeAccentEnabled by journalPreferences.isMapThemeAccentEnabled()
         .collectAsStateWithLifecycle(initialValue = true)
     val isPlus = LocalIsPlus.current
@@ -145,12 +147,12 @@ fun AddLocationDialog(
     val defaultLocationName = stringResource(R.string.move_map_to_select)
     val networkRestrictedText = stringResource(R.string.network_restricted)
 
-    var currentLocation by remember {
+    var currentLocation by remember(existingLocation) {
         mutableStateOf(existingLocation ?: JournalLocation(0.0, 0.0, name = defaultLocationName))
     }
 
-    val startPosition = remember {
-        if (existingLocation != null && existingLocation.latitude != 0.0) {
+    val startPosition = remember(existingLocation) {
+        if (existingLocation != null && (existingLocation.latitude != 0.0 || existingLocation.longitude != 0.0)) {
             CameraPosition(
                 target = Position(
                     longitude = existingLocation.longitude,
@@ -181,24 +183,41 @@ fun AddLocationDialog(
         )
     }
 
-    val lastFetchedLatLng = remember { mutableStateOf<LatLng?>(null) }
+    val lastFetchedLatLng = remember(existingLocation) {
+        mutableStateOf(
+            existingLocation
+                ?.takeIf { it.latitude != 0.0 || it.longitude != 0.0 }
+                ?.let { LatLng(it.latitude, it.longitude) }
+        )
+    }
 
-    LaunchedEffect(cameraState.position.target, isInternetAllowed) {
+    LaunchedEffect(cameraState.position.target, isInternetAllowed, readOnly) {
+        if (readOnly || !isInternetAllowed) {
+            isAddressLoading = false
+            return@LaunchedEffect
+        }
         val target = cameraState.position.target
-        if (target.latitude == 0.0 && target.longitude == 0.0) return@LaunchedEffect
+        if (target.latitude == 0.0 && target.longitude == 0.0) {
+            isAddressLoading = false
+            return@LaunchedEffect
+        }
 
         val newLatLng = LatLng(target.latitude, target.longitude)
         val lastFetched = lastFetchedLatLng.value
 
         if (lastFetched != null && MapProviderUtils.isSameCoordinates(newLatLng.latitude, newLatLng.longitude, lastFetched.latitude, lastFetched.longitude)) {
+            isAddressLoading = false
             return@LaunchedEffect
         }
 
         isAddressLoading = true
-        delay(800)
-        currentLocation = MapProviderUtils.updateLocationFromCenter(context, newLatLng)
-        lastFetchedLatLng.value = newLatLng
-        isAddressLoading = false
+        try {
+            delay(800)
+            currentLocation = MapProviderUtils.updateLocationFromCenter(context, newLatLng)
+            lastFetchedLatLng.value = newLatLng
+        } finally {
+            isAddressLoading = false
+        }
     }
 
     fun animateToLocation(latLng: LatLng, zoom: Double = 15.0) {
@@ -259,7 +278,7 @@ fun AddLocationDialog(
     }
 
     LaunchedEffect(Unit) {
-        if (existingLocation == null && isInternetAllowed) {
+        if (!readOnly && existingLocation == null && isInternetAllowed) {
             onMyLocationClick()
         }
     }
@@ -288,13 +307,16 @@ fun AddLocationDialog(
                     }
                 }
             } else null
-            val onConfirmSelection = {
-                onLocationSelected(currentLocation)
-                onDismiss()
+            val openInMaps = {
+                val loc = currentLocation
+                val label = Uri.encode(loc.name ?: "Location")
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("geo:${loc.latitude},${loc.longitude}?q=${loc.latitude},${loc.longitude}($label)"))
+                runCatching { context.startActivity(intent) }
+                Unit
             }
-            val onRemoveSelection: (() -> Unit)? = if (existingLocation != null) {
+            val onRemoveSelection: (() -> Unit)? = if (existingLocation != null && onRemoveLocation != null) {
                 {
-                    onRemoveLocation?.invoke()
+                    onRemoveLocation()
                     onDismiss()
                 }
             } else null
@@ -342,41 +364,45 @@ fun AddLocationDialog(
                                             .padding(horizontal = 16.dp, vertical = 12.dp),
                                         verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        MapSearchBar(
-                                            query = searchQuery,
-                                            onQueryChange = {
-                                                searchQuery = it
-                                                executeSearch(it, immediate = false)
-                                            },
-                                            onSearch = {
-                                                keyboardController?.hide()
-                                                executeSearch(searchQuery, immediate = true)
-                                            },
-                                            onClear = {
-                                                searchJob?.cancel()
-                                                searchQuery = ""
-                                                searchResults = emptyList()
-                                                hasSearched = false
-                                                showSearchResults = false
-                                            },
-                                            isSearching = isSearching,
-                                            onBack = onDismiss,
-                                            enabled = isInternetAllowed,
-                                            onFocusChanged = { isFocused ->
-                                                isSearchFocused = isFocused
-                                                if (isFocused) {
-                                                    val trimmed = searchQuery.trim()
-                                                    if (trimmed.length >= 3) {
-                                                        val cached = searchCache[trimmed.lowercase()]
-                                                        if (cached != null) {
-                                                            searchResults = cached
-                                                            hasSearched = true
+                                        if (readOnly) {
+                                            JuneBackButton(onClick = onDismiss)
+                                        } else {
+                                            MapSearchBar(
+                                                query = searchQuery,
+                                                onQueryChange = {
+                                                    searchQuery = it
+                                                    executeSearch(it, immediate = false)
+                                                },
+                                                onSearch = {
+                                                    keyboardController?.hide()
+                                                    executeSearch(searchQuery, immediate = true)
+                                                },
+                                                onClear = {
+                                                    searchJob?.cancel()
+                                                    searchQuery = ""
+                                                    searchResults = emptyList()
+                                                    hasSearched = false
+                                                    showSearchResults = false
+                                                },
+                                                isSearching = isSearching,
+                                                onBack = onDismiss,
+                                                enabled = isInternetAllowed,
+                                                onFocusChanged = { isFocused ->
+                                                    isSearchFocused = isFocused
+                                                    if (isFocused) {
+                                                        val trimmed = searchQuery.trim()
+                                                        if (trimmed.length >= 3) {
+                                                            val cached = searchCache[trimmed.lowercase()]
+                                                            if (cached != null) {
+                                                                searchResults = cached
+                                                                hasSearched = true
+                                                            }
+                                                            showSearchResults = true
                                                         }
-                                                        showSearchResults = true
                                                     }
                                                 }
-                                            }
-                                        )
+                                            )
+                                        }
 
                                         if (!isInternetAllowed) {
                                             InternetRestrictedBanner()
@@ -421,9 +447,14 @@ fun AddLocationDialog(
                                             location = displayLocation,
                                             isLoading = isAddressLoading,
                                             isAtTarget = isAtSelectedLocation,
+                                            readOnly = readOnly,
                                             onLocationIconClick = onJumpToExisting,
-                                            onConfirm = onConfirmSelection,
-                                            onRemove = onRemoveSelection,
+                                            onConfirm = {
+                                                onLocationSelected(currentLocation)
+                                                onDismiss()
+                                            },
+                                            onOpenInMaps = openInMaps,
+                                            onRemove = if (readOnly) null else onRemoveSelection,
                                             enabled = isInternetAllowed
                                         )
                                     }
@@ -444,7 +475,8 @@ fun AddLocationDialog(
                                     colorScheme = colorScheme,
                                     mapStyleProvider = mapStyleProvider,
                                     isMapDarkMode = isMapDarkMode,
-                                    isAddressLoading = isAddressLoading
+                                    isAddressLoading = isAddressLoading,
+                                    readOnly = readOnly
                                 )
 
                                 if (isInternetAllowed) {
@@ -466,7 +498,7 @@ fun AddLocationDialog(
                                         isDarkMode = isMapDarkMode,
                                         onToggleDarkMode = { isMapDarkMode = !isMapDarkMode },
                                         isFetchingLocation = isFetchingLocation,
-                                        onMyLocationClick = onMyLocationClick,
+                                        onMyLocationClick = if (readOnly) null else onMyLocationClick,
                                         onZoomIn = {
                                             scope.launch {
                                                 val currentPos = cameraState.position
@@ -499,7 +531,8 @@ fun AddLocationDialog(
                                 colorScheme = colorScheme,
                                 mapStyleProvider = mapStyleProvider,
                                 isMapDarkMode = isMapDarkMode,
-                                isAddressLoading = isAddressLoading
+                                isAddressLoading = isAddressLoading,
+                                readOnly = readOnly
                             )
 
                             Column(
@@ -517,7 +550,7 @@ fun AddLocationDialog(
                                         isDarkMode = isMapDarkMode,
                                         onToggleDarkMode = { isMapDarkMode = !isMapDarkMode },
                                         isFetchingLocation = isFetchingLocation,
-                                        onMyLocationClick = onMyLocationClick,
+                                        onMyLocationClick = if (readOnly) null else onMyLocationClick,
                                         onZoomIn = {
                                             scope.launch {
                                                 val currentPos = cameraState.position
@@ -548,9 +581,14 @@ fun AddLocationDialog(
                                     location = displayLocation,
                                     isLoading = isAddressLoading,
                                     isAtTarget = isAtSelectedLocation,
+                                    readOnly = readOnly,
                                     onLocationIconClick = onJumpToExisting,
-                                    onConfirm = onConfirmSelection,
-                                    onRemove = onRemoveSelection,
+                                    onConfirm = {
+                                        onLocationSelected(currentLocation)
+                                        onDismiss()
+                                    },
+                                    onOpenInMaps = openInMaps,
+                                    onRemove = if (readOnly) null else onRemoveSelection,
                                     enabled = isInternetAllowed
                                 )
                             }
@@ -575,41 +613,45 @@ fun AddLocationDialog(
                                     .padding(horizontal = 16.dp, vertical = 8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                MapSearchBar(
-                                    query = searchQuery,
-                                    onQueryChange = {
-                                        searchQuery = it
-                                        executeSearch(it, immediate = false)
-                                    },
-                                    onSearch = {
-                                        keyboardController?.hide()
-                                        executeSearch(searchQuery, immediate = true)
-                                    },
-                                    onClear = {
-                                        searchJob?.cancel()
-                                        searchQuery = ""
-                                        searchResults = emptyList()
-                                        hasSearched = false
-                                        showSearchResults = false
-                                    },
-                                    isSearching = isSearching,
-                                    onBack = onDismiss,
-                                    enabled = isInternetAllowed,
-                                    onFocusChanged = { isFocused ->
-                                        isSearchFocused = isFocused
-                                        if (isFocused) {
-                                            val trimmed = searchQuery.trim()
-                                            if (trimmed.length >= 3) {
-                                                val cached = searchCache[trimmed.lowercase()]
-                                                if (cached != null) {
-                                                    searchResults = cached
-                                                    hasSearched = true
+                                if (readOnly) {
+                                    JuneBackButton(onClick = onDismiss)
+                                } else {
+                                    MapSearchBar(
+                                        query = searchQuery,
+                                        onQueryChange = {
+                                            searchQuery = it
+                                            executeSearch(it, immediate = false)
+                                        },
+                                        onSearch = {
+                                            keyboardController?.hide()
+                                            executeSearch(searchQuery, immediate = true)
+                                        },
+                                        onClear = {
+                                            searchJob?.cancel()
+                                            searchQuery = ""
+                                            searchResults = emptyList()
+                                            hasSearched = false
+                                            showSearchResults = false
+                                        },
+                                        isSearching = isSearching,
+                                        onBack = onDismiss,
+                                        enabled = isInternetAllowed,
+                                        onFocusChanged = { isFocused ->
+                                            isSearchFocused = isFocused
+                                            if (isFocused) {
+                                                val trimmed = searchQuery.trim()
+                                                if (trimmed.length >= 3) {
+                                                    val cached = searchCache[trimmed.lowercase()]
+                                                    if (cached != null) {
+                                                        searchResults = cached
+                                                        hasSearched = true
+                                                    }
+                                                    showSearchResults = true
                                                 }
-                                                showSearchResults = true
                                             }
                                         }
-                                    }
-                                )
+                                    )
+                                }
 
                                 if (showSearchResults && isSearchFocused && (searchResults.isNotEmpty() || (hasSearched && !isSearching))) {
                                     Card(
@@ -658,7 +700,8 @@ private fun BoxScope.MapViewportContent(
     colorScheme: ColorScheme,
     mapStyleProvider: MapStyleProvider,
     isMapDarkMode: Boolean,
-    isAddressLoading: Boolean
+    isAddressLoading: Boolean,
+    readOnly: Boolean = false
 ) {
     if (isInternetAllowed && mapStyleUrl.isNotBlank()) {
         MaplibreMap(
@@ -688,10 +731,10 @@ private fun BoxScope.MapViewportContent(
                     isScaleBarEnabled = false
                 ),
                 gestureOptions = GestureOptions(
-                    isTiltEnabled = true,
-                    isZoomEnabled = true,
-                    isRotateEnabled = true,
-                    isScrollEnabled = true
+                    isTiltEnabled = !readOnly,
+                    isZoomEnabled = !readOnly,
+                    isRotateEnabled = !readOnly,
+                    isScrollEnabled = !readOnly
                 )
             )
         )
@@ -795,8 +838,10 @@ fun MapBottomBar(
     location: JournalLocation,
     isLoading: Boolean,
     isAtTarget: Boolean,
+    readOnly: Boolean = false,
     onLocationIconClick: (() -> Unit)? = null,
     onConfirm: () -> Unit,
+    onOpenInMaps: () -> Unit = {},
     onRemove: (() -> Unit)? = null,
     enabled: Boolean = true
 ) {
@@ -816,8 +861,10 @@ fun MapBottomBar(
                 location = location,
                 isLoading = isLoading,
                 isAtTarget = isAtTarget,
+                readOnly = readOnly,
                 onLocationIconClick = onLocationIconClick,
                 onConfirm = onConfirm,
+                onOpenInMaps = onOpenInMaps,
                 onRemove = onRemove,
                 enabled = enabled
             )
@@ -831,8 +878,10 @@ private fun ActiveLocationDetailsContent(
     location: JournalLocation,
     isLoading: Boolean,
     isAtTarget: Boolean,
+    readOnly: Boolean = false,
     onLocationIconClick: (() -> Unit)? = null,
     onConfirm: () -> Unit,
+    onOpenInMaps: () -> Unit = {},
     onRemove: (() -> Unit)? = null,
     enabled: Boolean = true
 ) {
@@ -916,40 +965,63 @@ private fun ActiveLocationDetailsContent(
                     .height(56.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (onRemove != null) {
-                    FilledIconButton(
-                        onClick = onRemove,
+                if (readOnly) {
+                    Button(
+                        onClick = onOpenInMaps,
                         modifier = Modifier
-                            .size(56.dp)
+                            .weight(1f)
                             .fillMaxHeight(),
-                        shape = RoundedCornerShape(20.dp),
-                        enabled = !isLoading && enabled,
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = MaterialTheme.colorScheme.error
-                        )
+                        shape = RoundedCornerShape(20.dp)
                     ) {
                         Icon(
-                            painter = painterResource(R.drawable.delete_24px),
-                            contentDescription = stringResource(R.string.remove_location),
-                            modifier = Modifier.size(24.dp)
+                            painter = painterResource(R.drawable.open_in_new_24px),
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            stringResource(R.string.open_in_maps),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
                         )
                     }
-                }
-                Button(
-                    onClick = onConfirm,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    shape = RoundedCornerShape(20.dp),
-                    enabled = !isLoading && enabled
-                ) {
-                    Text(
-                        stringResource(R.string.confirm_location),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
-                    )
+                } else {
+                    if (onRemove != null) {
+                        FilledIconButton(
+                            onClick = onRemove,
+                            modifier = Modifier
+                                .size(56.dp)
+                                .fillMaxHeight(),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                contentColor = MaterialTheme.colorScheme.error
+                            )
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.delete_24px),
+                                contentDescription = stringResource(R.string.remove_location),
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+                    val hasValidLocation = location.latitude != 0.0 || location.longitude != 0.0
+                    Button(
+                        onClick = onConfirm,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        shape = RoundedCornerShape(20.dp),
+                        enabled = !isLoading && enabled && hasValidLocation
+                    ) {
+                        Text(
+                            stringResource(R.string.confirm_location),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
 }

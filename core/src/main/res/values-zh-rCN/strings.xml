@@ -195,9 +195,8 @@
     <string name="compress_videos">压缩视频</string>
     <string name="compress_audio">压缩音频</string>
     <string name="importing_audio">正在导入音频…</string>
-    <string name="markdown_editor">Markdown 编辑器</string>
-    <string name="markdown_editor_desc">启用富文本格式</string>
-    <string name="plain_text_mode">纯文本模式</string>
+    <string name="markdown">Markdown</string>
+    <string name="edit_toolbar">编辑工具栏</string>
     <string name="reminders">提醒</string>
     <string name="reminders_desc">设置日记提醒</string>
     <string name="start_of_week">一周的开始</string>

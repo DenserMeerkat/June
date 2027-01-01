@@ -8,7 +8,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -16,35 +15,27 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.denser.hyphen.model.MarkupStyle
 import com.denser.hyphen.model.MarkupStyleRange
-import com.denser.hyphen.ui.LocalHyphenRawClipboard
+import com.denser.hyphen.ui.interaction.HyphenLinkScope
 import com.denser.june.core.R
 import com.denser.june.presentation.components.*
 import com.denser.june.presentation.components.overlay.JuneBottomSheet
-import kotlinx.coroutines.launch
 
 @Composable
 fun JuneLinkMenu(
-    span: MarkupStyleRange,
-    menuOffset: Offset,
-    onDismiss: () -> Unit,
-    onEditRequest: (MarkupStyleRange) -> Unit,
+    link: HyphenLinkScope,
+    readOnly: Boolean = false,
 ) {
-    val uriHandler = LocalUriHandler.current
-    val clipboard = LocalHyphenRawClipboard.current ?: LocalClipboard.current
-    val scope = rememberCoroutineScope()
-    val url = remember(span.style) { (span.style as? MarkupStyle.Link).getDisplayUrl() }
-
     JuneDropdownMenu(
         expanded = true,
-        onDismissRequest = onDismiss,
-        offset = DpOffset(menuOffset.x.dp, menuOffset.y.dp + 4.dp),
+        onDismissRequest = { link.dismiss() },
+        offset = DpOffset(0.dp, 4.dp),
         tonalElevation = 6.dp,
     ) {
         JuneDropdownMenuItem(
             text = { Text(stringResource(R.string.open_link), style = MaterialTheme.typography.labelLarge) },
             onClick = {
-                onDismiss()
-                if (url.isNotEmpty()) uriHandler.openUri(url)
+                link.follow()
+                link.dismiss()
             },
             leadingIcon = {
                 Icon(
@@ -55,28 +46,25 @@ fun JuneLinkMenu(
                 )
             }
         )
-        JuneDropdownMenuItem(
-            text = { Text(stringResource(R.string.edit_link), style = MaterialTheme.typography.labelLarge) },
-            onClick = {
-                onDismiss()
-                onEditRequest(span)
-            },
-            leadingIcon = {
-                Icon(
-                    painterResource(R.drawable.edit_24px),
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.secondary
-                )
-            }
-        )
+        if (!readOnly) {
+            JuneDropdownMenuItem(
+                text = { Text(stringResource(R.string.edit_link), style = MaterialTheme.typography.labelLarge) },
+                onClick = { link.edit() },
+                leadingIcon = {
+                    Icon(
+                        painterResource(R.drawable.edit_24px),
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.secondary
+                    )
+                }
+            )
+        }
         JuneDropdownMenuItem(
             text = { Text(stringResource(R.string.copy_url), style = MaterialTheme.typography.labelLarge) },
             onClick = {
-                scope.launch {
-                    clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("URL", url)))
-                    onDismiss()
-                }
+                link.copyUrl()
+                link.dismiss()
             },
             leadingIcon = {
                 Icon(
@@ -99,8 +87,8 @@ fun JuneLinkSheet(
     onConfirm: (newText: String, newUrl: String) -> Unit,
 ) {
     val initialUrl = remember(span.style) { (span.style as? MarkupStyle.Link).getDisplayUrl() }
-    var url by remember { mutableStateOf(initialUrl) }
-    var text by remember { mutableStateOf(initialText) }
+    var url by remember(span, initialUrl) { mutableStateOf(initialUrl) }
+    var text by remember(span, initialText) { mutableStateOf(initialText) }
 
     JuneBottomSheet(
         onDismiss = onDismiss,

@@ -1,93 +1,106 @@
 package com.denser.june.presentation.screens.editor
 
 import android.content.Context
-import android.net.Uri
-import android.util.Patterns
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.text.input.*
+import androidx.compose.ui.text.TextRange
 import androidx.lifecycle.*
 import com.denser.june.core.domain.billing.BillingHandler
 import com.denser.june.core.domain.model.*
+import com.denser.june.core.domain.model.enums.*
 import com.denser.june.core.domain.preferences.JournalPreferences
-import com.denser.june.core.domain.repository.JournalRepository
-import com.denser.june.core.domain.repository.SongRepository
-import com.denser.june.core.media.compress.AudioCompressor
-import com.denser.june.core.media.compress.CompressUtils
-import com.denser.june.core.media.storage.AudioStorageManager
-import com.denser.june.core.media.storage.MediaStorageManager
-import com.denser.june.core.media.storage.SongMediaStorage
+import com.denser.june.core.domain.repository.*
 import com.denser.june.core.utils.getTodayAtMidnight
 import com.denser.hyphen.model.TriggerConfig
 import com.denser.hyphen.state.HyphenTextState
-import com.denser.june.presentation.navigation.AppNavigator
-import com.denser.june.presentation.navigation.Route
+import com.denser.june.playback.*
+import com.denser.june.presentation.navigation.*
+import com.denser.june.presentation.screens.editor.state.*
 import kotlinx.coroutines.*
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.*
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.*
+import kotlin.math.abs
 
 @OptIn(FlowPreview::class)
 class EditorVM(
     initialRoute: Route.Editor? = null,
-    savedStateHandle: SavedStateHandle = SavedStateHandle(),
     private val context: Context,
     private val journalRepo: JournalRepository,
     private val journalPrefs: JournalPreferences,
     private val songRepo: SongRepository,
     private val navigator: AppNavigator,
-    private val billingHandler: BillingHandler
+    private val billingHandler: BillingHandler,
+    private val playbackController: PlaybackController
 ) : ViewModel() {
-    private val editorRoute = initialRoute
-    private val journalId = editorRoute?.journalId
 
-
+    private val journalId = initialRoute?.journalId
 
     val hyphenState = HyphenTextState(
-        initialText = editorRoute?.initialContent ?: "",
+        initialText = initialRoute?.initialContent ?: "",
         initialTriggerConfigs = listOf(
             TriggerConfig(trigger = "@", scheme = "person"),
             TriggerConfig(trigger = "#", scheme = "topic")
         )
     )
-    val plainTextState = TextFieldState(initialText = editorRoute?.initialContent ?: "")
+    val plainTextState = TextFieldState(initialText = initialRoute?.initialContent ?: "")
 
-    private var existingJournal: Journal? = null
-    private val sessionCreatedAudioPaths = mutableSetOf<String>()
+    private val history = EditorHistory()
+    private val persistence = EditorPersistence(context, journalRepo)
+    private val media = EditorMedia(context, viewModelScope, journalPrefs)
+    private val _uiEvent = Channel<String>(capacity = Channel.BUFFERED)
+    val uiEvent = _uiEvent.receiveAsFlow()
+    private val songs = EditorSongs(context, viewModelScope, songRepo, journalRepo) { _uiEvent.trySend(it) }
+    private val saveMutex = Mutex()
 
+    private var isRestoringHistory = false
+    private var styleModifiedByUser = false
+    private var preStyleSnapshot: EditorSnapshot? = null
+    private var lastPlainBody = BodySnapshot.PlainText(
+        initialRoute?.initialContent ?: "",
+        TextRange((initialRoute?.initialContent ?: "").length)
+    )
     private var searchTagsJob: Job? = null
-    private var unimportedSongsJob: Job? = null
 
     private val _state = MutableStateFlow(
         run {
-            val routeDate = editorRoute?.initialDate
-            val initialTitle = editorRoute?.initialTitle ?: ""
-            val initialContent = editorRoute?.initialContent ?: ""
-            val initialEmoji = editorRoute?.initialEmoji
+            val initialTitle = initialRoute?.initialTitle ?: ""
+            val initialContent = initialRoute?.initialContent ?: ""
+            val initialEmoji = initialRoute?.initialEmoji
             EditorState(
                 journalId = journalId,
                 title = initialTitle,
                 content = initialContent,
+                hasEditorText = initialContent.isNotBlank(),
                 emoji = initialEmoji,
-                dateTime = routeDate ?: getTodayAtMidnight(),
-                tags = editorRoute?.initialTags ?: emptyList(),
+                dateTime = initialRoute?.initialDate ?: getTodayAtMidnight(),
+                tags = initialRoute?.initialTags ?: emptyList(),
                 isDraft = true,
                 isLoading = journalId != null,
-                isDirty = initialTitle.isNotBlank() || initialContent.isNotBlank() || initialEmoji != null
+                isDirty = initialTitle.isNotBlank() ||
+                    initialContent.isNotBlank() ||
+                    initialEmoji != null ||
+                    initialRoute?.initialTags?.isNotEmpty() == true
             )
         }
     )
     val state = _state.asStateFlow()
 
-    private val _uiEvent = Channel<String>()
-    val uiEvent = _uiEvent.receiveAsFlow()
-
-    private val _saveTrigger = MutableSharedFlow<EditorState>(
+    private val _saveTrigger = MutableSharedFlow<Unit>(
         replay = 0,
         extraBufferCapacity = 1,
         onBufferOverflow = BufferOverflow.DROP_OLDEST
     )
 
     init {
+        hyphenState.historyEnabled = false
+        hyphenState.onCheckpoint = { preEditHyphen, force ->
+            if (!isRestoringHistory && !_state.value.isLoading && !_state.value.isReadMode) {
+                recordCheckpoint(captureSnapshot(BodySnapshot.RichText(preEditHyphen)), force)
+            }
+        }
+        hyphenState.onUndo = { onAction(EditorAction.Undo) }
+        hyphenState.onRedo = { onAction(EditorAction.Redo) }
+
         viewModelScope.launch {
             combine(
                 combine(
@@ -96,47 +109,36 @@ class EditorVM(
                     journalPrefs.isMarkdownEnabled()
                 ) { startDay, format, markdown -> Triple(startDay, format, markdown) },
                 combine(
-                    journalPrefs.isKeyboardAutocorrectEnabled(),
                     journalPrefs.isKeyboardCapitalizationEnabled(),
-                    journalPrefs.editorLayoutDirection()
-                ) { autocorrect, capitalization, direction -> Triple(autocorrect, capitalization, direction) }
-            ) { (startDay, format, markdown), (autocorrect, capitalization, direction) ->
-                { current: EditorState ->
-                    current.copy(
+                    journalPrefs.editorLayoutDirection(),
+                    journalPrefs.editorToolbarConfig()
+                ) { capitalization, direction, toolbarConfig -> Triple(capitalization, direction, toolbarConfig) }
+            ) { (startDay, format, markdown), (capitalization, direction, toolbarConfig) ->
+                Triple(startDay, format, markdown) to Triple(capitalization, direction, toolbarConfig)
+            }.collect { (first, second) ->
+                val (startDay, format, markdown) = first
+                val (capitalization, direction, toolbarConfig) = second
+                val prevMarkdown = _state.value.isMarkdownEnabled
+                if (prevMarkdown != markdown && !_state.value.isLoading) {
+                    val currentContent = readCurrentContent(_state.value)
+                    syncBuffersForMode(markdown, currentContent)
+                }
+                _state.update {
+                    it.copy(
                         startOfWeek = startDay,
                         timeFormat = format,
                         isMarkdownEnabled = markdown,
-                        isKeyboardAutocorrectEnabled = autocorrect,
                         isKeyboardCapitalizationEnabled = capitalization,
-                        editorLayoutDirection = direction
+                        editorLayoutDirection = direction,
+                        editorToolbarConfig = toolbarConfig
                     )
                 }
-            }.collect { updater ->
-                _state.update(updater)
             }
         }
 
         viewModelScope.launch {
-            _saveTrigger
-                .debounce(5000L)
-                .collect { stateToSave ->
-                    saveDraftInternal(stateToSave)
-                }
-        }
-
-        viewModelScope.launch {
-            journalPrefs.isMarkdownEnabled().collect { enabled ->
-                val currentContent = _state.value.content
-                if (enabled) {
-                    if (hyphenState.toMarkdown() != currentContent) {
-                        hyphenState.setMarkdown(currentContent)
-                    }
-                } else {
-                    if (plainTextState.text.toString() != currentContent) {
-                        plainTextState.setTextAndPlaceCursorAtEnd(currentContent)
-                    }
-                }
-                _state.update { it.copy(isMarkdownEnabled = enabled) }
+            _saveTrigger.debounce(5000L).collect {
+                saveDraftInternal()
             }
         }
 
@@ -146,449 +148,755 @@ class EditorVM(
             }
         }
 
+        viewModelScope.launch {
+            billingHandler.isPlus.collect { isPlus ->
+                val existing = persistence.existingJournal ?: return@collect
+                if (isPlus && !styleModifiedByUser && !_state.value.isLoading) {
+                    _state.update {
+                        it.copy(
+                            font = existing.font,
+                            fontVariation = existing.fontVariation,
+                            theme = existing.theme,
+                            initialFont = existing.font,
+                            initialFontVariation = existing.fontVariation,
+                            initialTheme = existing.theme
+                        )
+                    }
+                }
+            }
+        }
+
         if (journalId != null) {
             loadJournal(journalId)
         }
     }
 
     fun loadUnimportedSongs() {
-        if (unimportedSongsJob != null) return
-        unimportedSongsJob = viewModelScope.launch {
-            combine(
-                songRepo.getLibrarySongs(),
-                journalRepo.getJournals()
-            ) { libSongs, journals ->
-                val libKeys = libSongs.map { "${it.title.trim().lowercase()}_${it.artistName.trim().lowercase()}" }.toSet()
-                val distinctUnimported = journals
-                    .mapNotNull { it.songDetails }
-                    .filter { song ->
-                        val key = "${song.title.trim().lowercase()}_${song.artistName.trim().lowercase()}"
-                        key !in libKeys && (song.title.isNotBlank() || song.artistName.isNotBlank())
-                    }
-                    .distinctBy { "${it.title.trim().lowercase()}_${it.artistName.trim().lowercase()}" }
-                libSongs to distinctUnimported
-            }.collect { (libSongs, unimported) ->
-                val activeDetails = _state.value.songDetails
-                val resolvedDetails = if (activeDetails != null) {
-                    withContext(Dispatchers.IO) {
-                        healSongMediaFromLibrary(activeDetails, libSongs)
-                    } ?: activeDetails
-                } else null
-
+        songs.loadUnimportedSongs(
+            getActiveSong = { _state.value.songDetails },
+            onUpdate = { libSongs, unimported, healed ->
+                if (healed != null) {
+                    persistence.updateBaselineSong(healed)
+                }
                 _state.update { current ->
                     current.copy(
                         librarySongs = libSongs,
                         unimportedJournalSongs = unimported,
-                        songDetails = resolvedDetails ?: current.songDetails
+                        songDetails = healed ?: current.songDetails
                     )
                 }
             }
-        }
+        )
     }
 
     fun onAction(action: EditorAction) {
+        if (_state.value.isReadMode && isMutatingAction(action)) return
+
         when (action) {
-            is EditorAction.ChangeTitle -> updateState { it.copy(title = action.title) }
-            is EditorAction.ChangeContent -> updateState { it.copy(content = action.content) }
-            is EditorAction.SnapContentBaseline -> {
-                _state.update { it.copy(content = action.content) }
-                existingJournal = existingJournal?.copy(content = action.content)
+            is EditorAction.ChangeTitle -> {
+                val current = _state.value
+                if (current.title == action.title) return
+                recordCheckpoint(captureSnapshot(), isDiscreteBoundary(current.title, action.title))
+                updateDirtyState { it.copy(title = action.title) }
             }
-            is EditorAction.ChangeDateTime -> updateState { it.copy(dateTime = action.dateTime) }
-            is EditorAction.ChangeEmoji -> updateState { it.copy(emoji = action.emoji) }
-
-            is EditorAction.AddImage -> updateState { it.copy(images = it.images + action.uri) }
-            is EditorAction.AddImages -> updateState { it.copy(images = it.images + action.uris) }
-            is EditorAction.ReplaceImage -> {
-                updateState { current ->
-                    val newImages = current.images.map { if (it == action.oldUri) action.newPath else it }
-                    val newProcessing = current.processingMediaPaths.toMutableSet().apply {
-                        if (remove(action.oldUri)) {
-                            add(action.newPath)
-                        }
-                    }
-                    current.copy(images = newImages, processingMediaPaths = newProcessing)
-                }
+            is EditorAction.OnPlainTextChanged -> handlePlainTextChanged(action.text, action.selection)
+            is EditorAction.MarkContentDirty -> markContentDirty(action.hasText)
+            is EditorAction.SyncContentFromEditor -> syncContentFromEditor()
+            is EditorAction.ChangeEmoji -> {
+                if (_state.value.emoji == action.emoji) return
+                recordCheckpoint(captureSnapshot(), true)
+                updateDirtyState { it.copy(emoji = action.emoji) }
             }
-            is EditorAction.SetMediaProcessing -> {
-                _state.update { current ->
-                    val updated = if (action.isProcessing) {
-                        current.processingMediaPaths + action.path
-                    } else {
-                        current.processingMediaPaths - action.path
-                    }
-                    current.copy(processingMediaPaths = updated)
-                }
+            is EditorAction.ChangeDateTime -> {
+                if (_state.value.dateTime == action.dateTime) return
+                recordCheckpoint(captureSnapshot(), true)
+                updateDirtyState { it.copy(dateTime = action.dateTime) }
             }
 
+            is EditorAction.Undo -> applyHistoryStep(isUndo = true, itemsOnly = false)
+            is EditorAction.Redo -> applyHistoryStep(isUndo = false, itemsOnly = false)
+            is EditorAction.UndoItems -> applyHistoryStep(isUndo = true, itemsOnly = true)
+            is EditorAction.RedoItems -> applyHistoryStep(isUndo = false, itemsOnly = true)
+            is EditorAction.EnterEditMode -> {
+                if (_state.value.isReadMode && !_state.value.isDeleted) {
+                    _state.update { it.copy(isReadMode = false, enteredEditFromRead = true) }
+                }
+            }
+            is EditorAction.ExitEditToRead -> {
+                if (_state.value.showEditDoneButton) {
+                    _state.update { it.copy(isReadMode = true, enteredEditFromRead = false) }
+                }
+            }
+            is EditorAction.UpdateToolbarConfig -> {
+                viewModelScope.launch { journalPrefs.setEditorToolbarConfig(action.config) }
+            }
+            EditorAction.ResetToolbarConfig -> {
+                viewModelScope.launch { journalPrefs.setEditorToolbarConfig(EditorToolbarConfig.DEFAULT) }
+            }
+            is EditorAction.BeginStyleCustomization -> {
+                if (preStyleSnapshot == null) {
+                    preStyleSnapshot = captureSnapshot()
+                }
+            }
+            is EditorAction.CommitStyleCustomization -> {
+                val before = preStyleSnapshot
+                preStyleSnapshot = null
+                if (before != null) {
+                    val cur = _state.value
+                    if (before.font != cur.font || before.fontVariation != cur.fontVariation || before.theme != cur.theme) {
+                        recordCheckpoint(before, true)
+                    }
+                }
+            }
+
+            is EditorAction.ImportMedia -> handleImportMedia(action)
             is EditorAction.RemoveImage -> {
-                updateState { it.copy(images = it.images - action.uri, processingMediaPaths = it.processingMediaPaths - action.uri) }
-            }
-            is EditorAction.MoveImageToFront -> {
-                val currentImages = _state.value.images.toMutableList()
-                if (currentImages.remove(action.uri)) {
-                    currentImages.add(action.uri)
-                    updateState { it.copy(images = currentImages) }
+                recordCheckpoint(captureSnapshot(), true, HistoryScope.Items)
+                persistence.markMediaRemoved(action.uri)
+                updateDirtyState {
+                    it.copy(
+                        images = it.images - action.uri,
+                        processingMediaPaths = it.processingMediaPaths - action.uri,
+                        mediaLayout = pruneRemovedMedia(it.mediaLayout, action.uri)
+                    )
                 }
             }
-            is EditorAction.Refresh -> updateState { it }
+            is EditorAction.UpdateMediaLayout -> updateMediaLayout(action.layout)
+            is EditorAction.Refresh -> updateDirtyState { it }
 
-            is EditorAction.UpdateTags -> updateState { it.copy(tags = action.tags) }
+            is EditorAction.UpdateTags -> {
+                if (_state.value.tags == action.tags) return
+                recordCheckpoint(captureSnapshot(), true)
+                updateDirtyState { it.copy(tags = action.tags) }
+            }
+            is EditorAction.SearchTags -> searchTags(action.query)
+            is EditorAction.SaveTagCustomization -> saveTagCustomization(action)
+
             is EditorAction.SetJournalFont -> {
-                updateState { it.copy(font = action.fontName, fontVariation = action.variation) }
+                styleModifiedByUser = true
+                updateDirtyState { it.copy(font = action.fontName, fontVariation = action.variation) }
             }
             is EditorAction.SetJournalTheme -> {
-                updateState { it.copy(theme = action.theme) }
-            }
-            is EditorAction.SearchTags -> {
-                searchTagsJob?.cancel()
-                searchTagsJob = viewModelScope.launch {
-                    journalRepo.getTagSuggestions(action.query).collect { suggestions ->
-                        _state.update { it.copy(tagSuggestions = suggestions) }
-                    }
-                }
-            }
-            is EditorAction.SaveTagCustomization -> {
-                viewModelScope.launch {
-                    val existing = action.existingTag
-                    if (existing != null) {
-                        if (existing.name != action.canonicalName) {
-                            journalRepo.renameTag(existing.name, action.canonicalName)
-                            val updatedLocal = _state.value.tags.map {
-                                if (it == existing.name) action.canonicalName else it
-                            }.distinct()
-                            if (updatedLocal != _state.value.tags) {
-                                updateState { it.copy(tags = updatedLocal) }
-                            }
-                        }
-                        journalRepo.updateTagCustomization(
-                            name = action.canonicalName,
-                            displayName = action.displayName,
-                            icon = action.icon,
-                            imageFileName = action.imageFileName,
-                            shape = action.shape
-                        )
-                    } else {
-                        journalRepo.upsertTag(
-                            Tag(
-                                name = action.canonicalName,
-                                category = action.category,
-                                displayName = action.displayName,
-                                icon = action.icon,
-                                imageFileName = action.imageFileName,
-                                shape = action.shape
-                            )
-                        )
-                    }
-                }
+                styleModifiedByUser = true
+                updateDirtyState { it.copy(theme = action.theme) }
             }
 
-            is EditorAction.FetchSong -> fetchSongDetails(action.url)
-            is EditorAction.AttachLocalSong -> attachLocalSong(action.uri)
-            is EditorAction.SelectLibrarySong -> {
-                _state.update { it.copy(clipTrimmerSong = action.song, pendingStagedSong = action.song) }
-            }
-            is EditorAction.RemoveLibrarySong -> {
-                viewModelScope.launch {
-                    songRepo.removeFromLibrary(action.song)
-                }
-            }
-            is EditorAction.AddSongToLibrary -> {
-                viewModelScope.launch {
-                    val songKey = "${action.song.title.trim().lowercase()}_${action.song.artistName.trim().lowercase()}"
-                    _state.update { it.copy(importingSongKeys = it.importingSongKeys + songKey) }
-                    try {
-                        val result = songRepo.addToLibrary(action.song)
-                        if (result.isSuccess) {
-                            val updated = result.getOrThrow()
-                            if (_state.value.songDetails?.title == updated.title && _state.value.songDetails?.artistName == updated.artistName) {
-                                updateState { it.copy(songDetails = updated) }
-                            }
-                            _uiEvent.send("Added \"${updated.title}\" to library")
-                        } else {
-                            _uiEvent.send(result.exceptionOrNull()?.message ?: "Failed to add to library")
-                        }
-                    } finally {
-                        _state.update { it.copy(importingSongKeys = it.importingSongKeys - songKey) }
-                    }
-                }
-            }
-            is EditorAction.AddAllSongsToLibrary -> {
-                viewModelScope.launch {
-                    val allKeys = action.songs.map { "${it.title.trim().lowercase()}_${it.artistName.trim().lowercase()}" }.toSet()
-                    _state.update { it.copy(importingSongKeys = it.importingSongKeys + allKeys) }
-                    try {
-                        var successCount = 0
-                        var failureCount = 0
-                        for (song in action.songs) {
-                            val songKey = "${song.title.trim().lowercase()}_${song.artistName.trim().lowercase()}"
-                            try {
-                                val result = songRepo.addToLibrary(song)
-                                if (result.isSuccess) {
-                                    successCount++
-                                    val updated = result.getOrThrow()
-                                    if (_state.value.songDetails?.title == updated.title && _state.value.songDetails?.artistName == updated.artistName) {
-                                        updateState { it.copy(songDetails = updated) }
-                                    }
-                                } else {
-                                    failureCount++
-                                }
-                            } finally {
-                                _state.update { it.copy(importingSongKeys = it.importingSongKeys - songKey) }
-                            }
-                        }
-                        if (successCount > 0 && failureCount == 0) {
-                            _uiEvent.send("Added $successCount ${if (successCount == 1) "song" else "songs"} to library")
-                        } else if (successCount > 0 && failureCount > 0) {
-                            _uiEvent.send("Added $successCount ${if (successCount == 1) "song" else "songs"}, $failureCount failed")
-                        } else if (failureCount > 0) {
-                            _uiEvent.send("Failed to add songs: no working preview found")
-                        }
-                    } finally {
-                        _state.update { it.copy(importingSongKeys = it.importingSongKeys - allKeys) }
-                    }
-                }
-            }
-            is EditorAction.EditLibrarySong -> Unit
-            is EditorAction.SaveLibrarySongMeta -> {
-                viewModelScope.launch {
-                    songRepo.updateLibrarySongMeta(action.original, action.updated)
-                    val currentSong = _state.value.songDetails
-                    if (currentSong?.localPreviewPath != null && currentSong.localPreviewPath == action.original.localPreviewPath) {
-                        updateState { state ->
-                            val existing = state.songDetails ?: return@updateState state
-                            state.copy(
-                                songDetails = existing.copy(
-                                    title = if (existing.title == action.original.title) action.updated.title else existing.title,
-                                    artistName = if (existing.artistName == action.original.artistName) action.updated.artistName else existing.artistName,
-                                    albumName = if (existing.albumName == action.original.albumName) action.updated.albumName else existing.albumName,
-                                    genre = if (existing.genre == action.original.genre) action.updated.genre else existing.genre,
-                                    localThumbnailPath = if (existing.localThumbnailPath == action.original.localThumbnailPath) action.updated.localThumbnailPath else existing.localThumbnailPath,
-                                    thumbnailUrl = if (existing.thumbnailUrl == action.original.thumbnailUrl) action.updated.thumbnailUrl else existing.thumbnailUrl
-                                )
+            is EditorAction.FetchSong -> songs.fetchSongDetails(
+                url = action.url,
+                onProgress = { p -> _state.update { it.copy(isFetchingSong = true, songFetchProgress = p) } },
+                onSuccess = { details -> _state.update { it.copy(isFetchingSong = false, songFetchProgress = null, clipTrimmerSong = details) } },
+                onError = { p -> _state.update { it.copy(isFetchingSong = false, songFetchProgress = p) } }
+            )
+            is EditorAction.AttachLocalSong -> songs.attachLocalSong(
+                uri = action.uri,
+                onProgress = { p -> _state.update { it.copy(isFetchingSong = true, songFetchProgress = p) } },
+                onSuccess = { details -> _state.update { it.copy(isFetchingSong = false, songFetchProgress = null, clipTrimmerSong = details) } },
+                onError = { p -> _state.update { it.copy(isFetchingSong = false, songFetchProgress = p) } }
+            )
+            is EditorAction.SelectLibrarySong -> _state.update { it.copy(clipTrimmerSong = action.song) }
+            is EditorAction.RemoveLibrarySong -> songs.removeFromLibrary(action.song)
+            is EditorAction.AddSongToLibrary -> songs.addToLibrary(
+                song = action.song,
+                onSetImporting = ::updateImportingKeys,
+                onActiveUpdated = ::syncActiveSongFromLibrary
+            )
+            is EditorAction.AddAllSongsToLibrary -> songs.addAllToLibrary(
+                songs = action.songs,
+                onSetImporting = ::updateImportingKeys,
+                onActiveUpdated = ::syncActiveSongFromLibrary
+            )
+            is EditorAction.SaveLibrarySongMeta -> songs.updateLibrarySongMeta(action.original, action.updated) {
+                val currentSong = _state.value.songDetails
+                if (currentSong?.localPreviewPath != null && currentSong.localPreviewPath == action.original.localPreviewPath) {
+                    recordCheckpoint(captureSnapshot(), true, HistoryScope.Items)
+                    updateDirtyState { state ->
+                        val existing = state.songDetails ?: return@updateDirtyState state
+                        state.copy(
+                            songDetails = existing.copy(
+                                title = if (existing.title == action.original.title) action.updated.title else existing.title,
+                                artistName = if (existing.artistName == action.original.artistName) action.updated.artistName else existing.artistName,
+                                albumName = if (existing.albumName == action.original.albumName) action.updated.albumName else existing.albumName,
+                                genre = if (existing.genre == action.original.genre) action.updated.genre else existing.genre,
+                                localThumbnailPath = if (existing.localThumbnailPath == action.original.localThumbnailPath) action.updated.localThumbnailPath else existing.localThumbnailPath,
+                                thumbnailUrl = if (existing.thumbnailUrl == action.original.thumbnailUrl) action.updated.thumbnailUrl else existing.thumbnailUrl
                             )
-                        }
+                        )
                     }
                 }
             }
-            is EditorAction.OpenClipTrimmer -> _state.update { it.copy(clipTrimmerSong = action.songDetails, pendingStagedSong = action.songDetails) }
-            is EditorAction.DismissClipTrimmer -> _state.update { it.copy(clipTrimmerSong = null, pendingStagedSong = null) }
+            is EditorAction.OpenClipTrimmer -> _state.update { it.copy(clipTrimmerSong = action.songDetails) }
+            is EditorAction.DismissClipTrimmer -> _state.update { it.copy(clipTrimmerSong = null) }
             is EditorAction.OpenJournalSongEdit -> _state.update { it.copy(journalEditSongPending = true) }
             is EditorAction.DismissJournalSongEdit -> _state.update { it.copy(journalEditSongPending = false) }
-            is EditorAction.SaveJournalSongMeta -> updateState { it.copy(songDetails = action.updated) }
+            is EditorAction.SaveJournalSongMeta -> {
+                if (_state.value.songDetails == action.updated) return
+                recordCheckpoint(captureSnapshot(), true, HistoryScope.Items)
+                updateDirtyState { it.copy(songDetails = action.updated) }
+            }
             is EditorAction.SaveClip -> saveClip(action.startMs, action.endMs, action.songDetails)
-            is EditorAction.RemoveSong -> updateState { it.copy(songDetails = null) }
+            is EditorAction.RemoveSong -> {
+                if (_state.value.songDetails == null) return
+                recordCheckpoint(captureSnapshot(), true, HistoryScope.Items)
+                playbackController.stopIfPlayingJournalSong(_state.value.journalId)
+                updateDirtyState { it.copy(songDetails = null, mediaLayout = pruneRemovedSong(it.mediaLayout)) }
+            }
 
-            is EditorAction.SetLocation -> updateState { it.copy(location = action.location) }
-            is EditorAction.RemoveLocation -> updateState { it.copy(location = null) }
+            is EditorAction.SetLocation -> {
+                if (_state.value.location == action.location) return
+                recordCheckpoint(captureSnapshot(), true, HistoryScope.Items)
+                updateDirtyState { it.copy(location = action.location) }
+            }
+            is EditorAction.RemoveLocation -> {
+                if (_state.value.location == null) return
+                recordCheckpoint(captureSnapshot(), true, HistoryScope.Items)
+                updateDirtyState { it.copy(location = null, mediaLayout = pruneRemovedLocation(it.mediaLayout)) }
+            }
 
             is EditorAction.AddAudio -> {
-                sessionCreatedAudioPaths.add(action.audio.path)
-                updateState { it.copy(audios = it.audios + action.audio) }
+                recordCheckpoint(captureSnapshot(), true, HistoryScope.Items)
+                persistence.trackCreatedAudio(action.audio.path)
+                updateDirtyState { it.copy(audios = it.audios + action.audio) }
             }
-            is EditorAction.ImportAudio -> {
-                val placeholder = action.placeholderAudio
-                updateState {
-                    it.copy(
-                        audios = it.audios + placeholder,
-                        processingAudioIds = it.processingAudioIds + placeholder.id
-                    )
-                }
-                viewModelScope.launch {
-                    val isCompressEnabled = journalPrefs.isCompressAudioEnabled().first()
-                    val targetQuality = journalPrefs.getAudioCompressionQuality().first()
-                    val targetBitrate = if (isCompressEnabled) {
-                        AudioCompressor.getBitrateForQuality(targetQuality)
-                    } else null
-
-                    val result = AudioStorageManager.persistAudio(
-                        context = context,
-                        sourceUri = action.uri,
-                        title = placeholder.title,
-                        targetBitrate = targetBitrate,
-                        existingId = placeholder.id,
-                        fallbackDateTime = placeholder.createdAt
-                    )
-
-                    if (result != null) {
-                        sessionCreatedAudioPaths.add(result.path)
-                        updateState { state ->
-                            state.copy(
-                                audios = state.audios.map { if (it.id == placeholder.id) result else it },
-                                processingAudioIds = state.processingAudioIds - placeholder.id
-                            )
-                        }
-                    } else {
-                        updateState { state ->
-                            state.copy(
-                                audios = state.audios.filterNot { it.id == placeholder.id },
-                                processingAudioIds = state.processingAudioIds - placeholder.id
-                            )
-                        }
-                        _uiEvent.send("Failed to import audio")
-                    }
-                }
-            }
-            is EditorAction.ReplaceAudio -> {
-                updateState { state ->
-                    state.copy(
-                        audios = state.audios.map { if (it.id == action.oldId) action.audio else it },
-                        processingAudioIds = state.processingAudioIds - action.oldId
-                    )
-                }
-            }
-            is EditorAction.SetAudioProcessing -> {
-                updateState { state ->
-                    val updated = if (action.isProcessing) {
-                        state.processingAudioIds + action.audioId
-                    } else {
-                        state.processingAudioIds - action.audioId
-                    }
-                    state.copy(processingAudioIds = updated)
-                }
-            }
-            is EditorAction.RemoveAudio -> {
-                val target = _state.value.audios.firstOrNull { it.id == action.id }
-                if (target != null) {
-                    val isNewlyCreatedInSession = target.path in sessionCreatedAudioPaths
-                    val wasInExistingJournal = existingJournal?.audios.orEmpty().any { it.path == target.path }
-                    if (isNewlyCreatedInSession && !wasInExistingJournal) {
-                        AudioStorageManager.deleteAudio(target.path)
-                        sessionCreatedAudioPaths.remove(target.path)
-                    }
-                }
-                updateState { it.copy(
-                    audios = it.audios.filterNot { a -> a.id == action.id },
-                    processingAudioIds = it.processingAudioIds - action.id
-                ) }
-            }
+            is EditorAction.ImportAudio -> handleImportAudio(action)
+            is EditorAction.RemoveAudio -> removeAudio(action.id)
             is EditorAction.UpdateAudioTitle -> {
-                updateState { state ->
-                    state.copy(audios = state.audios.map {
-                        if (it.id == action.id) it.copy(title = action.title.trim().takeIf { t -> t.isNotBlank() }) else it
-                    })
+                val target = _state.value.audios.firstOrNull { it.id == action.id } ?: return
+                val nextTitle = action.title.trim().takeIf { it.isNotBlank() }
+                if (target.title == nextTitle) return
+                recordCheckpoint(captureSnapshot(), true, HistoryScope.Items)
+                updateDirtyState { state ->
+                    state.copy(audios = state.audios.map { if (it.id == action.id) it.copy(title = nextTitle) else it })
                 }
             }
-            is EditorAction.ReorderAudios -> updateState { it.copy(audios = action.audios) }
+            is EditorAction.ReorderAudios -> {
+                if (_state.value.audios == action.audios) return
+                recordCheckpoint(captureSnapshot(), true, HistoryScope.Items)
+                updateDirtyState {
+                    it.copy(
+                        audios = action.audios,
+                        mediaLayout = applyAudioOrder(it.mediaLayout, action.audios.map { a -> a.id })
+                    )
+                }
+            }
 
             is EditorAction.ToggleBookmark -> toggleBookmark()
             is EditorAction.ToggleLock -> toggleLock()
-            is EditorAction.ToggleArchive -> toggleArchive()
-            is EditorAction.SaveJournal -> saveJournal()
-            is EditorAction.DiscardChanges -> discardChanges()
+            is EditorAction.SaveJournal -> saveJournal(action.onComplete, action.stripPlusStyling)
+            is EditorAction.DiscardChanges -> persistence.discardUnsavedFiles(_state.value.images)
             is EditorAction.NavigateBack -> {
                 viewModelScope.launch {
                     if (_state.value.isDraft && _state.value.isDirty) {
-                        saveDraftInternal(_state.value)
+                        saveDraftInternal()
                     }
                     navigator.navigateBack()
                 }
             }
-            is EditorAction.DeleteJournal -> deleteJournal()
-            is EditorAction.RestoreJournal -> restoreJournal()
-        }
-    }
-
-    private fun updateState(update: (EditorState) -> EditorState) {
-        _state.update { currentState ->
-            val newState = update(currentState)
-            val dirty = isDirtyCheck(newState)
-            if (dirty && newState.isDraft) {
-                _saveTrigger.tryEmit(newState)
+            is EditorAction.DeleteJournal -> viewModelScope.launch {
+                persistence.softDelete()
+                navigator.navigateBack()
             }
-            newState.copy(isDirty = dirty)
+            is EditorAction.RestoreJournal -> viewModelScope.launch {
+                persistence.restore()
+                navigator.navigateBack()
+            }
         }
     }
 
-    private fun isDirtyCheck(currentState: EditorState): Boolean {
-        val hasMediaModified = currentState.images.any {
-            CompressUtils.getUncompressedOriginalFile(context, it) != null
+    suspend fun flushDraftAndWait() {
+        saveDraftInternal()
+    }
+
+    private fun handleImportMedia(action: EditorAction.ImportMedia) {
+        if (action.uris.isEmpty()) return
+        recordCheckpoint(captureSnapshot(), true, HistoryScope.Items)
+        media.importMedia(
+            uris = action.uris,
+            isVideoHint = action.isVideoHint,
+            onStart = { tempKey ->
+                _state.update { current ->
+                    current.copy(
+                        images = current.images + tempKey,
+                        processingMediaPaths = current.processingMediaPaths + tempKey,
+                        isDirty = true
+                    ).withHistoryFlags()
+                }
+            },
+            onReplaced = { tempKey, persistedPath ->
+                persistence.trackCreatedMedia(persistedPath)
+                history.replaceMediaKey(tempKey, persistedPath)
+                val wasStillPresent = tempKey in _state.value.images
+                if (!wasStillPresent) {
+                    persistence.markMediaRemoved(persistedPath)
+                }
+                _state.update { current ->
+                    val newProcessing = current.processingMediaPaths.toMutableSet().apply {
+                        if (remove(tempKey)) add(persistedPath)
+                    }
+                    current.copy(
+                        images = current.images.map { if (it == tempKey) persistedPath else it },
+                        processingMediaPaths = newProcessing,
+                        mediaLayout = replaceMediaKey(current.mediaLayout, tempKey, persistedPath)
+                    ).withDirtyAndHistory()
+                }
+                if (!wasStillPresent) {
+                    persistence.pruneUnreferencedDeletes(_state.value, history)
+                }
+                if (_state.value.isDraft && _state.value.isDirty) _saveTrigger.tryEmit(Unit)
+            },
+            onProcessingFinished = { persistedPath ->
+                _state.update { it.copy(processingMediaPaths = it.processingMediaPaths - persistedPath) }
+                if (_state.value.isDraft && _state.value.isDirty) _saveTrigger.tryEmit(Unit)
+            },
+            onFailed = { tempKey ->
+                history.pruneFailedMedia(tempKey)
+                var dropSnapshot: EditorSnapshot? = null
+                _state.update { current ->
+                    val next = current.copy(
+                        images = current.images - tempKey,
+                        processingMediaPaths = current.processingMediaPaths - tempKey,
+                        mediaLayout = pruneRemovedMedia(current.mediaLayout, tempKey)
+                    )
+                    dropSnapshot = captureSnapshotFrom(next)
+                    next.withDirtyAndHistory()
+                }
+                syncTrailingNoOp(dropSnapshot)
+            }
+        )
+    }
+
+    private fun handleImportAudio(action: EditorAction.ImportAudio) {
+        recordCheckpoint(captureSnapshot(), true, HistoryScope.Items)
+        media.importAudio(
+            uri = action.uri,
+            placeholder = action.placeholderAudio,
+            onStart = { placeholder ->
+                _state.update { current ->
+                    current.copy(
+                        audios = current.audios + placeholder,
+                        processingAudioIds = current.processingAudioIds + placeholder.id,
+                        isDirty = true
+                    ).withHistoryFlags()
+                }
+            },
+            onSuccess = { tempId, resolved ->
+                persistence.trackCreatedAudio(resolved.path)
+                history.replaceAudioId(tempId, resolved)
+                val wasStillPresent = _state.value.audios.any { it.id == tempId }
+                if (!wasStillPresent) {
+                    persistence.markAudioRemoved(resolved.path)
+                }
+                _state.update { current ->
+                    val existingTitle = current.audios.firstOrNull { it.id == tempId }?.title
+                    val mergedAudio = if (existingTitle != null && existingTitle != action.placeholderAudio.title) {
+                        resolved.copy(title = existingTitle)
+                    } else {
+                        resolved
+                    }
+                    current.copy(
+                        audios = current.audios.map { if (it.id == tempId) mergedAudio else it },
+                        processingAudioIds = current.processingAudioIds - tempId,
+                        mediaLayout = replaceAudioId(current.mediaLayout, tempId, mergedAudio.id)
+                    ).withDirtyAndHistory()
+                }
+                if (!wasStillPresent) {
+                    persistence.pruneUnreferencedDeletes(_state.value, history)
+                }
+                if (_state.value.isDraft && _state.value.isDirty) _saveTrigger.tryEmit(Unit)
+            },
+            onFailed = { tempId ->
+                history.pruneFailedAudio(tempId)
+                var dropSnapshot: EditorSnapshot? = null
+                _state.update { current ->
+                    val next = current.copy(
+                        audios = current.audios.filterNot { it.id == tempId },
+                        processingAudioIds = current.processingAudioIds - tempId,
+                        mediaLayout = pruneRemovedAudio(current.mediaLayout, tempId)
+                    )
+                    dropSnapshot = captureSnapshotFrom(next)
+                    next.withDirtyAndHistory()
+                }
+                syncTrailingNoOp(dropSnapshot)
+                _uiEvent.trySend("Failed to import audio")
+            }
+        )
+    }
+
+    private fun removeAudio(id: String) {
+        val target = _state.value.audios.firstOrNull { it.id == id } ?: return
+        recordCheckpoint(captureSnapshot(), true, HistoryScope.Items)
+        playbackController.stopIfPlaying(setOf(PlaybackIds.audioId(target.id, target.path)))
+        persistence.markAudioRemoved(target.path)
+        updateDirtyState {
+            it.copy(
+                audios = it.audios.filterNot { a -> a.id == id },
+                processingAudioIds = it.processingAudioIds - id,
+                mediaLayout = pruneRemovedAudio(it.mediaLayout, id)
+            )
         }
-        if (hasMediaModified) return true
+    }
 
-        val original = existingJournal ?: return currentState.title.isNotBlank() ||
-                currentState.content.isNotBlank() ||
-                currentState.images.isNotEmpty() ||
-                currentState.audios.isNotEmpty() ||
-                currentState.emoji != null ||
-                currentState.tags.isNotEmpty() ||
-                currentState.songDetails != null ||
-                currentState.location != null ||
-                currentState.font != null ||
-                currentState.fontVariation != null ||
-                currentState.theme != null
+    private fun updateMediaLayout(layout: List<MediaLayoutBlock>?) {
+        val current = _state.value
+        val sanitized = layout?.ifEmpty { null }
+        val currentCanon = canonicalForComparison(
+            current.images, current.audios, current.songDetails, current.location, current.mediaLayout
+        )
+        val nextCanon = canonicalForComparison(
+            current.images, current.audios, current.songDetails, current.location, sanitized
+        )
+        if (currentCanon == nextCanon) return
+        val normalized = sanitized?.takeUnless {
+            isEquivalentToDefault(current.images, current.audios, current.songDetails, current.location, it)
+        }
+        recordCheckpoint(captureSnapshot(), true, HistoryScope.Items)
+        updateDirtyState { state ->
+            val reorderedAudios = if (normalized != null && state.audios.size > 1) {
+                val resolved = reconcileMediaLayout(state.images, state.audios, state.songDetails, state.location, normalized)
+                val audioById = state.audios.associateBy { it.id }
+                flattenAudioIds(resolved).mapNotNull { audioById[it] }
+                    .takeIf { it.size == state.audios.size } ?: state.audios
+            } else state.audios
+            state.copy(mediaLayout = normalized, audios = reorderedAudios)
+        }
+    }
 
-        return original.title.trim() != currentState.title.trim() ||
-                original.content.trim() != currentState.content.trim() ||
-                original.tags != currentState.tags ||
-                original.emoji != currentState.emoji ||
-                original.images != currentState.images ||
-                original.audios != currentState.audios ||
-                original.location != currentState.location ||
-                original.dateTime != currentState.dateTime ||
-                original.songDetails != currentState.songDetails ||
-                currentState.isFontDirty ||
-                currentState.isThemeDirty ||
-                original.isLocked != currentState.isLocked
+    private fun handlePlainTextChanged(newText: String, selection: TextRange) {
+        if (isRestoringHistory || _state.value.isLoading || _state.value.isReadMode) return
+        val prev = lastPlainBody
+        if (newText != prev.text) {
+            recordCheckpoint(captureSnapshot(prev), isDiscreteBoundary(prev.text, newText))
+            lastPlainBody = BodySnapshot.PlainText(newText, selection)
+            markContentDirty(newText.isNotBlank())
+        } else {
+            lastPlainBody = prev.copy(selection = selection)
+        }
+    }
+
+    private fun applyHistoryStep(isUndo: Boolean, itemsOnly: Boolean) {
+        if (_state.value.isReadMode || _state.value.isLoading) return
+        val current = captureSnapshot()
+        val target = (if (isUndo) history.undo(current, itemsOnly) else history.redo(current, itemsOnly)) ?: return
+
+        val prevImages = _state.value.images
+        val prevAudios = _state.value.audios
+        val prevSong = _state.value.songDetails
+
+        (prevImages - target.images.toSet()).forEach(persistence::markMediaRemoved)
+        prevAudios
+            .filter { old -> target.audios.none { it.path == old.path } }
+            .forEach { persistence.markAudioRemoved(it.path) }
+
+        isRestoringHistory = true
+        try {
+            when (val body = target.body) {
+                is BodySnapshot.RichText -> {
+                    hyphenState.restore(body.hyphen)
+                    val md = hyphenState.toMarkdown()
+                    if (plainTextState.text.toString() != md) {
+                        plainTextState.setTextAndPlaceCursorAtEnd(md)
+                    }
+                    lastPlainBody = BodySnapshot.PlainText(md, plainTextState.selection)
+                }
+                is BodySnapshot.PlainText -> {
+                    plainTextState.edit {
+                        replace(0, length, body.text)
+                        val maxLen = length
+                        selection = TextRange(
+                            body.selection.start.coerceIn(0, maxLen),
+                            body.selection.end.coerceIn(0, maxLen)
+                        )
+                    }
+                    lastPlainBody = body
+                    if (_state.value.isMarkdownEnabled) {
+                        hyphenState.setMarkdown(body.text)
+                    }
+                }
+            }
+        } finally {
+            isRestoringHistory = false
+        }
+
+        val removedAudioTrackIds = prevAudios
+            .filter { old -> target.audios.none { it.id == old.id } }
+            .map { PlaybackIds.audioId(it.id, it.path) }
+            .toSet()
+        if (removedAudioTrackIds.isNotEmpty()) {
+            playbackController.stopIfPlaying(removedAudioTrackIds)
+        }
+        val songChanged = prevSong != null && (
+            target.songDetails == null ||
+                prevSong.localPreviewPath != target.songDetails.localPreviewPath ||
+                prevSong.previewUrl != target.songDetails.previewUrl
+        )
+        if (songChanged) {
+            playbackController.stopIfPlayingJournalSong(_state.value.journalId)
+        }
+
+        _state.update { state ->
+            val restoredContent = readCurrentContent(state)
+            val updated = state.copy(
+                title = target.title,
+                content = restoredContent,
+                hasEditorText = restoredContent.isNotBlank(),
+                emoji = target.emoji,
+                dateTime = target.dateTime,
+                tags = target.tags,
+                images = target.images,
+                audios = target.audios,
+                songDetails = target.songDetails,
+                location = target.location,
+                mediaLayout = target.mediaLayout,
+                font = target.font,
+                fontVariation = target.fontVariation,
+                theme = target.theme
+            ).withDirtyAndHistory(restoredContent)
+            if (updated.isDirty && updated.isDraft) _saveTrigger.tryEmit(Unit)
+            updated
+        }
+    }
+
+    private fun recordCheckpoint(
+        snapshot: EditorSnapshot,
+        force: Boolean,
+        scope: HistoryScope = HistoryScope.Editor
+    ) {
+        val evicted = history.record(snapshot, force, scope)
+        if (evicted.isNotEmpty()) {
+            persistence.pruneUnreferencedDeletes(_state.value, history)
+        }
+        _state.update { it.withHistoryFlags() }
+    }
+
+    private fun captureSnapshot(bodyOverride: BodySnapshot? = null): EditorSnapshot =
+        captureSnapshotFrom(_state.value, bodyOverride)
+
+    private fun captureSnapshotFrom(cur: EditorState, bodyOverride: BodySnapshot? = null): EditorSnapshot {
+        val body = bodyOverride ?: if (cur.isMarkdownEnabled) {
+            BodySnapshot.RichText(hyphenState.snapshot())
+        } else {
+            BodySnapshot.PlainText(plainTextState.text.toString(), plainTextState.selection)
+        }
+        return EditorSnapshot(
+            title = cur.title,
+            body = body,
+            emoji = cur.emoji,
+            dateTime = cur.dateTime,
+            tags = cur.tags,
+            images = cur.images,
+            audios = cur.audios,
+            songDetails = cur.songDetails,
+            location = cur.location,
+            mediaLayout = cur.mediaLayout,
+            font = cur.font,
+            fontVariation = cur.fontVariation,
+            theme = cur.theme
+        )
+    }
+
+    private fun markContentDirty(hasText: Boolean) {
+        val current = _state.value
+        if (current.isLoading || current.isReadMode) return
+        val existing = persistence.existingJournal
+        if (!current.isDirty && existing != null && !current.isDraft) {
+            if (readCurrentContent(current).trim() == existing.content.trim()) {
+                if (current.hasEditorText != hasText) {
+                    _state.update { it.copy(hasEditorText = hasText) }
+                }
+                return
+            }
+        }
+        if (current.isDraft) _saveTrigger.tryEmit(Unit)
+        if (current.isDirty &&
+            current.hasEditorText == hasText &&
+            current.canUndo == history.canUndo &&
+            current.canRedo == history.canRedo &&
+            current.canUndoItems == history.canUndoItems &&
+            current.canRedoItems == history.canRedoItems
+        ) return
+        _state.update {
+            it.copy(
+                isDirty = true,
+                hasEditorText = hasText
+            ).withHistoryFlags()
+        }
+    }
+
+    private fun readCurrentContent(currentState: EditorState): String =
+        if (currentState.isMarkdownEnabled) {
+            if (hyphenState.text.isEmpty() && currentState.content.isNotEmpty() && !currentState.isDirty) {
+                currentState.content
+            } else {
+                hyphenState.toMarkdown()
+            }
+        } else {
+            plainTextState.text.toString()
+        }
+
+    private fun syncContentFromEditor() {
+        val current = _state.value
+        if (current.isLoading) return
+        val latest = readCurrentContent(current)
+        if (latest != current.content || latest.isNotBlank() != current.hasEditorText) {
+            _state.update { it.copy(content = latest, hasEditorText = latest.isNotBlank()) }
+        }
+    }
+
+    private fun syncBuffersForMode(markdownEnabled: Boolean, content: String) {
+        isRestoringHistory = true
+        try {
+            if (markdownEnabled) {
+                if (hyphenState.toMarkdown() != content) {
+                    hyphenState.setMarkdown(content)
+                }
+            } else {
+                if (plainTextState.text.toString() != content) {
+                    plainTextState.setTextAndPlaceCursorAtEnd(content)
+                }
+                lastPlainBody = BodySnapshot.PlainText(content, plainTextState.selection)
+            }
+        } finally {
+            isRestoringHistory = false
+        }
+    }
+
+    private fun EditorState.withHistoryFlags(): EditorState =
+        if (canUndo == history.canUndo &&
+            canRedo == history.canRedo &&
+            canUndoItems == history.canUndoItems &&
+            canRedoItems == history.canRedoItems
+        ) this
+        else copy(
+            canUndo = history.canUndo,
+            canRedo = history.canRedo,
+            canUndoItems = history.canUndoItems,
+            canRedoItems = history.canRedoItems
+        )
+
+    private fun EditorState.withDirtyAndHistory(contentOverride: String? = null): EditorState {
+        val dirty = persistence.isDirty(this, contentOverride ?: readCurrentContent(this))
+        return copy(isDirty = dirty).withHistoryFlags()
+    }
+
+    private fun syncTrailingNoOp(snapshot: EditorSnapshot?) {
+        if (snapshot != null && history.dropTrailingNoOp(snapshot)) {
+            _state.update { it.withHistoryFlags() }
+        }
+    }
+
+    private fun updateDirtyState(update: (EditorState) -> EditorState) {
+        _state.update { current ->
+            val next = update(current).withDirtyAndHistory()
+            if (next.isDirty && next.isDraft) _saveTrigger.tryEmit(Unit)
+            next
+        }
+    }
+
+    private fun saveClip(startMs: Long, endMs: Long?, songDetails: SongDetails?) {
+        val currentSong = songDetails ?: _state.value.clipTrimmerSong ?: _state.value.songDetails ?: return
+        val updatedSong = currentSong.copy(clipStartMs = startMs, clipEndMs = endMs)
+        if (_state.value.songDetails == updatedSong) {
+            _state.update { it.copy(clipTrimmerSong = null) }
+            return
+        }
+        recordCheckpoint(captureSnapshot(), true, HistoryScope.Items)
+        updateDirtyState { it.copy(songDetails = updatedSong, clipTrimmerSong = null) }
+    }
+
+    private fun updateImportingKeys(keys: Set<String>, add: Boolean) {
+        _state.update {
+            it.copy(importingSongKeys = if (add) it.importingSongKeys + keys else it.importingSongKeys - keys)
+        }
+    }
+
+    private fun syncActiveSongFromLibrary(updated: SongDetails) {
+        val active = _state.value.songDetails ?: return
+        if (active.title.trim().equals(updated.title.trim(), ignoreCase = true) &&
+            active.artistName.trim().equals(updated.artistName.trim(), ignoreCase = true)
+        ) {
+            val merged = updated.copy(
+                clipStartMs = active.clipStartMs,
+                clipEndMs = active.clipEndMs
+            )
+            persistence.existingJournal?.songDetails?.let { baselineSong ->
+                if (baselineSong.title.trim().equals(updated.title.trim(), ignoreCase = true) &&
+                    baselineSong.artistName.trim().equals(updated.artistName.trim(), ignoreCase = true)
+                ) {
+                    persistence.updateBaselineSong(
+                        updated.copy(
+                            clipStartMs = baselineSong.clipStartMs,
+                            clipEndMs = baselineSong.clipEndMs
+                        )
+                    )
+                }
+            }
+            _state.update { cur ->
+                if (cur.songDetails == active) cur.copy(songDetails = merged) else cur
+            }
+        }
+    }
+
+    private fun searchTags(query: String) {
+        searchTagsJob?.cancel()
+        searchTagsJob = viewModelScope.launch {
+            journalRepo.getTagSuggestions(query).collect { suggestions ->
+                _state.update { it.copy(tagSuggestions = suggestions) }
+            }
+        }
+    }
+
+    private fun saveTagCustomization(action: EditorAction.SaveTagCustomization) {
+        viewModelScope.launch {
+            val existing = action.existingTag
+            if (existing != null) {
+                if (existing.name != action.canonicalName) {
+                    journalRepo.renameTag(existing.name, action.canonicalName)
+                    persistence.updateBaselineTagRename(existing.name, action.canonicalName)
+                    history.renameTag(existing.name, action.canonicalName)
+                    val updatedLocal = _state.value.tags.map {
+                        if (it == existing.name) action.canonicalName else it
+                    }.distinct()
+                    if (updatedLocal != _state.value.tags) {
+                        updateDirtyState { it.copy(tags = updatedLocal) }
+                    }
+                }
+                journalRepo.updateTagCustomization(
+                    name = action.canonicalName,
+                    displayName = action.displayName,
+                    icon = action.icon,
+                    imageFileName = action.imageFileName,
+                    shape = action.shape
+                )
+            } else {
+                journalRepo.upsertTag(
+                    Tag(
+                        name = action.canonicalName,
+                        category = action.category,
+                        displayName = action.displayName,
+                        icon = action.icon,
+                        imageFileName = action.imageFileName,
+                        shape = action.shape
+                    )
+                )
+            }
+        }
     }
 
     private fun toggleBookmark() {
         viewModelScope.launch {
-            val currentState = _state.value
-            val newBookmarkState = !currentState.isBookmarked
-            _state.update { it.copy(isBookmarked = newBookmarkState) }
-
-            existingJournal?.let {
-                val updatedJournal = it.copy(
-                    isBookmarked = newBookmarkState,
-                    updatedAt = System.currentTimeMillis()
-                )
-                journalRepo.updateJournal(updatedJournal)
-                existingJournal = updatedJournal
+            saveMutex.withLock {
+                val next = !_state.value.isBookmarked
+                _state.update { it.copy(isBookmarked = next) }
+                persistence.toggleBookmark(next)
             }
         }
     }
 
     private fun toggleLock() {
         viewModelScope.launch {
-            val currentState = _state.value
-            val newLockState = !currentState.isLocked
-            _state.update { it.copy(isLocked = newLockState) }
-
-            existingJournal?.let {
-                val updatedJournal = if (newLockState) {
-                    it.copy(
-                        isLocked = true,
-                        cloudId = null,
-                        syncedAt = null,
-                        updatedAt = System.currentTimeMillis()
-                    )
-                } else {
-                    it.copy(
-                        isLocked = false,
-                        updatedAt = System.currentTimeMillis()
-                    )
-                }
-                journalRepo.updateJournal(updatedJournal)
-                existingJournal = updatedJournal
-            }
-        }
-    }
-
-    private fun toggleArchive() {
-        viewModelScope.launch {
-            val currentState = _state.value
-            val newArchiveState = !currentState.isArchived
-            _state.update { it.copy(isArchived = newArchiveState) }
-
-            existingJournal?.let {
-                val updatedJournal = it.copy(
-                    isArchived = newArchiveState,
-                    updatedAt = System.currentTimeMillis()
-                )
-                journalRepo.updateJournal(updatedJournal)
-                existingJournal = updatedJournal
-                if (newArchiveState) navigator.navigateBack()
+            saveMutex.withLock {
+                val next = !_state.value.isLocked
+                _state.update { it.copy(isLocked = next) }
+                persistence.toggleLock(next)
             }
         }
     }
@@ -596,36 +904,55 @@ class EditorVM(
     private fun loadJournal(id: String) {
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true) }
-            val journal = withContext(Dispatchers.IO) {
-                journalRepo.getJournalById(id)
+            val journalDeferred = async(Dispatchers.IO) { journalRepo.getJournalById(id) }
+            val markdownEnabledDeferred = async { journalPrefs.isMarkdownEnabled().first() }
+            val openInReadPrefDeferred = async { journalPrefs.openInReadMode().first() }
+            val isPlusDeferred = async {
+                billingHandler.isInitialized.first { it }
+                billingHandler.isPlus.value
             }
-
+            val journal = journalDeferred.await()
+            val markdownEnabled = markdownEnabledDeferred.await()
+            val openInReadPref = openInReadPrefDeferred.await()
+            val isPlus = isPlusDeferred.await()
             if (journal != null) {
-                existingJournal = journal
-                if (journal.content.isNotBlank()) {
-                    hyphenState.setMarkdown(journal.content)
-                    plainTextState.setTextAndPlaceCursorAtEnd(journal.content)
+                isRestoringHistory = true
+                try {
+                    if (journal.content.isNotBlank()) {
+                        if (markdownEnabled) {
+                            hyphenState.setMarkdownAsync(journal.content)
+                        } else {
+                            plainTextState.setTextAndPlaceCursorAtEnd(journal.content)
+                        }
+                    }
+                    lastPlainBody = BodySnapshot.PlainText(journal.content, plainTextState.selection)
+                } finally {
+                    isRestoringHistory = false
                 }
-                val parsedContent = journal.content
-                val isPlus = billingHandler.isPlus.value
+                hyphenState.clearHistory()
+                history.clear()
+                styleModifiedByUser = false
+
                 val loadedFont = if (isPlus) journal.font else null
                 val loadedFontVariation = if (isPlus) journal.fontVariation else null
                 val loadedTheme = if (isPlus) journal.theme else null
+                val openInRead = when {
+                    journal.deletedAt != null -> true
+                    journal.isDraft -> false
+                    else -> openInReadPref
+                }
 
-                existingJournal = journal.copy(
-                    content = parsedContent,
-                    font = loadedFont,
-                    fontVariation = loadedFontVariation,
-                    theme = loadedTheme
-                )
+                persistence.setBaseline(journal)
                 _state.update {
                     it.copy(
                         journalId = journal.id,
                         title = journal.title,
-                        content = parsedContent,
+                        content = journal.content,
+                        hasEditorText = journal.content.isNotBlank(),
                         emoji = journal.emoji,
                         images = journal.images,
                         audios = journal.audios,
+                        mediaLayout = journal.mediaLayout,
                         location = journal.location,
                         songDetails = journal.songDetails,
                         tags = journal.tags,
@@ -636,6 +963,13 @@ class EditorVM(
                         isLocked = journal.isLocked,
                         isArchived = journal.isArchived,
                         isDraft = journal.isDraft,
+                        isMarkdownEnabled = markdownEnabled,
+                        isReadMode = openInRead,
+                        enteredEditFromRead = false,
+                        canUndo = false,
+                        canRedo = false,
+                        canUndoItems = false,
+                        canRedoItems = false,
                         font = loadedFont,
                         fontVariation = loadedFontVariation,
                         initialFont = loadedFont,
@@ -649,364 +983,140 @@ class EditorVM(
                         isDirty = false
                     )
                 }
-                if (journal.songDetails != null) {
-                    healSongPreviewIfNeeded(journal)
-                }
+                songs.healSongForJournal(
+                    journal = journal,
+                    isCurrentJournal = { _state.value.journalId == journal.id },
+                    onHealed = { healed, _ ->
+                        persistence.updateBaselineSong(healed)
+                        _state.update { it.copy(songDetails = healed) }
+                    }
+                )
             } else {
                 _state.update { it.copy(isLoading = false) }
             }
         }
     }
 
-    private fun healSongPreviewIfNeeded(journal: Journal) {
-        val details = journal.songDetails ?: return
-        viewModelScope.launch {
-            val libSongs = songRepo.getLibrarySongs().first()
-            val healed = withContext(Dispatchers.IO) {
-                healSongMediaFromLibrary(details, libSongs)
-            } ?: return@launch
-
-            val updatedJournal = journal.copy(songDetails = healed, updatedAt = System.currentTimeMillis())
-            withContext(Dispatchers.IO) {
-                journalRepo.updateJournal(updatedJournal)
-            }
-            if (_state.value.journalId == journal.id) {
-                existingJournal = existingJournal?.copy(songDetails = healed)
-                _state.update { it.copy(songDetails = healed) }
-            }
-        }
-    }
-
-    /** Resolves legacy/relative local song media paths and backfills missing files from [libSongs]. */
-    private fun healSongMediaFromLibrary(
-        details: SongDetails,
-        libSongs: List<SongDetails>
-    ): SongDetails? {
-        val resolvedPreview = SongMediaStorage.resolveSongMedia(context, details.localPreviewPath, "library")
-        val resolvedArt = SongMediaStorage.resolveSongMedia(context, details.localThumbnailPath, "art")
-
-        val match = if (resolvedPreview == null || resolvedArt == null) {
-            libSongs.firstOrNull { libSong ->
-                libSong.title.trim().equals(details.title.trim(), ignoreCase = true) &&
-                    libSong.artistName.trim().equals(details.artistName.trim(), ignoreCase = true) &&
-                    (SongMediaStorage.resolveSongMedia(context, libSong.localPreviewPath, "library") != null ||
-                        SongMediaStorage.resolveSongMedia(context, libSong.localThumbnailPath, "art") != null)
-            }
-        } else null
-
-        val newPreview = (resolvedPreview ?: match?.localPreviewPath?.let {
-            SongMediaStorage.resolveSongMedia(context, it, "library")
-        })?.absolutePath
-        val newArt = (resolvedArt ?: match?.localThumbnailPath?.let {
-            SongMediaStorage.resolveSongMedia(context, it, "art")
-        })?.absolutePath
-
-        return if (newPreview != details.localPreviewPath || newArt != details.localThumbnailPath) {
-            details.copy(
-                localPreviewPath = newPreview,
-                localThumbnailPath = newArt
-            )
-        } else null
-    }
-
-    suspend fun flushDraftAndWait() {
-        saveDraftInternal(_state.value)
-    }
-
-    private fun saveDraft(currentState: EditorState) {
-        viewModelScope.launch {
-            saveDraftInternal(currentState)
-        }
-    }
-
-    private suspend fun saveDraftInternal(currentState: EditorState) {
-            if (existingJournal != null && !existingJournal!!.isDraft) return
-
-            val isMarkdownEnabled = currentState.isMarkdownEnabled
-            val currentMarkdown = if (isMarkdownEnabled) {
-                if (hyphenState.text.isEmpty() && currentState.content.isNotEmpty()) {
-                    currentState.content
-                } else {
-                    hyphenState.toMarkdown()
-                }
-            } else {
-                currentState.content
-            }
-
-            if (currentMarkdown.isBlank() && existingJournal?.content?.isNotBlank() == true) {
-                return
-            }
-
-            val existing = existingJournal
-            if (existing != null && !existing.isDraft) {
-                val stateWithMarkdown = currentState.copy(content = currentMarkdown)
-                if (!isDirtyCheck(stateWithMarkdown)) {
-                    _state.update {
-                        it.copy(
-                            isDirty = false,
-                            isDraft = false,
-                            initialFont = it.font,
-                            initialFontVariation = it.fontVariation,
-                            initialTheme = it.theme
-                        )
-                    }
-                    return
-                }
-            }
-
-            if (currentState.images.any { it.startsWith("content://") }) return
-
-            if (currentState.title.isBlank() &&
-                currentMarkdown.isBlank() &&
-                currentState.emoji == null &&
-                currentState.images.isEmpty() &&
-                currentState.audios.isEmpty() &&
-                currentState.songDetails == null &&
-                currentState.location == null &&
-                currentState.tags.isEmpty()
-            ) return
-
-            val currentTime = System.currentTimeMillis()
-            val isNewEntry = existingJournal == null
-
-            val journalToSave = Journal(
-                id = existingJournal?.id ?: "",
-                title = currentState.title,
-                content = currentMarkdown,
-                emoji = currentState.emoji,
-                images = currentState.images,
-                audios = currentState.audios,
-                location = currentState.location,
-                songDetails = currentState.songDetails,
-                tags = currentState.tags,
-                createdAt = existingJournal?.createdAt ?: currentTime,
-                updatedAt = currentTime,
-                dateTime = currentState.dateTime,
-                isBookmarked = currentState.isBookmarked,
-                isLocked = currentState.isLocked,
-                isArchived = currentState.isArchived,
-                isDraft = true,
-                theme = currentState.theme,
-                font = currentState.font,
-                fontVariation = currentState.fontVariation
-            )
-
-            if (isNewEntry) {
-                val newId = journalRepo.insertJournal(journalToSave)
-                val savedDraft = journalToSave.copy(id = newId)
-                existingJournal = savedDraft
-                sessionCreatedAudioPaths.clear()
-                _state.update { it.copy(journalId = newId, content = currentMarkdown, isDirty = false, isDraft = true) }
-            } else {
-                val imagesToDelete = existingJournal?.images.orEmpty().toSet() - currentState.images.toSet()
-                imagesToDelete.forEach { MediaStorageManager.deleteMedia(it) }
-                val audiosToDelete = existingJournal?.audios.orEmpty().map { it.path }.toSet() - currentState.audios.map { it.path }.toSet()
-                audiosToDelete.forEach { AudioStorageManager.deleteAudio(it) }
-                journalRepo.updateJournal(journalToSave)
-                existingJournal = journalToSave
-                sessionCreatedAudioPaths.clear()
-                _state.update { it.copy(content = currentMarkdown, isDirty = false) }
-            }
-    }
-
-    private fun saveJournal() {
-        viewModelScope.launch {
-            if (_state.value.processingMediaPaths.any { it.startsWith("content://") } || _state.value.processingAudioIds.isNotEmpty()) {
-                _state.first { current -> current.processingMediaPaths.none { it.startsWith("content://") } && current.processingAudioIds.isEmpty() }
-            }
-            val currentState = _state.value
-            val currentTime = System.currentTimeMillis()
-            val isMarkdownEnabled = currentState.isMarkdownEnabled
-            val currentMarkdown = if (isMarkdownEnabled) {
-                if (hyphenState.text.isEmpty() && currentState.content.isNotEmpty()) {
-                    currentState.content
-                } else {
-                    hyphenState.toMarkdown()
-                }
-            } else {
-                currentState.content
-            }
-
-            val existing = existingJournal
-            if (existing != null && !existing.isDraft) {
-                val stateWithMarkdown = currentState.copy(content = currentMarkdown)
-                if (!isDirtyCheck(stateWithMarkdown)) {
-                    _state.update {
-                        it.copy(
-                            isDirty = false,
-                            isDraft = false,
-                            initialFont = it.font,
-                            initialFontVariation = it.fontVariation,
-                            initialTheme = it.theme
-                        )
-                    }
-                    return@launch
-                }
-            }
-
-            val journalToSave = Journal(
-                id = existingJournal?.id ?: "",
-                title = currentState.title,
-                content = currentMarkdown,
-                emoji = currentState.emoji,
-                images = currentState.images,
-                audios = currentState.audios,
-                location = currentState.location,
-                songDetails = currentState.songDetails,
-                tags = currentState.tags,
-                createdAt = existingJournal?.createdAt ?: currentTime,
-                updatedAt = currentTime,
-                dateTime = currentState.dateTime,
-                isBookmarked = currentState.isBookmarked,
-                isLocked = currentState.isLocked,
-                isArchived = currentState.isArchived,
-                isDraft = false,
-                theme = currentState.theme,
-                font = currentState.font,
-                fontVariation = currentState.fontVariation,
-                syncedAt = if (currentState.isLocked) null else existingJournal?.syncedAt,
-                cloudId = if (currentState.isLocked) null else existingJournal?.cloudId
-            )
-
-            if (existingJournal != null) {
-                val audiosToDelete = existingJournal?.audios.orEmpty().map { it.path }.toSet() - currentState.audios.map { it.path }.toSet()
-                audiosToDelete.forEach { AudioStorageManager.deleteAudio(it) }
-                journalRepo.updateJournal(journalToSave)
-                existingJournal = journalToSave
-            } else {
-                val newId = journalRepo.insertJournal(journalToSave)
-                existingJournal = journalToSave.copy(id = newId)
-                _state.update { it.copy(journalId = newId) }
-            }
-            sessionCreatedAudioPaths.clear()
-
+    private suspend fun saveDraftInternal() {
+        saveMutex.withLock {
+            val current = _state.value
+            val markdown = readCurrentContent(current)
+            val isPlus = billingHandler.isPlus.value
+            val saved = persistence.saveDraft(current, markdown, history, isPlus = isPlus) ?: return@withLock
             _state.update {
-                it.copy(
-                    isDirty = false,
-                    isDraft = false,
+                val latestContent = readCurrentContent(it)
+                val updated = it.copy(
+                    journalId = saved.id,
+                    content = if (latestContent == markdown) markdown else it.content,
+                    hasEditorText = if (latestContent == markdown) markdown.isNotBlank() else it.hasEditorText,
                     initialFont = it.font,
                     initialFontVariation = it.fontVariation,
-                    initialTheme = it.theme
+                    initialTheme = it.theme,
+                    isDraft = true
                 )
+                updated.copy(isDirty = persistence.isDirty(updated, latestContent))
             }
         }
     }
 
-    private fun deleteJournal() {
+    private fun saveJournal(onComplete: (() -> Unit)? = null, stripPlusStyling: Boolean = false) {
         viewModelScope.launch {
-            existingJournal?.let { journal ->
-                journalRepo.softDeleteJournal(journal.id)
-            }
-            navigator.navigateBack()
-        }
-    }
-
-    private fun restoreJournal() {
-        viewModelScope.launch {
-            existingJournal?.let { journal ->
-                journalRepo.restoreJournal(journal.id)
-            }
-            navigator.navigateBack()
-        }
-    }
-
-    fun fetchSongDetails(url: String) {
-        viewModelScope.launch {
-            val trimmedUrl = url.trim()
-            if (trimmedUrl.isBlank()) {
-                _uiEvent.send("Link cannot be empty")
-                return@launch
-            }
-            if (!Patterns.WEB_URL.matcher(trimmedUrl).matches()) {
-                _uiEvent.send("Invalid URL format")
-                return@launch
-            }
-            _state.update { it.copy(isFetchingSong = true, songFetchProgress = SongFetchProgress(1, 4, "Resolving song link…")) }
-            songRepo.fetchSongDetailsWithProgress(trimmedUrl).collect { event ->
-                when (event) {
-                    is SongFetchEvent.Progress -> {
-                        _state.update { it.copy(songFetchProgress = SongFetchProgress(event.step, event.totalSteps, event.label)) }
-                    }
-                    is SongFetchEvent.Success -> {
-                        _state.update {
-                            it.copy(
-                                isFetchingSong = false,
-                                songFetchProgress = null,
-                                pendingStagedSong = event.details,
-                                clipTrimmerSong = event.details
-                            )
-                        }
-                    }
-                    is SongFetchEvent.Error -> {
-                        val error = event.exception
-                        val msg = if (error.message?.contains("restricted") == true) {
-                            "Internet access is restricted in settings"
-                        } else {
-                            "Failed to fetch song details"
-                        }
-                        _state.update {
-                            it.copy(
-                                isFetchingSong = false,
-                                songFetchProgress = SongFetchProgress(0, 4, msg, isError = true, errorMessage = msg)
-                            )
-                        }
-                        _uiEvent.send(msg)
-                    }
+            if (_state.value.processingMediaPaths.isNotEmpty() || _state.value.processingAudioIds.isNotEmpty()) {
+                _state.first { cur ->
+                    cur.processingMediaPaths.isEmpty() && cur.processingAudioIds.isEmpty()
                 }
             }
-        }
-    }
-
-    fun attachLocalSong(uri: Uri) {
-        viewModelScope.launch {
-            _state.update { it.copy(isFetchingSong = true, songFetchProgress = SongFetchProgress(1, 2, "Importing audio file…")) }
-            songRepo.attachLocalAudioWithProgress(uri).collect { event ->
-                when (event) {
-                    is SongFetchEvent.Progress -> {
-                        _state.update { it.copy(songFetchProgress = SongFetchProgress(event.step, event.totalSteps, event.label)) }
-                    }
-                    is SongFetchEvent.Success -> {
-                        _state.update {
-                            it.copy(
-                                isFetchingSong = false,
-                                songFetchProgress = null,
-                                pendingStagedSong = event.details,
-                                clipTrimmerSong = event.details
-                            )
-                        }
-                    }
-                    is SongFetchEvent.Error -> {
-                        val msg = "Failed to attach audio: ${event.exception.message ?: "Unknown error"}"
-                        _state.update {
-                            it.copy(
-                                isFetchingSong = false,
-                                songFetchProgress = SongFetchProgress(0, 2, msg, isError = true, errorMessage = msg)
-                            )
-                        }
-                        _uiEvent.send(msg)
-                    }
+            val shouldInvokeComplete = saveMutex.withLock {
+                if (stripPlusStyling) {
+                    recordCheckpoint(captureSnapshot(), true)
+                    styleModifiedByUser = true
+                    _state.update { it.copy(font = null, fontVariation = null, theme = null) }
                 }
+                val current = _state.value
+                val markdown = readCurrentContent(current)
+                val isPlus = billingHandler.isPlus.value
+                val saved = persistence.savePublished(
+                    state = current,
+                    currentMarkdown = markdown,
+                    history = history,
+                    isPlus = isPlus,
+                    stripPlusStyling = stripPlusStyling
+                ) ?: return@withLock true
+                styleModifiedByUser = false
+                _state.update {
+                    val latestContent = readCurrentContent(it)
+                    val updated = it.copy(
+                        journalId = saved.id,
+                        content = if (latestContent == markdown) markdown else it.content,
+                        hasEditorText = if (latestContent == markdown) markdown.isNotBlank() else it.hasEditorText,
+                        isDraft = false,
+                        initialFont = it.font,
+                        initialFontVariation = it.fontVariation,
+                        initialTheme = it.theme
+                    )
+                    updated.copy(isDirty = persistence.isDirty(updated, latestContent))
+                }
+                true
             }
+            if (shouldInvokeComplete) onComplete?.invoke()
         }
     }
 
-    private fun saveClip(startMs: Long, endMs: Long?, songDetails: SongDetails? = null) {
-        val currentSong = songDetails ?: _state.value.clipTrimmerSong ?: _state.value.pendingStagedSong ?: _state.value.songDetails ?: return
-        val updatedSong = currentSong.copy(clipStartMs = startMs, clipEndMs = endMs)
-        updateState { it.copy(songDetails = updatedSong, clipTrimmerSong = null, pendingStagedSong = null) }
+    private fun isDiscreteBoundary(old: String, new: String): Boolean {
+        val diff = abs(new.length - old.length)
+        if (diff > 1) return true
+        val added = new.length > old.length
+        return if (added && new.isNotEmpty()) {
+            val ch = new.last()
+            ch == ' ' || ch == '\n'
+        } else false
     }
 
-    private fun discardChanges() {
-        val existingAudioPaths = existingJournal?.audios.orEmpty().map { it.path }.toSet()
-        val toDelete = sessionCreatedAudioPaths - existingAudioPaths
-        toDelete.forEach { AudioStorageManager.deleteAudio(it) }
-        sessionCreatedAudioPaths.clear()
+    private fun isMutatingAction(action: EditorAction): Boolean = when (action) {
+        is EditorAction.ChangeTitle,
+        is EditorAction.OnPlainTextChanged,
+        is EditorAction.MarkContentDirty,
+        is EditorAction.ChangeEmoji,
+        is EditorAction.ChangeDateTime,
+        EditorAction.Undo,
+        EditorAction.Redo,
+        EditorAction.UndoItems,
+        EditorAction.RedoItems,
+        EditorAction.BeginStyleCustomization,
+        EditorAction.CommitStyleCustomization,
+        is EditorAction.ImportMedia,
+        is EditorAction.RemoveImage,
+        is EditorAction.UpdateMediaLayout,
+        is EditorAction.UpdateTags,
+        is EditorAction.SaveTagCustomization,
+        is EditorAction.SetJournalFont,
+        is EditorAction.SetJournalTheme,
+        is EditorAction.FetchSong,
+        is EditorAction.AttachLocalSong,
+        is EditorAction.SelectLibrarySong,
+        is EditorAction.AddSongToLibrary,
+        is EditorAction.AddAllSongsToLibrary,
+        is EditorAction.RemoveLibrarySong,
+        is EditorAction.SaveLibrarySongMeta,
+        is EditorAction.OpenClipTrimmer,
+        EditorAction.OpenJournalSongEdit,
+        is EditorAction.SaveJournalSongMeta,
+        is EditorAction.SaveClip,
+        EditorAction.RemoveSong,
+        is EditorAction.SetLocation,
+        EditorAction.RemoveLocation,
+        is EditorAction.AddAudio,
+        is EditorAction.ImportAudio,
+        is EditorAction.RemoveAudio,
+        is EditorAction.UpdateAudioTitle,
+        is EditorAction.ReorderAudios,
+        is EditorAction.SaveJournal -> true
+        else -> false
     }
 
     override fun onCleared() {
+        history.clear()
+        persistence.cleanupOnClear(_state.value)
         super.onCleared()
-        if (_state.value.isDirty && !_state.value.isDraft) {
-            discardChanges()
-        }
     }
 }

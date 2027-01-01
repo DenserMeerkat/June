@@ -48,7 +48,15 @@ object SettingsTileRegistry {
                 subtitle = { _, _ -> null },
                 category = "General",
                 keywords = listOf("open", "new", "note", "start", "startup", "always", "editor"),
-                content = { AlwaysOpenNewNoteTile() }
+                content = { NewNoteTile() }
+            ),
+            SettingTile(
+                key = "OPEN_IN_READ_MODE",
+                title = stringResource(R.string.open_in_read_mode),
+                subtitle = { _, _ -> null },
+                category = "General",
+                keywords = listOf("open", "read", "mode", "view", "preview", "editor"),
+                content = { ReadModeTile() }
             ),
             SettingTile(
                 key = "REMINDERS",
@@ -97,16 +105,19 @@ object SettingsTileRegistry {
             ),
             SettingTile(
                 key = "MARKDOWN_EDITOR",
-                title = stringResource(R.string.markdown_editor),
-                subtitle = { context, state ->
-                    if (state.isMarkdownEnabled)
-                        context.getString(R.string.markdown_editor_desc)
-                    else
-                        context.getString(R.string.plain_text_mode)
-                },
+                title = stringResource(R.string.markdown),
+                subtitle = { _, _ -> null },
                 category = "General",
                 keywords = listOf("markdown", "editor", "rich", "text", "format", "plain"),
                 content = { MarkdownEditorTile() }
+            ),
+            SettingTile(
+                key = "EDITOR_TOOLBAR",
+                title = stringResource(R.string.edit_toolbar),
+                subtitle = { _, _ -> null },
+                category = "General",
+                keywords = listOf("editor", "toolbar", "formatting", "buttons", "reorder", "customize", "markdown"),
+                content = { EditorToolbarTile() }
             ),
             SettingTile(
                 key = "KEYBOARD_CAPITALIZATION",
@@ -115,14 +126,6 @@ object SettingsTileRegistry {
                 category = "General",
                 keywords = listOf("keyboard", "capitalization", "casing", "auto", "letters", "sentences"),
                 content = { KeyboardCapitalizationTile() }
-            ),
-            SettingTile(
-                key = "KEYBOARD_AUTOCORRECT",
-                title = stringResource(R.string.keyboard_autocorrect),
-                subtitle = { _, _ -> null },
-                category = "General",
-                keywords = listOf("keyboard", "autocorrect", "correction", "spellcheck", "spelling", "auto"),
-                content = { KeyboardAutocorrectTile() }
             ),
             SettingTile(
                 key = "EDITOR_DIRECTION",

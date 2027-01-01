@@ -29,17 +29,16 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.denser.june.core.R
 import com.denser.june.core.domain.model.JournalAudio
-import com.denser.june.core.media.exif.MediaMetadataReader
 import com.denser.june.core.media.storage.AudioStorageManager
 import com.denser.june.core.utils.FileUtils
-import com.denser.june.presentation.components.JuneBackButton
-import com.denser.june.presentation.components.JuneTopAppBar
+import com.denser.june.playback.PlaybackController
+import com.denser.june.presentation.components.*
 import com.denser.june.presentation.components.sheets.AudioInfoSheet
-import com.denser.june.presentation.screens.editor.EditorAction
-import com.denser.june.presentation.screens.editor.EditorVM
+import com.denser.june.presentation.screens.editor.*
 import com.denser.june.presentation.screens.editor.components.audio.*
-import com.denser.june.presentation.utils.AudioRecordManager
-import com.denser.june.presentation.utils.rememberAudioPlayerState
+import com.denser.june.presentation.utils.*
+import org.koin.compose.koinInject
+import kotlinx.coroutines.*
 import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -52,6 +51,7 @@ fun RecordAudioScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val playbackController = koinInject<PlaybackController>()
 
     val recordManager = remember { AudioRecordManager(context, scope) }
     val isRecording by recordManager.isRecording.collectAsStateWithLifecycle()
@@ -59,8 +59,15 @@ fun RecordAudioScreen(
     val elapsedMillis by recordManager.elapsedMillis.collectAsStateWithLifecycle()
     val amplitudes by recordManager.amplitudes.collectAsStateWithLifecycle()
 
-    var isStudioMode by remember(state.audios) {
-        mutableStateOf(state.audios.isEmpty())
+    val isReadMode = state.isReadMode
+    var isStudioMode by remember(isReadMode) {
+        mutableStateOf(!isReadMode && state.audios.isEmpty())
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.uiEvent.collect { message ->
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
     }
 
     var selectedAudioId by remember {
@@ -92,8 +99,11 @@ fun RecordAudioScreen(
     }
 
     val playerState = rememberAudioPlayerState(
+        audio = activeAudio,
         file = activeAudioFile,
-        initialDurationMs = activeAudio?.durationMs ?: 0L
+        initialDurationMs = activeAudio?.durationMs ?: 0L,
+        journalId = state.journalId,
+        isLocked = state.isLocked
     )
 
     var audioForInfo by remember { mutableStateOf<JournalAudio?>(null) }
@@ -183,9 +193,7 @@ fun RecordAudioScreen(
     }
 
     fun startRecordingWithPermission() {
-        if (playerState.isPlaying) {
-            playerState.onPlayPause()
-        }
+        playbackController.pause()
         val isGranted = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.RECORD_AUDIO
@@ -199,15 +207,17 @@ fun RecordAudioScreen(
     }
 
     fun stopAndSaveRecording() {
-        val recordedFile = recordManager.stop()
-        if (recordedFile != null) {
-            val sampledWaveform = sampleAmplitudes(amplitudes, 80)
-            val savedAudio = AudioStorageManager.saveRecordedAudio(
-                context = context,
-                tempFile = recordedFile,
-                title = null,
-                waveform = sampledWaveform
-            )
+        val recordedFile = recordManager.stop() ?: return
+        val sampledWaveform = sampleAmplitudes(amplitudes, 80)
+        scope.launch {
+            val savedAudio = withContext(Dispatchers.IO) {
+                AudioStorageManager.saveRecordedAudio(
+                    context = context,
+                    tempFile = recordedFile,
+                    title = null,
+                    waveform = sampledWaveform
+                )
+            }
             if (savedAudio != null) {
                 viewModel.onAction(EditorAction.AddAudio(savedAudio))
                 selectedAudioId = savedAudio.id
@@ -232,6 +242,7 @@ fun RecordAudioScreen(
     }
 
     val screenTitle = when {
+        isReadMode -> stringResource(R.string.audio_notes)
         isRecording -> "Recording…"
         isStudioMode || activeAudio == null -> stringResource(R.string.record_audio)
         else -> stringResource(R.string.audio_notes)
@@ -255,7 +266,9 @@ fun RecordAudioScreen(
                     })
                 },
                 actions = {
-                    if (isRecording) {
+                    if (isReadMode) {
+                        Unit
+                    } else if (isRecording) {
                         OutlinedButton(
                             onClick = {
                                 recordManager.cancel()
@@ -320,7 +333,7 @@ fun RecordAudioScreen(
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            val showRecordingStudio = isRecording || isStudioMode || activeAudio == null
+            val showRecordingStudio = !isReadMode && (isRecording || isStudioMode || activeAudio == null)
 
             AnimatedContent(
                 targetState = showRecordingStudio,
@@ -354,7 +367,8 @@ fun RecordAudioScreen(
                         onDeleteAudio = { id -> handleDeleteAudio(id) },
                         onAudioInfo = { audio -> audioForInfo = audio },
                         onUpdateTitle = { id, newTitle -> viewModel.onAction(EditorAction.UpdateAudioTitle(id, newTitle)) },
-                        processingAudioIds = state.processingAudioIds
+                        processingAudioIds = state.processingAudioIds,
+                        readOnly = isReadMode
                     )
                 }
             }

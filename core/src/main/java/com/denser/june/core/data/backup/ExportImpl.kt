@@ -8,6 +8,7 @@ import com.denser.june.core.domain.backup.PreBackupCounts
 import com.denser.june.core.domain.backup.SettingsBackupRepo
 import com.denser.june.core.domain.logging.AppLogger
 import com.denser.june.core.domain.model.Journal
+import com.denser.june.core.domain.model.normalizeMediaLayoutForSync
 import com.denser.june.core.domain.repository.JournalRepository
 import com.denser.june.core.domain.sync.*
 import com.denser.june.core.media.storage.TagMediaStorage
@@ -242,13 +243,21 @@ internal class BackupExporter(
                         localPreviewPath = journal.songDetails.localPreviewPath?.let { File(it).name },
                         localThumbnailPath = journal.songDetails.localThumbnailPath?.let { File(it).name }
                     )
+                    val sanitizedSongs = journal.songs.map { song ->
+                        song.copy(
+                            localPreviewPath = song.localPreviewPath?.let { File(it).name },
+                            localThumbnailPath = song.localThumbnailPath?.let { File(it).name }
+                        )
+                    }
                     val sanitizedAudios = journal.audios.map { audio ->
                         audio.copy(path = File(audio.path).name)
                     }
                     val sanitizedJournal = journal.copy(
                         images = journal.images.map { File(it).name },
                         audios = sanitizedAudios,
-                        songDetails = sanitizedSong
+                        songDetails = sanitizedSong,
+                        songs = sanitizedSongs,
+                        mediaLayout = normalizeMediaLayoutForSync(journal.mediaLayout)
                     )
                     val journalJson = Json.Default.encodeToString(Journal.serializer(), sanitizedJournal)
                     val journalEntry = ZipEntry("journals/${journal.id}.json")

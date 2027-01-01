@@ -19,6 +19,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.denser.june.core.R
 import com.denser.june.core.domain.model.Journal
+import com.denser.june.core.domain.model.firstMediaPath
+import com.denser.june.core.domain.model.reconcileMediaLayout
 import com.denser.june.presentation.components.RestrictedAsyncImage
 
 @Composable
@@ -27,7 +29,7 @@ fun JournalThumbnail(
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     shape: RoundedCornerShape = RoundedCornerShape(16.dp),
-    mediaOperations: MediaOperations = remember { MediaOperations(onMediaClick = null) }
+    mediaOperations: ItemActions = remember { ItemActions(onMediaClick = null) }
 ) {
     val songDetails = journal.songDetails
 
@@ -38,8 +40,22 @@ fun JournalThumbnail(
     ) {
         when {
             journal.images.isNotEmpty() -> {
-                JournalMosaicCard(
-                    mediaList = listOf(journal.images.last()),
+                val coverPath = remember(journal.images, journal.mediaLayout) {
+                    if (journal.mediaLayout == null) {
+                        journal.images.last()
+                    } else {
+                        val blocks = reconcileMediaLayout(
+                            images = journal.images,
+                            audios = journal.audios,
+                            songDetails = journal.songDetails,
+                            location = journal.location,
+                            savedLayout = journal.mediaLayout
+                        )
+                        firstMediaPath(blocks, journal.images) ?: journal.images.last()
+                    }
+                }
+                MosaicCard(
+                    mediaList = listOf(coverPath),
                     enablePlayback = false,
                     modifier = Modifier.fillMaxSize(),
                     operations = mediaOperations,

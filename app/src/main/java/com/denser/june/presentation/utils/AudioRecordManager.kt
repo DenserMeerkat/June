@@ -1,24 +1,19 @@
 package com.denser.june.presentation.utils
 
 import android.content.Context
-import android.media.MediaRecorder
+import android.media.*
 import android.os.Build
 import com.denser.june.core.media.storage.AudioStorageManager
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
 import java.io.File
 
 class AudioRecordManager(
     private val context: Context,
     private val scope: CoroutineScope
 ) {
+    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    private var focusRequest: AudioFocusRequest? = null
     private var mediaRecorder: MediaRecorder? = null
     private var currentOutputFile: File? = null
     private var tickerJob: Job? = null
@@ -38,6 +33,7 @@ class AudioRecordManager(
     fun start(): Boolean {
         return try {
             cancel()
+            requestAudioFocus()
             val outputFile = AudioStorageManager.createTempAudioFile(context)
             currentOutputFile = outputFile
 
@@ -77,10 +73,9 @@ class AudioRecordManager(
     fun pause() {
         if (!_isRecording.value || _isPaused.value) return
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                mediaRecorder?.pause()
-                _isPaused.value = true
-            }
+            mediaRecorder?.pause()
+            _isPaused.value = true
+            abandonAudioFocus()
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -89,10 +84,9 @@ class AudioRecordManager(
     fun resume() {
         if (!_isRecording.value || !_isPaused.value) return
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                mediaRecorder?.resume()
-                _isPaused.value = false
-            }
+            requestAudioFocus()
+            mediaRecorder?.resume()
+            _isPaused.value = false
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -102,6 +96,7 @@ class AudioRecordManager(
         if (!_isRecording.value) return null
         tickerJob?.cancel()
         tickerJob = null
+        abandonAudioFocus()
 
         return try {
             mediaRecorder?.apply {
@@ -126,6 +121,7 @@ class AudioRecordManager(
     fun cancel() {
         tickerJob?.cancel()
         tickerJob = null
+        abandonAudioFocus()
         try {
             mediaRecorder?.apply {
                 reset()
@@ -143,6 +139,23 @@ class AudioRecordManager(
         _isPaused.value = false
         _elapsedMillis.value = 0L
         _amplitudes.value = emptyList()
+    }
+
+    private fun requestAudioFocus() {
+        val attributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
+        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
+            .setAudioAttributes(attributes)
+            .build()
+        focusRequest = request
+        audioManager?.requestAudioFocus(request)
+    }
+
+    private fun abandonAudioFocus() {
+        focusRequest?.let { audioManager?.abandonAudioFocusRequest(it) }
+        focusRequest = null
     }
 
     private fun startTicker() {
@@ -169,4 +182,3 @@ class AudioRecordManager(
         }
     }
 }
-

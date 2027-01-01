@@ -32,7 +32,7 @@ sealed interface Route : NavKey {
     ) : Route, HomeSplitEntry
 
     @Serializable
-    data class JournalMedia(val journalId: String) : Route, HomeSplitEntry
+    data class Items(val journalId: String) : Route, HomeSplitEntry
 
     @Serializable
     data object AddSong : Route, HomeSplitEntry

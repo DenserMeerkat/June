@@ -169,9 +169,8 @@
     <string name="compress_videos">Сжимать видео</string>
     <string name="compress_audio">Сжимать аудио</string>
     <string name="importing_audio">Импорт аудио…</string>
-    <string name="markdown_editor">Редактор Markdown</string>
-    <string name="markdown_editor_desc">Поддержка форматирования Markdown и панель инструментов</string>
-    <string name="plain_text_mode">Режим простого текста</string>
+    <string name="markdown">Markdown</string>
+    <string name="edit_toolbar">Изменить панель инструментов</string>
     <string name="reminders">Напоминания</string>
     <string name="reminders_desc">Уведомления о ведении дневника</string>
     <string name="start_of_week">Первый день недели</string>

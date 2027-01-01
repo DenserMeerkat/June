@@ -160,6 +160,8 @@ fun JuneConnectedActionBar(
     checkedContainerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     checkedContentColor: Color = MaterialTheme.colorScheme.primary,
     contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    disabledContainerColor: Color = containerColor.copy(alpha = 0.55f),
+    disabledContentColor: Color = contentColor.copy(alpha = 0.38f),
     destructiveColor: Color = MaterialTheme.colorScheme.error,
     buttonHeight: Dp = 36.dp,
     iconOnlyWidth: Dp = 42.dp,
@@ -206,7 +208,9 @@ fun JuneConnectedActionBar(
                             containerColor = containerColor,
                             contentColor = itemContentColor,
                             checkedContainerColor = itemCheckedContainerColor,
-                            checkedContentColor = itemContentColor
+                            checkedContentColor = itemContentColor,
+                            disabledContainerColor = disabledContainerColor,
+                            disabledContentColor = disabledContentColor
                         ),
                         contentPadding = if (action.label != null) {
                             PaddingValues(horizontal = 12.dp, vertical = 0.dp)

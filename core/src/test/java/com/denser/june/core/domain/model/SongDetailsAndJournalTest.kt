@@ -2,6 +2,8 @@ package com.denser.june.core.domain.model
 
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -69,5 +71,27 @@ class SongDetailsAndJournalTest {
 
         assertEquals(journal1.computeContentHash(), journal2.computeContentHash())
         assertTrue(journal1.isContentEqualTo(journal2))
+    }
+
+    @Test
+    fun testJournalLocationsHashAndEqualityCompatibility() {
+        val loc1 = JournalLocation(latitude = 12.9716, longitude = 77.5946, name = "Park")
+        val loc2 = JournalLocation(latitude = 13.0827, longitude = 80.2707, name = "Beach")
+        val base = Journal(
+            id = "j-loc",
+            title = "Trip",
+            content = "Notes",
+            createdAt = 1000L,
+            updatedAt = 2000L,
+            dateTime = 1000L,
+            location = loc1
+        )
+        val mirrored = base.copy(locations = listOf(loc1))
+        val multi = base.copy(locations = listOf(loc1, loc2))
+
+        assertEquals(base.computeContentHash(), mirrored.computeContentHash())
+        assertTrue(base.isContentEqualTo(mirrored))
+        assertNotEquals(base.computeContentHash(), multi.computeContentHash())
+        assertFalse(base.isContentEqualTo(multi))
     }
 }

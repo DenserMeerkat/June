@@ -24,16 +24,16 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.*
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.PlayerView
+import androidx.media3.ui.*
 import com.denser.june.core.R
 import com.denser.june.core.utils.toHoursMinutesSeconds
-import com.denser.june.presentation.utils.rememberJuneHaptics
-import com.denser.june.presentation.utils.rememberManagedExoPlayer
+import com.denser.june.playback.PlaybackController
+import com.denser.june.presentation.utils.*
 import kotlinx.coroutines.delay
-import kotlin.math.abs
-import kotlin.math.sqrt
+import org.koin.compose.koinInject
+import kotlin.math.*
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -46,8 +46,10 @@ fun JuneVideoPlayer(
     isInfoVisible: Boolean = false,
     isCompressMode: Boolean = false,
     onZoomChanged: ((Boolean) -> Unit)? = null,
-    isDarkTheme: Boolean = true
+    isDarkTheme: Boolean = true,
+    isCurrentPage: Boolean = true
 ) {
+    val playbackController = koinInject<PlaybackController>()
     var isPlaying by remember { mutableStateOf(false) }
     var wasPlayingBeforeInfo by remember { mutableStateOf(false) }
     var isMuted by remember { mutableStateOf(true) }
@@ -64,7 +66,7 @@ fun JuneVideoPlayer(
         onIsPlayingChanged = { isPlaying = it }
     )
 
-    LaunchedEffect(isInfoVisible) {
+    LaunchedEffect(isInfoVisible, isCompressMode) {
         if (isInfoVisible) {
             zoomScale = 1f
             panOffsetX = 0f
@@ -74,6 +76,9 @@ fun JuneVideoPlayer(
                 wasPlayingBeforeInfo = true
                 exoPlayer.pause()
             }
+        } else if (isCompressMode) {
+            wasPlayingBeforeInfo = false
+            exoPlayer.pause()
         } else {
             if (wasPlayingBeforeInfo) {
                 wasPlayingBeforeInfo = false
@@ -82,13 +87,35 @@ fun JuneVideoPlayer(
         }
     }
 
+    LaunchedEffect(isCurrentPage) {
+        if (!isCurrentPage && (exoPlayer.playWhenReady || exoPlayer.isPlaying)) {
+            exoPlayer.pause()
+        }
+    }
+
     LaunchedEffect(playWhenReady) {
         exoPlayer.playWhenReady = playWhenReady
-        if (playWhenReady) exoPlayer.play() else exoPlayer.pause()
+        if (playWhenReady) {
+            if (!isMuted) playbackController.pause()
+            exoPlayer.play()
+        } else {
+            exoPlayer.pause()
+        }
     }
 
     LaunchedEffect(isMuted) {
         exoPlayer.volume = if (isMuted) 0f else 1f
+        val attrs = AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+            .build()
+        exoPlayer.setAudioAttributes(attrs, !isMuted)
+    }
+
+    LaunchedEffect(isPlaying, isMuted) {
+        if (!isMuted && isPlaying) {
+            playbackController.pause()
+        }
     }
 
     LaunchedEffect(exoPlayer) {
@@ -346,6 +373,7 @@ fun JuneVideoPlayer(
                             IconButton(
                                 onClick = {
                                     isMuted = !isMuted
+                                    if (!isMuted && isPlaying) playbackController.pause()
                                     onVisibilityChange(true)
                                 },
                                 modifier = Modifier.size(48.dp),
