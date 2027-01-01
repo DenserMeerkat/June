@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
@@ -24,6 +25,7 @@ import androidx.compose.ui.res.*
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.*
@@ -97,6 +99,21 @@ fun EditorScreen(
     var activeStylePanel by remember { mutableStateOf<EditorStylePanel?>(null) }
     var editorColorTab by rememberSaveable { mutableStateOf(ColorTab.COLOR) }
     var previewSlideKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var lastLoadedJournalId by remember { mutableStateOf(state.journalId) }
+
+    LaunchedEffect(state.journalId) {
+        val prevId = lastLoadedJournalId
+        val nextId = state.journalId
+        if (prevId != null && nextId != null && prevId != nextId) {
+            scrollState.scrollTo(0)
+            previewSlideKey = null
+            dialogState.previewTag = null
+            dialogState.infoSong = null
+            dialogState.infoAudio = null
+            dialogState.infoMediaPath = null
+        }
+        lastLoadedJournalId = nextId
+    }
 
     val isFontMode = activeStylePanel == EditorStylePanel.Font
     val isColorMode = activeStylePanel == EditorStylePanel.Theme
@@ -436,33 +453,41 @@ fun EditorScreen(
                                     )
 
                                     CompositionLocalProvider(LocalLayoutDirection provides editorDirection) {
-                                        BasicTextField(
-                                            value = state.title,
-                                            onValueChange = { viewModel.onAction(EditorAction.ChangeTitle(it)) },
-                                            readOnly = state.isReadMode || isCustomizing,
-                                            textStyle = titleTextStyle.copy(color = MaterialTheme.colorScheme.onSurface),
-                                            cursorBrush = SolidColor(
-                                                if (state.isReadMode || isCustomizing) Color.Transparent else MaterialTheme.colorScheme.primary
-                                            ),
-                                            keyboardOptions = KeyboardOptions(
-                                                capitalization = if (state.isKeyboardCapitalizationEnabled) KeyboardCapitalization.Sentences else KeyboardCapitalization.None
-                                            ),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
-                                            decorationBox = { innerTextField ->
-                                                Box(contentAlignment = Alignment.CenterStart) {
-                                                    if (state.title.isEmpty() && !state.isReadMode) {
-                                                        Text(
-                                                            text = stringResource(R.string.add_title),
-                                                            style = titleTextStyle,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                                                        )
-                                                    }
-                                                    innerTextField()
-                                                }
+                                        Box(
+                                            modifier = if (state.isReadMode || isCustomizing) {
+                                                Modifier.suppressBringIntoView()
+                                            } else {
+                                                Modifier
                                             }
-                                        )
+                                        ) {
+                                            BasicTextField(
+                                                value = state.title,
+                                                onValueChange = { viewModel.onAction(EditorAction.ChangeTitle(it)) },
+                                                readOnly = state.isReadMode || isCustomizing,
+                                                textStyle = titleTextStyle.copy(color = MaterialTheme.colorScheme.onSurface),
+                                                cursorBrush = SolidColor(
+                                                    if (state.isReadMode || isCustomizing) Color.Transparent else MaterialTheme.colorScheme.primary
+                                                ),
+                                                keyboardOptions = KeyboardOptions(
+                                                    capitalization = if (state.isKeyboardCapitalizationEnabled) KeyboardCapitalization.Sentences else KeyboardCapitalization.None
+                                                ),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
+                                                decorationBox = { innerTextField ->
+                                                    Box(contentAlignment = Alignment.CenterStart) {
+                                                        if (state.title.isEmpty() && !state.isReadMode) {
+                                                            Text(
+                                                                text = stringResource(R.string.add_title),
+                                                                style = titleTextStyle,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                                            )
+                                                        }
+                                                        innerTextField()
+                                                    }
+                                                }
+                                            )
+                                        }
                                     }
 
                                     AnimatedVisibility(
@@ -605,43 +630,25 @@ fun EditorScreen(
                             modifier = Modifier.align(Alignment.BottomCenter)
                         )
 
-                        val haptics = rememberJuneHaptics()
-                        val fabSpatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
-                        val fabEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-                        val fabDesc = stringResource(if (state.isDeleted) R.string.action_restore else R.string.action_edit)
-                        AnimatedVisibility(
+                        ReadModeBottomControls(
                             visible = state.isReadMode && !isCustomizing,
-                            enter = scaleIn(fabSpatial, initialScale = 0.7f) + fadeIn(fabEffects),
-                            exit = scaleOut(fabSpatial, targetScale = 0.7f) + fadeOut(fabEffects),
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .navigationBarsPadding()
-                                .padding(end = 16.dp, bottom = 16.dp)
-                        ) {
-                            JuneTooltip(text = fabDesc) {
-                                FloatingActionButton(
-                                    onClick = {
-                                        haptics.confirm()
-                                        if (state.isDeleted) {
-                                            viewModel.onAction(EditorAction.RestoreJournal)
-                                        } else {
-                                            viewModel.onAction(EditorAction.EnterEditMode)
-                                        }
-                                    },
-                                    shape = MaterialShapes.Square.toShape(),
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                ) {
-                                    Icon(
-                                        painter = painterResource(
-                                            if (state.isDeleted) R.drawable.replay_24px else R.drawable.edit_square_24px
-                                        ),
-                                        contentDescription = fabDesc,
-                                        modifier = Modifier.size(24.dp)
-                                    )
+                            showEntryNav = state.showBottomEntryNav,
+                            isDeleted = state.isDeleted,
+                            hasPrevious = state.previousJournalId != null,
+                            hasNext = state.nextJournalId != null,
+                            onPreviousClick = { viewModel.onAction(EditorAction.OpenPreviousJournal) },
+                            onNextClick = { viewModel.onAction(EditorAction.OpenNextJournal) },
+                            onPrimaryClick = {
+                                if (state.isDeleted) {
+                                    viewModel.onAction(EditorAction.RestoreJournal)
+                                } else {
+                                    viewModel.onAction(EditorAction.EnterEditMode)
                                 }
-                            }
-                        }
+                            },
+                            modifier = Modifier.align(
+                                if (state.showBottomEntryNav) Alignment.BottomCenter else Alignment.BottomEnd
+                            )
+                        )
 
                         StylePanelSheet(
                             visible = isFontMode,
@@ -891,6 +898,192 @@ private fun StylePanelSheet(
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ReadModeBottomControls(
+    visible: Boolean,
+    showEntryNav: Boolean,
+    isDeleted: Boolean,
+    hasPrevious: Boolean,
+    hasNext: Boolean,
+    onPreviousClick: () -> Unit,
+    onNextClick: () -> Unit,
+    onPrimaryClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptics = rememberJuneHaptics()
+    val fabSpatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val fabEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val primaryDesc = stringResource(if (isDeleted) R.string.action_restore else R.string.action_edit)
+    val prevDesc = stringResource(R.string.previous)
+    val nextDesc = stringResource(R.string.next)
+    val interactionSources = remember { List(3) { MutableInteractionSource() } }
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = scaleIn(fabSpatial, initialScale = 0.7f) + fadeIn(fabEffects),
+        exit = scaleOut(fabSpatial, targetScale = 0.7f) + fadeOut(fabEffects),
+        modifier = modifier
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 16.dp)
+    ) {
+        if (showEntryNav) {
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                val compact = maxWidth < 340.dp || LocalDensity.current.fontScale >= 1.5f
+                val navColors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.4f),
+                    disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f)
+                )
+
+                ButtonGroup(
+                    overflowIndicator = {},
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .widthIn(max = 360.dp)
+                        .fillMaxWidth()
+                        .height(48.dp)
+                ) {
+                    entryNavButton(
+                        iconRes = R.drawable.chevron_left_24px,
+                        contentDescription = prevDesc,
+                        enabled = hasPrevious,
+                        interactionSource = interactionSources[0],
+                        colors = navColors,
+                        onClick = {
+                            haptics.tick()
+                            onPreviousClick()
+                        }
+                    )
+
+                    customItem(
+                        buttonGroupContent = {
+                            Button(
+                                onClick = {
+                                    haptics.confirm()
+                                    onPrimaryClick()
+                                },
+                                interactionSource = interactionSources[1],
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                ),
+                                elevation = null,
+                                contentPadding = PaddingValues(0.dp),
+                                modifier = Modifier
+                                    .weight(if (compact) 1.4f else 1.8f)
+                                    .fillMaxHeight()
+                                    .animateWidth(interactionSources[1])
+                            ) {
+                                if (compact) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.edit_square_24px),
+                                        contentDescription = primaryDesc,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                } else {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.edit_square_24px),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Text(
+                                            text = primaryDesc,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                        menuContent = {}
+                    )
+
+                    entryNavButton(
+                        iconRes = R.drawable.chevron_right_24px,
+                        contentDescription = nextDesc,
+                        enabled = hasNext,
+                        interactionSource = interactionSources[2],
+                        colors = navColors,
+                        onClick = {
+                            haptics.tick()
+                            onNextClick()
+                        }
+                    )
+                }
+            }
+        } else {
+            JuneTooltip(text = primaryDesc) {
+                FloatingActionButton(
+                    onClick = {
+                        haptics.confirm()
+                        onPrimaryClick()
+                    },
+                    shape = MaterialShapes.Square.toShape(),
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                ) {
+                    Icon(
+                        painter = painterResource(
+                            if (isDeleted) R.drawable.replay_24px else R.drawable.edit_square_24px
+                        ),
+                        contentDescription = primaryDesc,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private fun ButtonGroupScope.entryNavButton(
+    iconRes: Int,
+    contentDescription: String,
+    enabled: Boolean,
+    interactionSource: MutableInteractionSource,
+    colors: ButtonColors,
+    onClick: () -> Unit
+) {
+    customItem(
+        buttonGroupContent = {
+            FilledTonalButton(
+                onClick = onClick,
+                enabled = enabled,
+                interactionSource = interactionSource,
+                shape = CircleShape,
+                colors = colors,
+                elevation = null,
+                contentPadding = PaddingValues(0.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .animateWidth(interactionSource)
+            ) {
+                Icon(
+                    painter = painterResource(iconRes),
+                    contentDescription = contentDescription,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        },
+        menuContent = {}
+    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

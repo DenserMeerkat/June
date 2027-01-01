@@ -176,7 +176,7 @@ class SettingsBackupTest {
         assertTrue(result.isSuccess)
         assertEquals(BinRetention.THIRTY_DAYS, fakeJournalPrefs.binRetention().first())
         assertTrue(fakeJournalPrefs.isHapticFeedbackEnabled().first())
-        assertFalse(fakeJournalPrefs.openInReadMode().first())
+        assertTrue(fakeJournalPrefs.openInReadMode().first())
     }
 
     @Test
@@ -387,7 +387,7 @@ class SettingsBackupTest {
         private val _maptilerKey = MutableStateFlow(maptilerKey)
         private val _stadiaKey = MutableStateFlow(stadiaKey)
         private val _alwaysOpenNote = MutableStateFlow(false)
-        private val _openInReadMode = MutableStateFlow(false)
+        private val _openInReadMode = MutableStateFlow(true)
         private val _capitalization = MutableStateFlow(true)
         private val _layoutDirection = MutableStateFlow(EditorLayoutDirection.AUTO)
         private val _toolbarConfig = MutableStateFlow(EditorToolbarConfig.DEFAULT)

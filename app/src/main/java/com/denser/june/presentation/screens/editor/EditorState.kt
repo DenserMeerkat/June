@@ -34,6 +34,8 @@ data class EditorState(
     val isDirty: Boolean = false,
     val isDraft: Boolean = true,
     val isReadMode: Boolean = false,
+    val previousJournalId: String? = null,
+    val nextJournalId: String? = null,
     val enteredEditFromRead: Boolean = false,
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
@@ -68,6 +70,10 @@ data class EditorState(
     val isFontDirty: Boolean get() = font != initialFont || fontVariation != initialFontVariation
     val isThemeDirty: Boolean get() = theme != initialTheme
     val isPlusStylingActive: Boolean get() = font != null || fontVariation != null || theme != null
+    val showBottomEntryNav: Boolean
+        get() = isReadMode &&
+            !isDeleted &&
+            (previousJournalId != null || nextJournalId != null)
     val showSaveButton: Boolean get() = !isReadMode && !isLoading && if (isDraft) hasContent else isDirty
     val showEditDoneButton: Boolean
         get() = !isReadMode &&

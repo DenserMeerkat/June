@@ -90,7 +90,8 @@ fun EditorBottomBar(
     val scrimAlpha by animateFloatAsState(
         targetValue = when {
             isCustomizing || isImeDocked -> 0f
-            isReadMode -> 0.65f
+            isReadMode && !state.showBottomEntryNav -> 0.65f
+            isReadMode -> 0.9f
             else -> 1f
         },
         animationSpec = fastEffects,
@@ -107,7 +108,7 @@ fun EditorBottomBar(
             1f to surfaceColor
         )
     }
-    val scrimHeight = if (isReadMode) navBottom + 28.dp else navBottom + 92.dp
+    val scrimHeight = if (isReadMode && !state.showBottomEntryNav) navBottom + 28.dp else navBottom + 92.dp
 
     Box(
         modifier = modifier.fillMaxWidth(),

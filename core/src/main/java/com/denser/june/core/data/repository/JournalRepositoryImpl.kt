@@ -67,6 +67,12 @@ class JournalRepositoryImpl(
         return journalDao.getLatestJournal()?.asDomain()
     }
 
+    override fun observePreviousJournalId(id: String, dateTime: Long, createdAt: Long, isLocked: Boolean): Flow<String?> =
+        journalDao.observePreviousJournalId(id, dateTime, createdAt, isLocked).distinctUntilChanged()
+
+    override fun observeNextJournalId(id: String, dateTime: Long, createdAt: Long, isLocked: Boolean): Flow<String?> =
+        journalDao.observeNextJournalId(id, dateTime, createdAt, isLocked).distinctUntilChanged()
+
     override fun getJournalsByDateRange(startDate: Long, endDate: Long): Flow<List<Journal>> {
         return journalDao.getJournalsByDateRange(startDate, endDate).map { it.asDomain() }
     }

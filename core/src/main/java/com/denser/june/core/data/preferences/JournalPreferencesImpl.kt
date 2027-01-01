@@ -217,7 +217,7 @@ class JournalPreferencesImpl(
     }
 
     override fun openInReadMode(): Flow<Boolean> = dataStore.data
-        .map { preferences -> preferences[OPEN_IN_READ_MODE] ?: false }
+        .map { preferences -> preferences[OPEN_IN_READ_MODE] ?: true }
 
     override suspend fun setOpenInReadMode(enabled: Boolean) {
         dataStore.edit { preferences ->

@@ -173,7 +173,11 @@ fun JuneApp(
                             if (rawIndex != -1) {
                                 val editorIndex = trimSecondaryAfterEditor(rawIndex)
                                 if (target != null) {
-                                    backStack[editorIndex] = target
+                                    if (backStack[editorIndex] == target && target.journalId != null) {
+                                        editorSwitchCoordinator.activeEditorVM?.reloadJournal(target.journalId)
+                                    } else {
+                                        backStack[editorIndex] = target
+                                    }
                                 } else {
                                     backStack[editorIndex] = newAutoDockedEditor()
                                 }

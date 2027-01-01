@@ -47,6 +47,32 @@ interface JournalDao {
     @Query("SELECT * FROM journals WHERE deletedAt IS NULL ORDER BY dateTime DESC, createdAt DESC LIMIT 1")
     suspend fun getLatestJournal(): JournalEntity?
 
+    @Query("""
+        SELECT id FROM journals
+        WHERE deletedAt IS NULL AND isDraft = 0 AND isLocked = :isLocked
+          AND (
+            dateTime < :dateTime
+            OR (dateTime = :dateTime AND createdAt < :createdAt)
+            OR (dateTime = :dateTime AND createdAt = :createdAt AND id < :id)
+          )
+        ORDER BY dateTime DESC, createdAt DESC, id DESC
+        LIMIT 1
+    """)
+    fun observePreviousJournalId(id: String, dateTime: Long, createdAt: Long, isLocked: Boolean): Flow<String?>
+
+    @Query("""
+        SELECT id FROM journals
+        WHERE deletedAt IS NULL AND isDraft = 0 AND isLocked = :isLocked
+          AND (
+            dateTime > :dateTime
+            OR (dateTime = :dateTime AND createdAt > :createdAt)
+            OR (dateTime = :dateTime AND createdAt = :createdAt AND id > :id)
+          )
+        ORDER BY dateTime ASC, createdAt ASC, id ASC
+        LIMIT 1
+    """)
+    fun observeNextJournalId(id: String, dateTime: Long, createdAt: Long, isLocked: Boolean): Flow<String?>
+
     @Query("SELECT * FROM journals WHERE deletedAt IS NULL AND isLocked = 0 AND title LIKE '%' || :query || '%' ")
     fun searchJournal(query: String): Flow<List<JournalEntity>>
 

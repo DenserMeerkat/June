@@ -46,7 +46,7 @@ data class SettingsState(
     val mapTheme: MapTheme = MapTheme.APP,
     val isMarkdownEnabled: Boolean = true,
     val alwaysOpenNewNote: Boolean = false,
-    val openInReadMode: Boolean = false,
+    val openInReadMode: Boolean = true,
     val isKeyboardCapitalizationEnabled: Boolean = true,
     val editorToolbarConfig: EditorToolbarConfig = EditorToolbarConfig.DEFAULT,
     val editorLayoutDirection: EditorLayoutDirection = EditorLayoutDirection.AUTO,

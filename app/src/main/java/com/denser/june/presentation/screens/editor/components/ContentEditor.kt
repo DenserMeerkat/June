@@ -11,7 +11,11 @@ import androidx.compose.ui.*
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.*
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.relocation.BringIntoViewModifierNode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.*
@@ -115,16 +119,16 @@ fun ContentEditor(
         )
 
         val interactionSource = remember { MutableInteractionSource() }
-        val boxModifier = if (!readOnly && !blockAllTouch) {
-            modifier.clickable(
+        val boxModifier = when {
+            !readOnly && !blockAllTouch -> modifier.clickable(
                 interactionSource = interactionSource,
                 indication = null
             ) {
                 focusRequester.requestFocus()
                 keyboardController?.show()
             }
-        } else {
-            modifier
+            readOnly -> modifier.suppressBringIntoView()
+            else -> modifier
         }
 
         Box(modifier = boxModifier) {
@@ -289,4 +293,21 @@ fun ContentEditor(
             }
         }
     }
+}
+
+internal fun Modifier.suppressBringIntoView(): Modifier = this then SuppressBringIntoViewElement
+
+private data object SuppressBringIntoViewElement : ModifierNodeElement<SuppressBringIntoViewNode>() {
+    override fun create() = SuppressBringIntoViewNode()
+    override fun update(node: SuppressBringIntoViewNode) = Unit
+    override fun InspectorInfo.inspectableProperties() {
+        name = "suppressBringIntoView"
+    }
+}
+
+private class SuppressBringIntoViewNode : Modifier.Node(), BringIntoViewModifierNode {
+    override suspend fun bringIntoView(
+        childCoordinates: LayoutCoordinates,
+        boundsProvider: () -> Rect?
+    ) = Unit
 }

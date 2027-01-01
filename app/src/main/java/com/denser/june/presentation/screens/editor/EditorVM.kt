@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.*
 import kotlin.math.abs
 
-@OptIn(FlowPreview::class)
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class EditorVM(
     initialRoute: Route.Editor? = null,
     private val context: Context,
@@ -60,6 +60,8 @@ class EditorVM(
         TextRange((initialRoute?.initialContent ?: "").length)
     )
     private var searchTagsJob: Job? = null
+    private var loadJournalJob: Job? = null
+    private var inFlightSwitchId: String? = null
 
     private val _state = MutableStateFlow(
         run {
@@ -134,6 +136,34 @@ class EditorVM(
                     )
                 }
             }
+        }
+
+        viewModelScope.launch {
+            _state
+                .map { s ->
+                    if (s.journalId.isNullOrBlank() || s.isDraft || s.isDeleted) {
+                        null
+                    } else {
+                        AdjacentQueryKey(s.journalId, s.dateTime, s.createdAt, s.isLocked)
+                    }
+                }
+                .distinctUntilChanged()
+                .flatMapLatest { key ->
+                    if (key == null) {
+                        flowOf(null to null)
+                    } else {
+                        combine(
+                            journalRepo.observePreviousJournalId(key.id, key.dateTime, key.createdAt, key.isLocked),
+                            journalRepo.observeNextJournalId(key.id, key.dateTime, key.createdAt, key.isLocked)
+                        ) { prev, next -> prev to next }
+                    }
+                }
+                .collect { (prev, next) ->
+                    _state.update {
+                        if (it.previousJournalId == prev && it.nextJournalId == next) it
+                        else it.copy(previousJournalId = prev, nextJournalId = next)
+                    }
+                }
         }
 
         viewModelScope.launch {
@@ -391,6 +421,8 @@ class EditorVM(
                     navigator.navigateBack()
                 }
             }
+            is EditorAction.OpenPreviousJournal -> switchAdjacentJournal(_state.value.previousJournalId)
+            is EditorAction.OpenNextJournal -> switchAdjacentJournal(_state.value.nextJournalId)
             is EditorAction.DeleteJournal -> viewModelScope.launch {
                 persistence.softDelete()
                 navigator.navigateBack()
@@ -901,98 +933,143 @@ class EditorVM(
         }
     }
 
-    private fun loadJournal(id: String) {
-        viewModelScope.launch {
-            _state.update { it.copy(isLoading = true) }
-            val journalDeferred = async(Dispatchers.IO) { journalRepo.getJournalById(id) }
-            val markdownEnabledDeferred = async { journalPrefs.isMarkdownEnabled().first() }
-            val openInReadPrefDeferred = async { journalPrefs.openInReadMode().first() }
-            val isPlusDeferred = async {
-                billingHandler.isInitialized.first { it }
-                billingHandler.isPlus.value
-            }
-            val journal = journalDeferred.await()
-            val markdownEnabled = markdownEnabledDeferred.await()
-            val openInReadPref = openInReadPrefDeferred.await()
-            val isPlus = isPlusDeferred.await()
-            if (journal != null) {
-                isRestoringHistory = true
-                try {
-                    if (journal.content.isNotBlank()) {
-                        if (markdownEnabled) {
-                            hyphenState.setMarkdownAsync(journal.content)
+    private fun switchAdjacentJournal(targetId: String?) {
+        val current = _state.value
+        if (targetId.isNullOrBlank() || !current.isReadMode || current.isDeleted) return
+        if (targetId == current.journalId) return
+        if (loadJournalJob?.isActive == true && inFlightSwitchId == targetId) return
+        loadJournal(id = targetId, isSwitch = true)
+    }
+
+    fun reloadJournal(id: String) {
+        loadJournal(id = id, isSwitch = false)
+    }
+
+    private fun loadJournal(id: String, isSwitch: Boolean = false) {
+        searchTagsJob?.cancel()
+        loadJournalJob?.cancel()
+        inFlightSwitchId = if (isSwitch) id else null
+        loadJournalJob = viewModelScope.launch {
+            try {
+                val prevState = _state.value
+                if (isSwitch) {
+                    playbackController.stopIfPlayingJournalSong(prevState.journalId)
+                    val prevAudioIds = prevState.audios.map { PlaybackIds.audioId(it.id, it.path) }.toSet()
+                    if (prevAudioIds.isNotEmpty()) {
+                        playbackController.stopIfPlaying(prevAudioIds)
+                    }
+                } else {
+                    _state.update { it.copy(isLoading = true) }
+                }
+
+                val journalDeferred = async(Dispatchers.IO) { journalRepo.getJournalById(id) }
+                val markdownEnabledDeferred = async { journalPrefs.isMarkdownEnabled().first() }
+                val openInReadPrefDeferred = if (isSwitch) null else async { journalPrefs.openInReadMode().first() }
+                val isPlusDeferred = async {
+                    billingHandler.isInitialized.first { it }
+                    billingHandler.isPlus.value
+                }
+                val journal = journalDeferred.await()
+                val markdownEnabled = markdownEnabledDeferred.await()
+                val openInReadPref = openInReadPrefDeferred?.await() ?: true
+                val isPlus = isPlusDeferred.await()
+
+                if (journal != null && (!isSwitch || (journal.deletedAt == null && !journal.isDraft && journal.isLocked == prevState.isLocked))) {
+                    isRestoringHistory = true
+                    try {
+                        if (journal.content.isNotBlank()) {
+                            if (markdownEnabled) {
+                                hyphenState.setMarkdownAsync(journal.content)
+                            } else {
+                                plainTextState.setTextAndPlaceCursorAtEnd(journal.content)
+                            }
                         } else {
-                            plainTextState.setTextAndPlaceCursorAtEnd(journal.content)
+                            if (markdownEnabled) {
+                                hyphenState.setMarkdown("")
+                            }
+                            plainTextState.setTextAndPlaceCursorAtEnd("")
                         }
+                        lastPlainBody = BodySnapshot.PlainText(journal.content, plainTextState.selection)
+                    } finally {
+                        isRestoringHistory = false
                     }
-                    lastPlainBody = BodySnapshot.PlainText(journal.content, plainTextState.selection)
-                } finally {
-                    isRestoringHistory = false
-                }
-                hyphenState.clearHistory()
-                history.clear()
-                styleModifiedByUser = false
+                    hyphenState.clearHistory()
+                    history.clear()
+                    preStyleSnapshot = null
+                    styleModifiedByUser = false
 
-                val loadedFont = if (isPlus) journal.font else null
-                val loadedFontVariation = if (isPlus) journal.fontVariation else null
-                val loadedTheme = if (isPlus) journal.theme else null
-                val openInRead = when {
-                    journal.deletedAt != null -> true
-                    journal.isDraft -> false
-                    else -> openInReadPref
-                }
+                    val loadedFont = if (isPlus) journal.font else null
+                    val loadedFontVariation = if (isPlus) journal.fontVariation else null
+                    val loadedTheme = if (isPlus) journal.theme else null
+                    val openInRead = when {
+                        isSwitch -> true
+                        journal.deletedAt != null -> true
+                        journal.isDraft -> false
+                        else -> openInReadPref
+                    }
 
-                persistence.setBaseline(journal)
-                _state.update {
-                    it.copy(
-                        journalId = journal.id,
-                        title = journal.title,
-                        content = journal.content,
-                        hasEditorText = journal.content.isNotBlank(),
-                        emoji = journal.emoji,
-                        images = journal.images,
-                        audios = journal.audios,
-                        mediaLayout = journal.mediaLayout,
-                        location = journal.location,
-                        songDetails = journal.songDetails,
-                        tags = journal.tags,
-                        createdAt = journal.createdAt,
-                        updatedAt = journal.updatedAt,
-                        dateTime = journal.dateTime,
-                        isBookmarked = journal.isBookmarked,
-                        isLocked = journal.isLocked,
-                        isArchived = journal.isArchived,
-                        isDraft = journal.isDraft,
-                        isMarkdownEnabled = markdownEnabled,
-                        isReadMode = openInRead,
-                        enteredEditFromRead = false,
-                        canUndo = false,
-                        canRedo = false,
-                        canUndoItems = false,
-                        canRedoItems = false,
-                        font = loadedFont,
-                        fontVariation = loadedFontVariation,
-                        initialFont = loadedFont,
-                        initialFontVariation = loadedFontVariation,
-                        theme = loadedTheme,
-                        initialTheme = loadedTheme,
-                        deletedAt = journal.deletedAt,
-                        syncedAt = journal.syncedAt,
-                        cloudId = journal.cloudId,
-                        isLoading = false,
-                        isDirty = false
+                    if (isSwitch) {
+                        persistence.cleanupOnClear(prevState)
+                    }
+                    persistence.setBaseline(journal)
+                    _state.update {
+                        it.copy(
+                            journalId = journal.id,
+                            title = journal.title,
+                            content = journal.content,
+                            hasEditorText = journal.content.isNotBlank(),
+                            emoji = journal.emoji,
+                            images = journal.images,
+                            audios = journal.audios,
+                            mediaLayout = journal.mediaLayout,
+                            location = journal.location,
+                            songDetails = journal.songDetails,
+                            tags = journal.tags,
+                            createdAt = journal.createdAt,
+                            updatedAt = journal.updatedAt,
+                            dateTime = journal.dateTime,
+                            isBookmarked = journal.isBookmarked,
+                            isLocked = journal.isLocked,
+                            isArchived = journal.isArchived,
+                            isDraft = journal.isDraft,
+                            isMarkdownEnabled = markdownEnabled,
+                            isReadMode = openInRead,
+                            enteredEditFromRead = false,
+                            canUndo = false,
+                            canRedo = false,
+                            canUndoItems = false,
+                            canRedoItems = false,
+                            font = loadedFont,
+                            fontVariation = loadedFontVariation,
+                            initialFont = loadedFont,
+                            initialFontVariation = loadedFontVariation,
+                            theme = loadedTheme,
+                            initialTheme = loadedTheme,
+                            deletedAt = journal.deletedAt,
+                            syncedAt = journal.syncedAt,
+                            cloudId = journal.cloudId,
+                            isLoading = false,
+                            isDirty = false
+                        )
+                    }
+                    songs.healSongForJournal(
+                        journal = journal,
+                        isCurrentJournal = { _state.value.journalId == journal.id },
+                        onHealed = { healed, _ ->
+                            persistence.updateBaselineSong(healed)
+                            _state.update { it.copy(songDetails = healed) }
+                        }
                     )
-                }
-                songs.healSongForJournal(
-                    journal = journal,
-                    isCurrentJournal = { _state.value.journalId == journal.id },
-                    onHealed = { healed, _ ->
-                        persistence.updateBaselineSong(healed)
-                        _state.update { it.copy(songDetails = healed) }
+                } else {
+                    if (isSwitch) {
+                        _uiEvent.trySend("Entry no longer available")
                     }
-                )
-            } else {
-                _state.update { it.copy(isLoading = false) }
+                    _state.update { it.copy(isLoading = false) }
+                }
+            } finally {
+                if (inFlightSwitchId == id) {
+                    inFlightSwitchId = null
+                }
             }
         }
     }
@@ -1043,6 +1120,7 @@ class EditorVM(
                     stripPlusStyling = stripPlusStyling
                 ) ?: return@withLock true
                 styleModifiedByUser = false
+                var returnedToRead = false
                 _state.update {
                     val latestContent = readCurrentContent(it)
                     val updated = it.copy(
@@ -1054,7 +1132,18 @@ class EditorVM(
                         initialFontVariation = it.fontVariation,
                         initialTheme = it.theme
                     )
-                    updated.copy(isDirty = persistence.isDirty(updated, latestContent))
+                    val dirty = persistence.isDirty(updated, latestContent)
+                    returnedToRead = onComplete == null && updated.enteredEditFromRead && !dirty && updated.deletedAt == null
+                    updated.copy(
+                        isDirty = dirty,
+                        isReadMode = if (returnedToRead) true else updated.isReadMode,
+                        enteredEditFromRead = if (returnedToRead) false else updated.enteredEditFromRead
+                    )
+                }
+                if (returnedToRead) {
+                    hyphenState.clearHistory()
+                    history.clear()
+                    _state.update { it.withHistoryFlags() }
                 }
                 true
             }
@@ -1115,8 +1204,16 @@ class EditorVM(
     }
 
     override fun onCleared() {
+        loadJournalJob?.cancel()
         history.clear()
         persistence.cleanupOnClear(_state.value)
         super.onCleared()
     }
 }
+
+private data class AdjacentQueryKey(
+    val id: String,
+    val dateTime: Long,
+    val createdAt: Long,
+    val isLocked: Boolean
+)

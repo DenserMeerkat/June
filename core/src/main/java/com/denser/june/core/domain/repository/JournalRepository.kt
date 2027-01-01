@@ -21,6 +21,8 @@ interface JournalRepository {
     suspend fun <R> runInTransaction(block: suspend () -> R): R
     suspend fun getJournalById(id: String): Journal?
     suspend fun getLatestJournal(): Journal?
+    fun observePreviousJournalId(id: String, dateTime: Long, createdAt: Long, isLocked: Boolean): Flow<String?>
+    fun observeNextJournalId(id: String, dateTime: Long, createdAt: Long, isLocked: Boolean): Flow<String?>
     fun getJournalsByDateRange(startDate: Long, endDate: Long): Flow<List<Journal>>
     fun getJournalsByMultipleTags(tags: List<String>): Flow<List<Journal>>
     fun getLockedJournals(): Flow<List<Journal>>

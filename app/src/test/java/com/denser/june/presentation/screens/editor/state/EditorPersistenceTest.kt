@@ -40,6 +40,30 @@ class EditorPersistenceTest {
         override suspend fun getAllJournalMetadata(): List<JournalMetadataEntity> = emptyList()
         override suspend fun <R> runInTransaction(block: suspend () -> R): R = block()
         override suspend fun getLatestJournal(): Journal? = journals.values.lastOrNull()
+        override fun observePreviousJournalId(id: String, dateTime: Long, createdAt: Long, isLocked: Boolean): Flow<String?> =
+            flowOf(
+                journals.values
+                    .filter { it.deletedAt == null && !it.isDraft && it.isLocked == isLocked }
+                    .filter {
+                        it.dateTime < dateTime ||
+                            (it.dateTime == dateTime && it.createdAt < createdAt) ||
+                            (it.dateTime == dateTime && it.createdAt == createdAt && it.id < id)
+                    }
+                    .maxWithOrNull(compareBy({ it.dateTime }, { it.createdAt }, { it.id }))
+                    ?.id
+            )
+        override fun observeNextJournalId(id: String, dateTime: Long, createdAt: Long, isLocked: Boolean): Flow<String?> =
+            flowOf(
+                journals.values
+                    .filter { it.deletedAt == null && !it.isDraft && it.isLocked == isLocked }
+                    .filter {
+                        it.dateTime > dateTime ||
+                            (it.dateTime == dateTime && it.createdAt > createdAt) ||
+                            (it.dateTime == dateTime && it.createdAt == createdAt && it.id > id)
+                    }
+                    .minWithOrNull(compareBy({ it.dateTime }, { it.createdAt }, { it.id }))
+                    ?.id
+            )
         override fun getJournalsByDateRange(startDate: Long, endDate: Long): Flow<List<Journal>> = flowOf(emptyList())
         override fun getJournalsByMultipleTags(tags: List<String>): Flow<List<Journal>> = flowOf(emptyList())
         override fun getLockedJournals(): Flow<List<Journal>> = flowOf(emptyList())

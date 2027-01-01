@@ -34,7 +34,7 @@ data class FontSettingsBackup(
 data class EditorSettingsBackup(
     val isMarkdownEnabled: Boolean = true,
     val alwaysOpenNewNote: Boolean = false,
-    val openInReadMode: Boolean = false,
+    val openInReadMode: Boolean = true,
     val keyboardCapitalization: Boolean = true,
     val layoutDirection: String = "AUTO",
     val forceLtrUi: Boolean = true,

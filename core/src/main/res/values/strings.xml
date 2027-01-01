@@ -65,6 +65,7 @@
     <string name="delete_forever">Delete Forever</string>
     <string name="disconnect">Disconnect</string>
     <string name="next">Next</string>
+    <string name="previous">Previous</string>
     <string name="edit_link">Edit Link</string>
     <string name="enable">Enable</string>
     <string name="filter">Filter</string>

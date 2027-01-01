@@ -77,6 +77,8 @@ sealed interface EditorAction {
     ) : EditorAction
     data object DiscardChanges : EditorAction
     data object NavigateBack : EditorAction
+    data object OpenPreviousJournal : EditorAction
+    data object OpenNextJournal : EditorAction
     data object DeleteJournal : EditorAction
     data object RestoreJournal : EditorAction
 }

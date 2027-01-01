@@ -61,6 +61,32 @@ class FakeJournalRepository : JournalRepository {
     override suspend fun getLatestJournal(): Journal? =
         db.values.filter { it.deletedAt == null }.maxByOrNull { it.dateTime }
 
+    override fun observePreviousJournalId(id: String, dateTime: Long, createdAt: Long, isLocked: Boolean): Flow<String?> =
+        _journalFlow.map {
+            db.values
+                .filter { j -> j.deletedAt == null && !j.isDraft && j.isLocked == isLocked }
+                .filter { j ->
+                    j.dateTime < dateTime ||
+                        (j.dateTime == dateTime && j.createdAt < createdAt) ||
+                        (j.dateTime == dateTime && j.createdAt == createdAt && j.id < id)
+                }
+                .maxWithOrNull(compareBy({ j -> j.dateTime }, { j -> j.createdAt }, { j -> j.id }))
+                ?.id
+        }
+
+    override fun observeNextJournalId(id: String, dateTime: Long, createdAt: Long, isLocked: Boolean): Flow<String?> =
+        _journalFlow.map {
+            db.values
+                .filter { j -> j.deletedAt == null && !j.isDraft && j.isLocked == isLocked }
+                .filter { j ->
+                    j.dateTime > dateTime ||
+                        (j.dateTime == dateTime && j.createdAt > createdAt) ||
+                        (j.dateTime == dateTime && j.createdAt == createdAt && j.id > id)
+                }
+                .minWithOrNull(compareBy({ j -> j.dateTime }, { j -> j.createdAt }, { j -> j.id }))
+                ?.id
+        }
+
     override fun getJournalsByDateRange(startDate: Long, endDate: Long): Flow<List<Journal>> =
         _journalFlow.map { it.filter { j -> j.dateTime in startDate..endDate } }
 

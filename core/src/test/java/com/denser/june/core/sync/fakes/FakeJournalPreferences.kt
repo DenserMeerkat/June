@@ -21,7 +21,7 @@ class FakeJournalPreferences(
     private val _maptilerKey = MutableStateFlow("")
     private val _stadiaKey = MutableStateFlow("")
     private val _alwaysOpenNote = MutableStateFlow(false)
-    private val _openInReadMode = MutableStateFlow(false)
+    private val _openInReadMode = MutableStateFlow(true)
     private val _capitalization = MutableStateFlow(true)
     private val _layoutDirection = MutableStateFlow(EditorLayoutDirection.AUTO)
     private val _toolbarConfig = MutableStateFlow(EditorToolbarConfig.DEFAULT)
